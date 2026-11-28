@@ -168,18 +168,33 @@ BY_ORDINAL = {(dll, ordinal): name for dll in ("xinput1_3.dll", "xinput1_4.dll")
               for ordinal, name in ((2, "XInputGetState"), (3, "XInputSetState"), (4, "XInputGetCapabilities"))}
 
 
-def hybrid_entry(exe_base):
-    """x64: the DLL's entry point. On DLL_PROCESS_ATTACH it reads the exe's actual base from the PEB and adds the
-    difference from its preferred base to every slot between iw5_exe_slots_start and iw5_exe_slots_end. Trap slots
-    lie after the end and stay 0. Returns TRUE; does nothing for any other reason or at the preferred base."""
-    return ["\t.text", "\t.globl iw5_hybrid_entry", "iw5_hybrid_entry:",
-            "\tcmpl $1, %edx", "\tjne 2f",
-            "\tmovq %gs:0x60, %rax", "\tmovq 0x10(%rax), %rax",
-            f"\tmovabsq ${exe_base:#x}, %rcx", "\tsubq %rcx, %rax", "\tje 2f",
-            "\tleaq iw5_exe_slots_start(%rip), %rcx", "\tleaq iw5_exe_slots_end(%rip), %rdx",
-            "1:", "\tcmpq %rdx, %rcx", "\tjae 2f", "\taddq %rax, (%rcx)", "\taddq $8, %rcx", "\tjmp 1b",
-            "2:", "\tmovl $1, %eax", "\tretq"]
-
+def hybrid_entry(exe_base, enhanced=False):
+    """Rebase original executable slots on DLL_PROCESS_ATTACH.
+    Enhanced builds additionally call the lightweight initialization callback,
+    even when the executable is already at its preferred base. No other DLL
+    notification invokes the callback. The faithful entry remains a leaf."""
+    ready = "3f" if enhanced else "2f"
+    entry = ["\t.text", "\t.globl iw5_hybrid_entry"]
+    if enhanced:
+        entry += ["\t.seh_proc iw5_hybrid_entry"]
+    entry += ["iw5_hybrid_entry:"]
+    if enhanced:
+        # Win64 shadow space and stack alignment; describe the frame for SEH.
+        entry += ["\tsubq $40, %rsp", "\t.seh_stackalloc 40", "\t.seh_endprologue"]
+    entry += ["\tcmpl $1, %edx", "\tjne 2f",
+              "\tmovq %gs:0x60, %rax", "\tmovq 0x10(%rax), %rax",
+              f"\tmovabsq ${exe_base:#x}, %rcx", "\tsubq %rcx, %rax", f"\tje {ready}",
+              "\tleaq iw5_exe_slots_start(%rip), %rcx", "\tleaq iw5_exe_slots_end(%rip), %rdx",
+              "1:", "\tcmpq %rdx, %rcx", f"\tjae {ready}", "\taddq %rax, (%rcx)", "\taddq $8, %rcx", "\tjmp 1b"]
+    if enhanced:
+        entry += ["3:", "\tcallq Enhanced_Init"]
+    entry += ["2:", "\tmovl $1, %eax"]
+    if enhanced:
+        entry += ["\taddq $40, %rsp"]
+    entry += ["\tretq"]
+    if enhanced:
+        entry += ["\t.seh_endproc"]
+    return entry
 
 def check_no_exe_addresses(dll, exe_base, exe_size):
     """x64: the linked DLL's code must hold no address inside the exe's image, as an immediate or as a RIP-relative
@@ -341,7 +356,7 @@ def main():
         runtime_link.check_targets(build, original_exe(build), pe, redirects)
         asm += runtime_link.redirect_asm(pe, redirects)
         asm += ["\t.text"]
-    asm += hybrid_entry(exe_base)
+    asm += hybrid_entry(exe_base, enhanced=enhanced)
     asm += ["\t.data", "\t.p2align 3", "\t.globl iw5_exe_slots_start", "iw5_exe_slots_start:"]
     for label, va in exe_slots:
         asm += [f"\t.globl {label}", f"{label}:", f"\t.quad {va:#x}"]
