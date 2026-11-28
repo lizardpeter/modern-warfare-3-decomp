@@ -316,4 +316,8 @@ iw5mp_ship	1448DB474	data	s_connectionFlagB		online/connection_state.cpp	semanti
 iw5mp_ship	148A8BFE8	data	s_connectionResetWord		online/connection_state.cpp	semantic	Original dword cleared on disconnect.	0.99
 iw5mp_ship	14A706B22	data	s_connectionErrorSelector		online/connection_state.cpp	semantic	Original byte choosing disconnect error literal.	0.99
 iw5mp_ship	1401A3F50	label	sub_1401A3F50		gdk/gdk_player.cpp	semantic	Callable leaf thunk alias for faithful export and differential comparison; moves the slot argument to RDX, clears ECX, and tail-transfers to original 1401A3FD0. Ten bytes, not a runtime redirect target.	0.99
-iw5mp_ship	1401A3FD0	function	sub_1401A3FD0			semantic	Original Store result processor reached by callback thunk; remains hybrid-linked with provider and all result decisions unchanged.	0.99
+iw5mp_ship	1401A3FD0	function	sub_1401A3FD0		gdk/gdk_store_result.cpp	semantic	Pinned Store instruction body: original provider result retrieval, both failure branches, and installed-package discovery on active license.	0.99
+iw5mp_ship	143D60280	data	s_gdkPackageInstalledRegistration		gdk/gdk_store_result.cpp	semantic	Original registration token storage passed to package-installed API.	0.99
+iw5mp_ship	143D60290	data	s_gdkPackageRecords		gdk/gdk_store_result.cpp	semantic	Original installed-package record storage cleared before package enumeration.	0.99
+iw5mp_ship	14043BCF0	function	sub_14043BCF0		gdk/gdk_store_result.cpp	semantic	Original imported memset thunk called by Store package record initialization.	0.99
+iw5mp_ship	1401A4250	function	sub_1401A4250		gdk/gdk_store_result.cpp	semantic	Original package enumeration callback passed to XPackageEnumeratePackages; body remains hybrid-linked.	0.99

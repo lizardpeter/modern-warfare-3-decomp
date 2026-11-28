@@ -179,3 +179,14 @@ address-only label is retained for installed callbacks; the callable alias
 is for faithful reconstruction and testing. The original result processor
 remains hybrid-linked, and no new runtime redirect is installed. The entry
 is shorter than the loader's fourteen-byte redirect requirement.
+
+The original Store result consumer at 1401A3FD0 is reconstructed in
+src/gdk/gdk_store_result.cpp from the pinned 273-byte function. It retrieves
+the actual provider result, preserves both distinct original failure paths,
+and retains the original installed-package registration, reset and enumeration
+sequence on a genuinely active license. Only the observed license member is
+typed; unconsumed bytes remain opaque. Differential fixtures observe the
+original provider invocation and subsequent calls; the external calls are
+modeled in the emulator only. The package enumeration callback is still
+hybrid-linked. No runtime redirect, provider substitution, or entitlement
+policy change is installed. This is a reconstruction candidate pending CI.
