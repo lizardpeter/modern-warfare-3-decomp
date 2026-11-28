@@ -20,6 +20,7 @@ def request_json(url, token):
     request = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
+        "User-Agent": "MW3-Startup-Smoke/1.0 (+https://github.com/lizardpeter/modern-warfare-3-decomp)",
     })
     with opener.open(request, timeout=15) as response:
         return json.loads(response.read(16384))
@@ -31,6 +32,9 @@ def main():
         separator = "&" if "?" in request_url else "?"
         audience = urllib.parse.urlencode({"audience": ENDPOINT})
         token = request_json(request_url + separator + audience, os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"])["value"]
+    except (OSError, ValueError, KeyError, TypeError):
+        sys.exit("GitHub Actions could not issue a workload identity for the entitlement check")
+    try:
         decision = request_json(f"{ENDPOINT}?product={PRODUCT}", token)
     except urllib.error.HTTPError as error:
         sys.exit(f"MW3 entitlement check failed (HTTP {error.code})")
