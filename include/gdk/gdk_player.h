@@ -87,3 +87,8 @@ void sub_1401A47A0(unsigned int controllerIndex);
 // Original profile-picture task submission and completion.
 int sub_1401A5B90(int controllerIndex);
 void sub_1401A5C20(TaskSlot *slot);
+
+// Original sign-in submission and completion, and existing-context query retry.
+void sub_1401A4700(int controllerIndex);
+unsigned char sub_1401A4DC0(int controllerIndex);
+void sub_1401A5EB0(TaskSlot *slot);

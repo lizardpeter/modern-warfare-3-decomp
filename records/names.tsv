@@ -224,7 +224,7 @@ iw5mp_ship	14027EAE0	function	sub_14027EAE0		qcommon/taskgroup.cpp	semantic	Allo
 iw5mp_ship	14027EC70	function	sub_14027EC70		qcommon/taskgroup.cpp	semantic	Polls original async status, leaves E_PENDING untouched, atomically sets terminal result, calls selected callback, then resets the slot. Store disassembly; original name unresolved.	0.99
 iw5mp_ship	14489C380	data	s_taskRecordLinks		qcommon/taskgroup.cpp	semantic	14020C3D0 iterates 24 entries of size 0x28 at this address; active byte +0, state dword +4, record pointer +0x10. Descriptive name.	0.99
 iw5mp_ship	1403390D0	function	sub_1403390D0			semantic	Store wrapper writes state 1 to 1448DA8F4 and calls 1401A4DC0 with the original ECX controller argument; zero extends AL. Original symbol unresolved.	0.99
-iw5mp_ship	1401A4DC0	function	sub_1401A4DC0			semantic	Original controller sign-in submission; returns a low-byte status; releases a claimed slot on failed asynchronous submission. Original symbol unresolved.	0.99
+iw5mp_ship	1401A4DC0	function	sub_1401A4DC0		gdk/gdk_player.cpp	semantic	Original controller sign-in submission; preserves Store retry, pending-task return, real asynchronous submission and negative HRESULT cleanup. Original symbol unresolved.	0.99
 iw5mp_ship	1448DA8F4	data	s_connectionState			semantic	32-bit connection state written by 1403390D0 and read and updated by 1402202B0. Descriptive name.	0.99
 iw5mp_ship	1401A4400	function	sub_1401A4400		gdk/gdk_player.cpp	semantic	Pinned Store disassembly: original context and asynchronous query submission, task checks and failure cleanup.	0.99
 iw5mp_ship	1401A4CD0	function	sub_1401A4CD0		gdk/gdk_player.cpp	semantic	Original per-controller record handle accessor, confirmed by Store Ghidra export and record stride.	0.99
@@ -269,3 +269,7 @@ iw5mp_ship	14021F4A0	function	sub_14021F4A0			semantic	Original terminal failure
 iw5mp_ship	1402205F0	function	sub_1402205F0			semantic	Original terminal failure notification dispatch; four arguments established by x64 instructions.	0.99
 iw5mp_ship	1401A5C20	function	sub_1401A5C20		gdk/gdk_player.cpp	semantic	Store disassembly: original profile image completion calls size and fixed-capacity result APIs in order, ignoring both HRESULTs.	0.99
 iw5mp_ship	143F62B00	data	s_gdkGamerPictureTasks		gdk/gdk_player.cpp	semantic	Task group address passed to the original category 5 allocation in 1401A5B90; descriptive label.	0.99
+iw5mp_ship	1401A4700	function	sub_1401A4700		gdk/gdk_player.cpp	semantic	Pinned Store instructions: query retry uses existing Store context, category 4 task and original callbacks, returns without writing on missing context.	0.99
+iw5mp_ship	1401A5EB0	function	sub_1401A5EB0		gdk/gdk_player.cpp	semantic	Pinned Store instructions: user add completion, provider ID query, negative-result close and original fallback versus original player initialization.	0.99
+iw5mp_ship	1401A6100	function	sub_1401A6100			semantic	Original alternate user-add submission invoked by 1401A5EB0 after failed user ID query; remains hybrid-linked.	0.99
+iw5mp_ship	1401A61A0	label	s_gdkUserAddFailureLabel		gdk/gdk_player.cpp	semantic	Original sign-in task failure callback pointer loaded by RIP-relative LEA; address-only hybrid binding, no inferred function boundary.	0.99

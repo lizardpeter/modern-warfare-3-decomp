@@ -146,3 +146,11 @@ when the latter reports an error. Differential fixtures cover allocation
 failure, successful submission, negative HRESULT cleanup, and both result
 statuses. These are ordinary profile-image functions, not changes to the
 entitlement path. They remain candidates until the runner verifies them.
+
+The sign-in pass reconstructs the original controller submission, existing-context
+Store query retry and user-add result continuation. The original provider result
+and failure handling are retained, including the original alternate-user path.
+The original license-result processing and alternate submission remain linked to
+the Store executable. New differential cases compare return values, global writes,
+and observed provider calls. The fixtures are emulator-only; no runtime override
+or entitlement policy is added. These candidates do not establish map entry.
