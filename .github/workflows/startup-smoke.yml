@@ -139,9 +139,8 @@ jobs:
             -ex 'handle SIGUSR1 SIGUSR2 SIGSEGV SIGBUS SIGPIPE SIGSYS nostop noprint pass' \
             -ex 'set print thread-events off' \
             -ex "source $workspace/tools/gdk/trace_smoke_menu.py" -ex continue > "$debug_log" 2>&1 &
-          debugger_pid=$!
           for tick in $(seq 1 180); do
-            if test -f "$capture/menu-trace-ready" || ! kill -0 "$debugger_pid" 2>/dev/null; then
+            if test -f "$capture/menu-trace-ready"; then
               break
             fi
             sleep 0.25
