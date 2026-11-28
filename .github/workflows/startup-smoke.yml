@@ -18,7 +18,23 @@ permissions:
   contents: read
 
 jobs:
+  entitlement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gdk/check_entitlement.py
+          sparse-checkout-cone-mode: false
+      - name: Verify the MW3 PC smoke-test entitlement
+        run: python3 tools/gdk/check_entitlement.py
+
   startup:
+    needs: entitlement
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

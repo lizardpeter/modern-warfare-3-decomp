@@ -135,6 +135,14 @@ from `publisher` next to the game. A missing file returns `BD_NO_FILE`.
 That path checks the Store license byte via `1401A43F0` in addition to checking the player and
 controller. A successful local DemonWare handshake does not set that byte or supply a Store license.
 
+The Wine smoke workflow checks the project approval before staging the game. Its entitlement job
+uses GitHub Actions OIDC to authenticate to the Worker in `tools/gdk/entitlement_worker.mjs`.
+The Worker maps this workflow on `main` to the account recorded in `APPROVED_MW3_ACCOUNT`
+for Store product `9MWLCKRNH7LC`. Clearing that binding revokes the approval for future launches.
+The approval has no run ID or expiry. The GitHub credential follows GitHub's OIDC validation rules.
+The game launches in its separate loopback-only job. The Worker approval governs the smoke launch
+and the retail client still performs its own entitlement checks.
+
 `tests/service/run.py` builds the service into a small console program, runs it under Wine (CI: the
 `local-demonware` job) and plays the game's part with the reference protocol code in `tools/demonware/`: the auth
 reply and client ticket, the handshake with the issued ticket, the connection ID, the server-time reply, a
