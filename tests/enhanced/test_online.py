@@ -314,7 +314,7 @@ def check_failed_connection_submission(ctx):
                     with installed_redirect(ctx, entry):
                         got, _, writes, _ = ctx.m.call(
                             entry, [controller], "uint", setup=setup,
-                            fakes={submit: original_submission})
+                            fakes=ctx.hooks({"sub_1401A4DC0": original_submission}))
                     assert got == result and calls == [controller], (previous, result, changed, got, calls)
                     expected = (changed if changed is not None else
                                 (1 if result else previous))

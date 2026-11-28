@@ -154,3 +154,12 @@ The original license-result processing and alternate submission remain linked to
 the Store executable. New differential cases compare return values, global writes,
 and observed provider calls. The fixtures are emulator-only; no runtime override
 or entitlement policy is added. These candidates do not establish map entry.
+
+The following original-source pass reconstructs the connection state processor
+(630 original bytes), the original connection submission wrapper, and the
+alternate user submission, terminal notification and real provider UI-resolution
+continuations. All timeouts, original service decisions and cleanup paths are
+retained. The existing P0009 enhanced behavior is not changed; its regression
+fixture observes both original and reconstructed submission addresses. These
+new bodies are candidates until CI differential verification. No additional
+live redirects are installed for these candidates.
