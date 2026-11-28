@@ -1,6 +1,3 @@
-// Faithful runtime copies of the three original sign-in routines.
-// Keep these function bodies identical to src/gdk/gdk_player.cpp.
-// No change to entitlement providers, decisions, or failure handling.
 #include "gdk/gdk_player.h"
 #include "qcommon/taskgroup.h"
 
