@@ -140,6 +140,8 @@ uses GitHub Actions OIDC to authenticate to the Worker in `tools/gdk/entitlement
 The Worker maps this workflow on `main` to the account recorded in `APPROVED_MW3_ACCOUNT`
 for Store product `9MWLCKRNH7LC`. Clearing that binding revokes the approval for future launches.
 The approval has no run ID or expiry. The GitHub credential follows GitHub's OIDC validation rules.
+The Worker imports the RSA signing keys from its `GITHUB_ACTIONS_JWKS` binding. On GitHub key
+rotation, refresh the binding from the issuer's published JWKS.
 The game launches in its separate loopback-only job. The Worker approval governs the smoke launch
 and the retail client still performs its own entitlement checks.
 

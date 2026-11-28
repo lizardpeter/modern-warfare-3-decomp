@@ -10,7 +10,7 @@ function decode(segment) {
     return Uint8Array.from(atob(segment.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
 }
 
-async function authenticate(header) {
+async function authenticate(header, signingKeys) {
     const match = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(header ?? "");
     if (!match || header.length > 16384) return false;
 
@@ -35,22 +35,22 @@ async function authenticate(header) {
         !Number.isSafeInteger(claims.nbf) || claims.nbf > now)
         return false;
 
-    const response = await fetch(`${issuer}/.well-known/jwks`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw new Error("GitHub signing keys unavailable");
-    const { keys } = await response.json();
-    const jwk = keys.find(key => key.kid === metadata.kid && key.kty === "RSA");
-    if (!jwk) return false;
+    const keys = JSON.parse(signingKeys ?? "[]");
+    if (!Array.isArray(keys) || !keys.length) throw new Error("signing_keys_unavailable");
+    const jwk = keys.find(key => key.kid === metadata.kid && key.kty === "RSA" && key.alg === "RS256");
+    if (!jwk) throw new Error("signing_key_unknown");
     const algorithm = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-    const key = await crypto.subtle.importKey("jwk", jwk, algorithm, false, ["verify"]);
-    const input = new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`);
-    return crypto.subtle.verify(algorithm, key, signature, input);
+    try {
+        const key = await crypto.subtle.importKey("jwk", jwk, algorithm, false, ["verify"]);
+        const input = new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`);
+        return await crypto.subtle.verify(algorithm, key, signature, input);
+    } catch {
+        throw new Error("signature_verifier_unavailable");
+    }
 }
 
-function result(status, approved = false) {
-    return Response.json(approved ? { approved, product } : { approved }, {
+function result(status, approved = false, error) {
+    return Response.json(approved ? { approved, product } : { approved, error }, {
         status, headers: { "Cache-Control": "no-store" },
     });
 }
@@ -69,9 +69,12 @@ export default {
         if (request.method !== "GET") return result(405);
 
         try {
-            if (!await authenticate(request.headers.get("Authorization"))) return result(401);
-        } catch {
-            return result(503);
+            if (!await authenticate(request.headers.get("Authorization"), env.GITHUB_ACTIONS_JWKS))
+                return result(401);
+        } catch (error) {
+            const reason = error.message.startsWith("signing_") || error.message === "signature_verifier_unavailable"
+                ? error.message : "verification_unavailable";
+            return result(503, false, reason);
         }
 
         const products = url.searchParams.getAll("product");
