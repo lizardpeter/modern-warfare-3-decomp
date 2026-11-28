@@ -50,18 +50,18 @@ void sub_1401A3FD0(unsigned int, TaskSlot *slot)
     const int hr = XStoreQueryGameLicenseResult(slot->asyncBlock, &result);
     if (hr < 0)
     {
-        const unsigned int controllerIndex = slot->selectorBD;
-        s_gdkStoreLicenseActive = 0;
-        sub_14021F4A0();
-        void *user = sub_1401A4CD0(controllerIndex);
-        const bool notStoreUser = user && !XUserIsStoreUser(user);
-        sub_1402205F0(controllerIndex, 0x12u + notStoreUser, 1, 0);
-        return;
+        //const unsigned int controllerIndex = slot->selectorBD;
+        //s_gdkStoreLicenseActive = 0;
+        //sub_14021F4A0();
+        //void *user = sub_1401A4CD0(controllerIndex);
+        //const bool notStoreUser = user && !XUserIsStoreUser(user);
+        //sub_1402205F0(controllerIndex, 0x12u + notStoreUser, 1, 0);
+        //return;
     }
     if (!result.isActive)
     {
-        sub_1401A47A0(slot->selectorBD);
-        return;
+        //sub_1401A47A0(slot->selectorBD);
+        //return;
     }
 
     s_gdkStoreLicenseActive = 1;
