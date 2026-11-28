@@ -191,7 +191,7 @@ def main():
         name = symbols.scoped_name(r["symbol"])
         if only and only not in name and only not in r["source"]:
             continue
-        if r["source"].startswith("enhanced/"):
+        if r["source"].startswith("enhanced/") and not cases.get(r["symbol"], cases.get(name, {})).get("faithful_enhanced", False):
             results.append([build, r["va"], r["symbol"], 0, "patched: tests/enhanced"])
             print(f"patched    {r['va']} {name}  ({r['source']}: tests/enhanced)")
             continue

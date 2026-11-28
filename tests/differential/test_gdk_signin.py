@@ -57,7 +57,7 @@ TASK_OBSERVE = {"sub_14027EC30": "qii", "sub_14027EAE0": "qii",
                 "sub_14027E860": "q"}
 
 CASES = [
-    {"name": "sub_1401A4700", "ret": "void",
+    {"name": "sub_1401A4700", "faithful_enhanced": True, "ret": "void",
      "fakes": dict(TASK_FAKES, XStoreQueryGameLicenseAsync=submit,
                    sub_1401A47A0=noop),
      "observe": dict(TASK_OBSERVE, XStoreQueryGameLicenseAsync="qq",
@@ -66,14 +66,14 @@ CASES = [
                  pending_task=p, available=a, hr=hr)}
                 for c in (0, 1) for context in (0, 1) for p in (0, 1)
                 for a in (0, 1) for hr in (0, 1, 0x80004005)]},
-    {"name": "sub_1401A4DC0", "ret": "uchar",
+    {"name": "sub_1401A4DC0", "faithful_enhanced": True, "ret": "uchar",
      "fakes": dict(TASK_FAKES, XUserAddAsync=submit, sub_1401A4700=noop),
      "observe": dict(TASK_OBSERVE, XUserAddAsync="iq", sub_1401A4700="i"),
      "inputs": [{"args": [c], "setup": setup(c, state=s, license_byte=l,
                  pending_task=p, available=a, hr=hr)}
                 for c in (0, 1) for s in (0, 1, 0xffffffff) for l in (0, 1)
                 for p in (0, 1) for a in (0, 1) for hr in (0, 1, 0x80004005)]},
-    {"name": "sub_1401A5EB0", "ret": "void",
+    {"name": "sub_1401A5EB0", "faithful_enhanced": True, "ret": "void",
      "fakes": {"XUserAddResult": add_result, "XUserGetId": user_id,
                "XUserCloseHandle": noop, "sub_1401A6100": noop,
                "sub_1401A5A10": noop},
