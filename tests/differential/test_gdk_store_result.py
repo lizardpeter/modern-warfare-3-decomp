@@ -39,7 +39,7 @@ def case(c, hr, active, handle, store):
     return {"args": [0, bytes(slot)], "setup": setup(c, hr, active, handle, store)}
 
 CASES = [
-    {"name": "sub_1401A3FD0", "ret": "void",
+    {"name": "sub_1401A3FD0", "faithful_enhanced": True, "ret": "void",
      "fakes": {"XStoreQueryGameLicenseResult": retrieve,
                "XUserIsStoreUser": store_user,
                "sub_14021F4A0": noop, "sub_1402205F0": noop,

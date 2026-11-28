@@ -190,3 +190,8 @@ original provider invocation and subsequent calls; the external calls are
 modeled in the emulator only. The package enumeration callback is still
 hybrid-linked. No runtime redirect, provider substitution, or entitlement
 policy change is installed. This is a reconstruction candidate pending CI.
+
+The original result consumer subsequently passed all 64 differential cases.
+P0012 installs an identical function body in the enhanced build. Both builds
+run the same differential fixtures, including both original failure paths;
+no provider or entitlement policy is changed. Runtime parity must pass CI.
