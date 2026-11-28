@@ -9,6 +9,7 @@
 
 #include "client_mp/client_mp.h"
 #include "enhanced/raw_input.h"
+#include "enhanced/lifecycle.h"
 #include "universal/q_shared.h"
 #include "win32/win_local.h"
 
@@ -36,6 +37,12 @@ void IN_Frame()
 		PostMessageA(g_wv.hWnd, WM_LBUTTONDOWN, MK_LBUTTON, 0);
 	if (!s_wmv.mouseInitialized)
 		return;
+
+	// A usable client window, display and input subsystem are now present.
+	// Do not require mouse focus or a particular menu state.
+	if (g_wv.hWnd && cls.displayWidth > 0 && cls.displayHeight > 0 &&
+	    cls.windowWidth > 0 && cls.windowHeight > 0)
+		Enhanced_NotifyEngineReady();
 
 	if (!s_wantMouse)
 	{
