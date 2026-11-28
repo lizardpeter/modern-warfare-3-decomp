@@ -8,6 +8,8 @@ import gdb
 
 PHASE = Path(os.environ["IW5_SMOKE_PHASE"])
 IMAGE_BASE = 0x140000000
+SIGNIN_DISPATCH_RETURN = 0x14025F478
+pending_signin = set()
 
 
 def register(name):
@@ -20,6 +22,10 @@ def memory(address, length):
 
 def pointer(address):
     return int.from_bytes(memory(address, 8), "little")
+
+
+def connection_state():
+    return int.from_bytes(memory(0x1448DA8F4, 4), "little")
 
 
 def string(address):
@@ -81,12 +87,39 @@ def queued_command():
     return f"queued_command text={string(register('rdx'))!r}"
 
 
+def signin():
+    # Cmd_ExecuteSingleCommand calls xsignin, which tail-jumps to the sign-in wrapper.
+    if pointer(register("rsp")) == SIGNIN_DISPATCH_RETURN:
+        pending_signin.add(gdb.selected_thread().global_num)
+    return f"xsignin entered connection_state={connection_state()}"
+
+
+def signin_return():
+    thread = gdb.selected_thread().global_num
+    if thread in pending_signin:
+        pending_signin.remove(thread)
+        return f"xsignin return={register('al'):#x} connection_state={connection_state()}"
+
+
+def signin_submission():
+    controller = register("ecx")
+    if controller == 0:
+        user_state = int.from_bytes(memory(0x143D60C38, 4), "little")
+        return f"signin_submission controller=0 user_state={user_state}"
+    return f"signin_submission controller={controller}"
+
+
 def open_menu():
     return f"open_menu name={string(register('rdx'))!r} function={register('pc'):#x}"
 
 
 def online_flags():
     return f"online_flags mask={register('eax'):#x} caller={pointer(register('rsp') + 0x28):#x}"
+
+
+def log(phase, event):
+    gdb.write(f"IW5_MENU_TRACE {time.time():.3f} {phase} {event}\n")
+    gdb.flush()
 
 
 class Probe(gdb.Breakpoint):
@@ -106,8 +139,7 @@ class Probe(gdb.Breakpoint):
         key = (phase, event)
         if event and key not in self.seen and len(self.seen) < 128:
             self.seen.add(key)
-            gdb.write(f"IW5_MENU_TRACE {time.time():.3f} {phase} {event}\n")
-            gdb.flush()
+            log(phase, event)
         return False
 
 
@@ -130,12 +162,16 @@ def main():
         (0x1402EF940, open_menu),
         (0x1402EF9C0, open_menu),
         (0x14025E800, queued_command),
+        (0x1400CEC30, signin),
+        (0x1403390D0, signin_submission),
+        (SIGNIN_DISPATCH_RETURN, signin_return),
         (0x140220D72, online_flags),
     )
     for address, observe in probes:
         Probe(address, observe)
     gdb.write("IW5_MENU_TRACE attached\n")
     gdb.flush()
+    PHASE.with_name("menu-trace-ready").touch()
 
 
 main()

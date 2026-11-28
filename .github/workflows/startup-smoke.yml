@@ -141,12 +141,12 @@ jobs:
             -ex "source $workspace/tools/gdk/trace_smoke_menu.py" -ex continue > "$debug_log" 2>&1 &
           debugger_pid=$!
           for tick in $(seq 1 180); do
-            if grep -Fxq 'IW5_MENU_TRACE attached' "$debug_log" || ! kill -0 "$debugger_pid" 2>/dev/null; then
+            if test -f "$capture/menu-trace-ready" || ! kill -0 "$debugger_pid" 2>/dev/null; then
               break
             fi
             sleep 0.25
           done
-          if ! grep -Fxq 'IW5_MENU_TRACE attached' "$debug_log"; then
+          if ! test -f "$capture/menu-trace-ready"; then
             printf 'Menu debugger did not attach; see menu-debugger.log\n' >> "$capture/play-status.txt"
           fi
           printf 'Attempted PLAY with mouse at %s\n' "$(date -u +%FT%TZ)" >> "$capture/play-status.txt"
