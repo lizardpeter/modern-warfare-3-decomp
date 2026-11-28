@@ -7,7 +7,7 @@
 // audio works as before. When the process is the supported multiplayer executable (checked by PE timestamp and image
 // size), it loads iw5_enhanced.dll from the same folder and points each exe function the enhanced build replaces at
 // its replacement (the DLL's iw5_redirects table, tools/runtime_link.py): a 14-byte jump at the function's entry,
-// written only if every replaced function still starts with the bytes the build saw. Multiplayer stops if its
+// and redirects WinMain's call to Com_Init. All sites are checked before anything is written. Multiplayer stops if its
 // enhanced build cannot be installed; other executables (single player) only get forwarding.
 // Nothing on disk is changed; deleting the two DLLs restores the game.
 //
@@ -25,6 +25,11 @@ typedef void (*FARPROC)(void);
 
 #define WINAPI __stdcall
 #define DLL_PROCESS_ATTACH 1
+#define MEM_COMMIT 0x1000
+#define MEM_RESERVE 0x2000
+#define MEM_FREE 0x10000
+#define PAGE_READWRITE 0x04
+#define PAGE_EXECUTE_READ 0x20
 #define PAGE_EXECUTE_READWRITE 0x40
 #define GENERIC_WRITE 0x40000000
 #define CREATE_ALWAYS 2
@@ -32,11 +37,24 @@ typedef void (*FARPROC)(void);
 #define INVALID_HANDLE_VALUE ((HANDLE)(long long)-1)
 #define MAX_PATH 260
 
+struct MemoryBasicInformation
+{
+	void *baseAddress;
+	void *allocationBase;
+	DWORD allocationProtect;
+	SIZE_T regionSize;
+	DWORD state;
+	DWORD protect;
+	DWORD type;
+};
+
 __declspec(dllimport) HMODULE WINAPI LoadLibraryW(const WCHAR *name);
 __declspec(dllimport) FARPROC WINAPI GetProcAddress(HMODULE module, const char *name);
 __declspec(dllimport) HMODULE WINAPI GetModuleHandleW(const WCHAR *name);
 __declspec(dllimport) DWORD WINAPI GetModuleFileNameW(HMODULE module, WCHAR *path, DWORD size);
 __declspec(dllimport) DWORD WINAPI GetSystemDirectoryW(WCHAR *path, DWORD size);
+__declspec(dllimport) void *WINAPI VirtualAlloc(void *address, SIZE_T size, DWORD type, DWORD protect);
+__declspec(dllimport) SIZE_T WINAPI VirtualQuery(const void *address, struct MemoryBasicInformation *info, SIZE_T size);
 __declspec(dllimport) BOOL WINAPI VirtualProtect(void *address, SIZE_T size, DWORD protect, DWORD *old);
 __declspec(dllimport) HANDLE WINAPI GetCurrentProcess(void);
 __declspec(dllimport) BOOL WINAPI TerminateProcess(HANDLE process, DWORD exitCode);
@@ -108,6 +126,75 @@ struct RedirectIdentity
 	DWORD timestamp;
 	DWORD imageSize;
 };
+
+struct EngineInitHook
+{
+	ULONG_PTR rva;
+	ULONG_PTR target;
+	BYTE original[5];
+};
+
+static void WriteAbsoluteJump(BYTE *code, ULONG_PTR target)
+{
+	code[0] = 0xFF;  // jmp qword ptr [rip + 0]
+	code[1] = 0x25;
+	for (int b = 2; b < 6; ++b)
+		code[b] = 0;
+	for (int b = 0; b < 8; ++b)
+		code[6 + b] = (BYTE)(target >> (8 * b));
+}
+
+static void *AllocateCallRelay(ULONG_PTR start, ULONG_PTR last)
+{
+	// Windows rounds reservation addresses down to its 64 KiB allocation granularity.
+	const ULONG_PTR alignMask = 0xFFFF;
+	while (start <= last)
+	{
+		struct MemoryBasicInformation info;
+		if (!VirtualQuery((const void *)start, &info, sizeof(info)))
+			break;
+		const ULONG_PTR end = (ULONG_PTR)info.baseAddress + info.regionSize;
+		const ULONG_PTR address = (start + alignMask) & ~alignMask;
+		if (info.state == MEM_FREE && address <= last && address < end)
+		{
+			void *relay = VirtualAlloc((void *)address, 14, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+			if (relay)
+				return relay;
+		}
+		if (end <= start)
+			break;
+		start = end;
+	}
+	return 0;
+}
+
+static BOOL InstallEngineInitHook(BYTE *exe, DWORD imageSize, const struct EngineInitHook *hook)
+{
+	BYTE *call = exe + hook->rva;
+	const ULONG_PTR next = (ULONG_PTR)(call + sizeof(hook->original));
+	ULONG_PTR target = hook->target;
+	DWORD old;
+	if (target < next - 0x80000000ULL || target > next + 0x7FFFFFFFULL)
+	{
+		BYTE *relay = AllocateCallRelay((ULONG_PTR)exe + imageSize, next + 0x7FFFFFFFULL);
+		if (!relay)
+			return 0;
+		// This leaf jump keeps WinMain's return address and leaves the entire stack untouched.
+		WriteAbsoluteJump(relay, target);
+		if (!VirtualProtect(relay, 14, PAGE_EXECUTE_READ, &old) ||
+		    !FlushInstructionCache(GetCurrentProcess(), relay, 14))
+			return 0;
+		target = (ULONG_PTR)relay;
+	}
+	const DWORD displacement = (DWORD)(target - next);
+	// Preserve the call opcode and instruction length in WinMain.
+	if (!VirtualProtect(call, sizeof(hook->original), PAGE_EXECUTE_READWRITE, &old))
+		return 0;
+	for (int b = 0; b < 4; ++b)
+		call[1 + b] = (BYTE)(displacement >> (8 * b));
+	return VirtualProtect(call, sizeof(hook->original), old, &old) &&
+	       FlushInstructionCache(GetCurrentProcess(), call, sizeof(hook->original));
+}
 
 static BOOL Fail(const char *message)
 {
@@ -189,7 +276,9 @@ static BOOL Install(HMODULE self)
 	const struct Redirects *table = (const struct Redirects *)GetProcAddress(enhanced, "iw5_redirects");
 	const struct RedirectIdentity *identity =
 		(const struct RedirectIdentity *)GetProcAddress(enhanced, "iw5_redirects_identity");
-	if (!table || !identity)
+	const struct EngineInitHook *engineInit =
+		(const struct EngineInitHook *)GetProcAddress(enhanced, "iw5_engine_init_hook");
+	if (!table || !identity || !engineInit)
 		return Fail("IW5 loader: the enhanced DLL has no compatible redirect table.\r\n");
 
 	const BYTE *dll = (const BYTE *)enhanced;
@@ -206,6 +295,14 @@ static BOOL Install(HMODULE self)
 		return Fail("IW5 loader: invalid enhanced DLL redirect table.\r\n");
 	if (identity->timestamp != timestamp || identity->imageSize != imageSize)
 		return Fail("IW5 loader: the enhanced DLL does not match this executable.\r\n");
+	if (dllSize < sizeof(*engineInit) ||
+	    (ULONG_PTR)engineInit - (ULONG_PTR)dll > dllSize - sizeof(*engineInit) ||
+	    engineInit->rva > imageSize - sizeof(engineInit->original) ||
+	    engineInit->target - (ULONG_PTR)dll >= dllSize || engineInit->original[0] != 0xE8)
+		return Fail("IW5 loader: invalid engine initialization hook.\r\n");
+	for (int b = 0; b < sizeof(engineInit->original); ++b)
+		if (exe[engineInit->rva + b] != engineInit->original[b])
+			return Fail("IW5 loader: the engine initialization call does not match.\r\n");
 
 	// Check every entry before writing any jumps.
 	for (unsigned long long i = 0; i < table->count; ++i)
@@ -224,11 +321,7 @@ static BOOL Install(HMODULE self)
 		DWORD old;
 		if (!VirtualProtect(code, 14, PAGE_EXECUTE_READWRITE, &old))
 			return Fail("IW5 loader: could not make a redirect writable.\r\n");
-		BYTE jump[14] = {0xFF, 0x25, 0, 0, 0, 0};  // jmp qword ptr [rip + 0]
-		for (int b = 0; b < 8; ++b)
-			jump[6 + b] = (BYTE)(r->target >> (8 * b));
-		for (int b = 0; b < 14; ++b)
-			code[b] = jump[b];
+		WriteAbsoluteJump(code, r->target);
 		if (!VirtualProtect(code, 14, old, &old))
 			return Fail("IW5 loader: could not restore executable page protection.\r\n");
 		if (!FlushInstructionCache(GetCurrentProcess(), code, 14))
@@ -237,6 +330,8 @@ static BOOL Install(HMODULE self)
 		LogHex((unsigned long long)(ULONG_PTR)code);
 		Log("\r\n");
 	}
+	if (!InstallEngineInitHook(exe, imageSize, engineInit))
+		return Fail("IW5 loader: could not install the engine initialization hook.\r\n");
 	Log("enhanced build active\r\n");
 	if (s_log != INVALID_HANDLE_VALUE)
 		CloseHandle(s_log);

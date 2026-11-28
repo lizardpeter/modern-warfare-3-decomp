@@ -12,6 +12,7 @@ replaced exe function at its replacement. Everything else stays the exe's own co
   from a replacement, which in the game would crash instead of failing a test.
 """
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PATCH_SIZE = 14  # jmp qword ptr [rip+0]; dq target
 PROLOGUE = 16    # bytes the loader checks
+ENGINE_INIT_CALL_RVA = 0x33BD9E  # WinMain's only call to Com_Init, before readStats and the frame loop
+ENGINE_INIT_RVA = 0x26CC20
+ENGINE_INIT_HOOK = "Enhanced_ComInit"
 
 
 def redirect_asm(pe, redirects):
@@ -31,6 +35,16 @@ def redirect_asm(pe, redirects):
     asm += ["\t.globl iw5_redirects_identity", "iw5_redirects_identity:",
             f"\t.long {pe.FILE_HEADER.TimeDateStamp:#x}, {pe.OPTIONAL_HEADER.SizeOfImage:#x}"]
     return asm
+
+
+def engine_init_hook_asm(pe):
+    original = pe.get_data(ENGINE_INIT_CALL_RVA, 5)
+    expected = struct.pack("<Bi", 0xE8, ENGINE_INIT_RVA - (ENGINE_INIT_CALL_RVA + 5))
+    if original != expected:
+        sys.exit("WinMain's engine initialization call does not target the verified Store Com_Init")
+    return ["\t.p2align 3", "\t.globl iw5_engine_init_hook", "iw5_engine_init_hook:",
+            f"\t.quad {ENGINE_INIT_CALL_RVA:#x}", f"\t.quad {ENGINE_INIT_HOOK}",
+            "\t.byte " + ", ".join(f"{b:#x}" for b in original), "\t.zero 3"]
 
 
 def check_targets(build, exe_path, pe, redirects):
