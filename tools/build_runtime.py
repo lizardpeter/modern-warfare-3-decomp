@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from runtime_link import ENGINE_INIT_CALL_RVA, ENGINE_INIT_HOOK, ENGINE_INIT_RVA
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests" / "differential"))
@@ -77,6 +79,15 @@ def check(exe, out, dll_name):
         names_ = by_address.get(target)
         assert names_, f"redirect {i}: target {target:#x} is not an export"
         lines.append(f"{base + rva:X} -> {scoped_name(names_[0])}")
+    hook = exports["iw5_engine_init_hook"] - dbase
+    rva, target, original = struct.unpack("<QQ5s3x", dll.get_data(hook, 24))
+    assert rva == ENGINE_INIT_CALL_RVA and target == exports[ENGINE_INIT_HOOK], f"{dll_name}: invalid initialization hook"
+    expected = struct.pack("<Bi", 0xE8, ENGINE_INIT_RVA - (rva + 5))
+    assert original == exe.get_data(rva, 5) == expected, f"{dll_name}: initialization call differs from the exe"
+    dll.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXCEPTION"]])
+    assert any(entry.struct.BeginAddress == target - dbase for entry in dll.DIRECTORY_ENTRY_EXCEPTION), (
+        f"{dll_name}: missing engine initialization hook unwind entry")
+    lines.append(f"{base + rva:X} -> {ENGINE_INIT_HOOK}")
     return lines
 
 

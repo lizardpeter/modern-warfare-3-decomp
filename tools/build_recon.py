@@ -215,6 +215,8 @@ def main():
         sys.exit(f"{build}: {arch} builds aren't linked (only the x64 Store builds are run)")
     triple = ARCH[arch]["triple"]
     enhanced = "--enhanced" in sys.argv
+    engine_init_hook = enhanced and build == "iw5mp_ship"
+    engine_init_source = ROOT / "enhanced" / "qcommon" / "com_init_hook.cpp"
     ci_local = "--ci-local-response" in sys.argv
     if ci_local and not enhanced:
         sys.exit("CI response requires enhanced test build")
@@ -225,6 +227,8 @@ def main():
     units = [("src", p) for p in sorted((ROOT / "src").rglob("*.cpp"))]
     if enhanced:
         units = [("enhanced", p) for p in sorted((ROOT / "enhanced").rglob("*.cpp"))] + units
+        if not engine_init_hook:
+            units.remove(("enhanced", engine_init_source))
     for tree, src in units:
         obj = BUILD / "obj" / (tree if tree == "enhanced" else "") / src.relative_to(ROOT / tree).with_suffix(".obj")
         obj.parent.mkdir(parents=True, exist_ok=True)
@@ -237,6 +241,8 @@ def main():
             flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections"]
         if ci_local and tree == "enhanced" and src.name in ("gdk_local_user.cpp", "gdk_runtime.cpp", "win_vendor_network.cpp"):
             flags.append("-DIW5_CI_LOCAL_RESPONSE")
+        if src == engine_init_source:
+            flags.append("-funwind-tables")  # native startup can unwind through this frame
         compile_unit(src, obj, arch, flags)
         objs.append(obj)
         defs = {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3 and p[1] in "Tt"}
@@ -355,6 +361,11 @@ def main():
         redirects = [(where(u)[0], u) for u in sorted(enhanced_defs) if where(u) and where(u)[1] == "function"]
         runtime_link.check_targets(build, original_exe(build), pe, redirects)
         asm += runtime_link.redirect_asm(pe, redirects)
+        if engine_init_hook:
+            original = where("?Com_Init@@YAXPEAD@Z")
+            if original != (exe_base + runtime_link.ENGINE_INIT_RVA, "function"):
+                sys.exit("Com_Init hybrid symbol does not resolve to the verified Store entry")
+            asm += runtime_link.engine_init_hook_asm(pe)
         asm += ["\t.text"]
     asm += hybrid_entry(exe_base, enhanced=enhanced)
     asm += ["\t.data", "\t.p2align 3", "\t.globl iw5_exe_slots_start", "iw5_exe_slots_start:"]
@@ -382,11 +393,15 @@ def main():
     run("lld-link", "/dll", "/nodefaultlib", "/entry:iw5_hybrid_entry", "/base:0x180000000", "/dynamicbase",
         f"/out:{dll}", *[f"/export:{e}" for e in exports],
         *(["/export:iw5_redirects,DATA", "/export:iw5_redirects_identity,DATA", "/force:multiple"] if enhanced else []),
+        *(["/export:iw5_engine_init_hook,DATA"] if engine_init_hook else []),
         f"/map:{BUILD / 'recon.map'}", *ordered, *env_objs, *import_libs, quiet_duplicates=enhanced)
     check_no_exe_addresses(dll, exe_base, exe_size)
     if enhanced:
         import runtime_link
-        n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], [u for _, u in redirects])
+        roots = [u for _, u in redirects]
+        if engine_init_hook:
+            roots.append(runtime_link.ENGINE_INIT_HOOK)
+        n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], roots)
         print(f"runtime: {len(redirects)} exe functions replaced ({', '.join(u for _, u in redirects)}); "
               f"{n} functions reachable from them, no trap")
     (BUILD / "recon.symbols.tsv").write_text(

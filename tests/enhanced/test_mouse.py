@@ -288,44 +288,9 @@ def check_in_frame_is_the_original_where_raw_equals_cursor(ctx):
         RAW["dy"] = (cell["cursor"][1] - cell["old"][1] + 2**31) % 2**32 - 2**31
         got = ctx.m.call(ctx.enhanced("IN_Frame"), [], "void", setup_fn, fk, ob)
         assert not isinstance(got[0], str), f"input {i}: {got[0]}"
-        ready = dll_static("s_enhancedEngineReadyNotified")
-        actual = {a: v for a, v in got[2].items() if not ready <= a < ready + 8}
-        assert actual == want[2], f"input {i}: the writes differ"
+        assert got[2] == want[2], f"input {i}: the writes differ"
         w, g = by_name(ctx, want[3], OBSERVED_IN_FRAME), by_name(ctx, got[3], OBSERVED_IN_FRAME)
         assert g == w, f"input {i}: the calls differ\n  original {w}\n  enhanced {g}"
-
-
-def check_engine_ready_callback_once(ctx):
-    fk, ob = frame_hooks(ctx)
-    callback = ctx.enhanced("Enhanced_OnEngineReady")
-    ob[callback] = ""
-    ready = dll_static("s_enhancedEngineReadyNotified")
-    RAW.update(dx=0, dy=0)
-
-    def setup(initialized, size, notified=0):
-        base = tw.frame_setup(False, initialized, False, False, True, 0, 0,
-                              (0, 0), (0, 0), size, 0, 0)
-
-        def prepare(w):
-            base(w)
-            w.write(ready, struct.pack("<Q", notified))
-        return prepare
-
-    def frame(initialized, size, notified=0):
-        got = ctx.m.call(ctx.enhanced("IN_Frame"), [], "void",
-                         setup(initialized, size, notified), fk, ob)
-        assert not isinstance(got[0], str), got[0]
-        return got, sum(c[0] == callback for c in got[3])
-
-    got, count = frame(False, (1920, 1080))
-    assert count == 0 and ready not in got[2]
-    got, count = frame(True, (0, 1080))
-    assert count == 0 and ready not in got[2]
-    got, count = frame(True, (1920, 1080))
-    assert count == 1, got[3]
-    assert bytes(got[2][ready + i][0] for i in range(8)) == struct.pack("<Q", 1)
-    got, count = frame(True, (1920, 1080), 1)
-    assert count == 0 and ready not in got[2]
 
 
 def check_in_frame_turns_by_the_raw_counts(ctx):
@@ -438,6 +403,6 @@ def check_loader_jumps_reach_the_replacements(ctx):
 CHECKS = [check_mouse_move_is_the_original_at_equivalent_settings, check_one_count_turns_m_sens_times_0_0066_degrees,
           check_two_frames_end_where_one_does, check_accel_and_filter_change_nothing, check_m_sens_is_registered_once,
           check_remote_control_movement_has_no_accel_or_filter, check_in_frame_is_the_original_where_raw_equals_cursor,
-          check_engine_ready_callback_once, check_in_frame_turns_by_the_raw_counts,
+          check_in_frame_turns_by_the_raw_counts,
           check_failed_raw_input_stops_the_game, check_raw_counters,
           check_raw_reports_only_while_in_front, check_loader_jumps_reach_the_replacements]

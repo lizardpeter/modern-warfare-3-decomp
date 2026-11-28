@@ -6,6 +6,8 @@ GetProcAddress
 GetModuleHandleW
 GetModuleFileNameW
 GetSystemDirectoryW
+VirtualAlloc
+VirtualQuery
 VirtualProtect
 GetCurrentProcess
 TerminateProcess
