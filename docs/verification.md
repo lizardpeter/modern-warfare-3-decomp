@@ -163,3 +163,10 @@ retained. The existing P0009 enhanced behavior is not changed; its regression
 fixture observes both original and reconstructed submission addresses. These
 new bodies are candidates until CI differential verification. No additional
 live redirects are installed for these candidates.
+
+Additional differential fixtures cover the previously untested player record
+handle accessor, all 15 original privilege descriptor constants, initial
+Store query submission, and player initialization. The bulk clear helper is
+observed at its exact size with zeroed fixture fields. Provider return values
+are varied only in the test harness to compare the original failure and
+success continuations, not to implement a replacement service.
