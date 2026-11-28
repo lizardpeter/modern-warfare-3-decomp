@@ -117,6 +117,11 @@ def online_flags():
     return f"online_flags mask={register('eax'):#x} caller={pointer(register('rsp') + 0x28):#x}"
 
 
+def wait_result(name, reg):
+    """A result inside the online connection wait (1402202B0), as the next instruction tests it."""
+    return lambda: f"wait {name}={register(reg):#x}"
+
+
 def log(phase, event):
     gdb.write(f"IW5_MENU_TRACE {time.time():.3f} {phase} {event}\n")
     gdb.flush()
@@ -166,6 +171,16 @@ def main():
         (0x1403390D0, signin_submission),
         (SIGNIN_DISPATCH_RETURN, signin_return),
         (0x140220D72, online_flags),
+        # 1402202B0, the wait PLAY's connection request goes through: its gates, the online readiness check
+        # (140338740: 0 is ready), the pending-transfer check (14027D960) and the log-on status
+        (0x1402202B9, wait_result("all_local_clients_disconnected", "al")),
+        (0x1402202CF, wait_result("menu_level", "al")),
+        (0x1402202DF, wait_result("not_menu_level_check", "eax")),
+        (0x14022036D, wait_result("readiness_after_1500ms", "eax")),
+        (0x140220376, wait_result("transfer_pending", "al")),
+        (0x1402203AF, wait_result("readiness", "eax")),
+        (0x1402203C2, wait_result("logon_status", "eax")),
+        (0x1402203D1, wait_result("lobby_status", "eax")),
     )
     for address, observe in probes:
         Probe(address, observe)
