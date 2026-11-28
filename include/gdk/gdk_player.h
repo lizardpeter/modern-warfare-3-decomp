@@ -77,6 +77,9 @@ void *sub_1401A4CD0(int controllerIndex);
 int sub_1401A5A10(int controllerIndex, void *user);
 void sub_1401A5E40(int controllerIndex);
 
+// Original Store state; storage is provided by the hybrid linker.
+extern unsigned char s_gdkStoreLicenseActive;
+
 // Store-only accessors and terminal failure routines; no enhanced policy.
 unsigned char sub_1401A43F0();
 bool sub_1401A4D80(int controllerIndex);
