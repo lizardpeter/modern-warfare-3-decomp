@@ -1,9 +1,10 @@
 # Online services in the Store build and enhanced isolation
 
-The faithful Store multiplayer executable uses GDK and DemonWare. The enhanced build now
-uses BO2-style self-module bootstrap and local filesystem initialization. The local profile and polling completion interfaces are available; the other GDK families remain unavailable. It never loads or forwards to the system runtime, even when Gaming
-Services is installed. No authorization is fabricated; a game feature requiring unavailable
-authorization can still fail. Playable offline mode is not claimed by this change.
+The faithful Store multiplayer executable uses GDK and DemonWare. The enhanced build
+uses BO2-style self-module bootstrap and local filesystem initialization. The local profile, polling completion and
+local networking interfaces are available (local networking: loopback connectivity and the in-process DemonWare auth
+route); the other GDK families remain unavailable. It never loads or forwards to the system runtime, even when Gaming
+Services is installed.
 
 ## The GDK (XGameRuntime)
 
@@ -66,9 +67,15 @@ and repeated sequences. The game still needs a configured service transport and 
   module's filename, or return an error if that fails. Shutdown is a no-op.
 - This mirrors BO2's split between local startup and rejected interface queries, while retaining
   IW5's existing game-folder convention rather than T6's LOCALAPPDATA path.
-- Except for the local user, gamertag and polling completion interface, `QueryApiImpl` rejects interfaces with E_NOINTERFACE and clears the output pointer;
+- Except for the local user, gamertag, polling completion, local networking and feature-availability interfaces, `QueryApiImpl` rejects interfaces with E_NOINTERFACE and clears the output pointer;
   a null output pointer gets E_POINTER. XStore, XPackage and other external service families remain unavailable. No system runtime or entitlement provider is invoked.
 - The legacy provider is not exposed. The local profile has a session-local ID and name, retained handles, local-ID lookup, one-user capacity and polling completion. The compatibility `XUserGetId` slot returns the existing private DemonWare account key for a valid local handle, and `XUserFindUserById` resolves only that key. `XUserGetLocalId` remains the distinct session-local handle key. Both are independent of Xbox account identity. Classic and modern name queries support the local name with an empty modern suffix. It reports Xbox SignedOut, no Store user, and no privilege or token authority. Local work/completion queues, delayed and immediate callbacks, and the default process queue are implemented. Composite ports and generic XAsync provider operations remain unsupported. No platform authorization is supplied. No sign-in, license or DLC success is fabricated.
+- Local networking (P0016): `XGameRuntimeIsFeatureAvailable` reports XNetworking (10) and nothing else; the
+  connectivity hint is InternetAccess, unrestricted, initialized (the game's services are the local DemonWare); a
+  change registration gets the GDK's documented initial notification, on the given queue, else the process queue,
+  else at once. `XUserGetTokenAndSignatureAsync` gives a placeholder token for the DemonWare auth URL only (it goes to
+  the in-process auth route, which issues its own tickets and doesn't read it); every other URL has no token. The
+  security-information query answers empty metadata for the auth route only.
 - The existing libHttpClient XCurl provider still rejects all HTTP operations locally.
 
 ## Engine startup and vendor transport redirects
@@ -86,7 +93,7 @@ initialization itself fails, the startup routine still reports failure.
 | Store entry | Enhanced behavior |
 |---|---|
 | `1404148F0` DemonWare DNS | Returns zero addresses before Winsock, including for official authentication, lobby and STUN names. |
-| `140414D00` DemonWare datagram | Returns the vendor socket's normal failure result before `sendto` or `WSASendTo`. |
+| `140414D00` DemonWare datagram | Returns the vendor socket's normal failure result before `sendto` or `WSASendTo`, except to the local DemonWare's discovery port on 127.0.0.1 (P0015). |
 | `140449870` DemonWare TCP connect | Returns the vendor socket's connection-failure result before Winsock, including for numeric addresses. |
 | `1403E9FE0` DemonWare WinHTTP start | Completes the original request with `ERROR_WINHTTP_CANNOT_CONNECT` before opening a connection. |
 | `1403DF670` libHttpClient WinHTTP start | Returns the connection-failure HRESULT before opening the request. |
@@ -124,6 +131,8 @@ names. Nothing else to run.
 | Lobby | `BdConnectStream` (140449870) connects 127.0.0.1:3074 to the service's own port (any other address still fails). Protocol 210 (proof check and record keys: `IW5_DemonWare210Verify`, `enhanced/DW/lobby210.cpp`): the 28-byte hello, the challenge, the client auth frame with the server ticket and its proof (which must match that ticket's session key), the server's proof, then records: AES-128-CBC with a fresh IV, HMAC-SHA1 truncated to 8 bytes, a counter per direction (BDDATA keys). |
 | After the handshake | The connection ID header (type 4, a typed uint64; the task manager waits for it, `bdLobbyService::pump` 1403F5370), then a reply per task in order (type 1: typed transaction ID, typed error, typed task ID, results; `bdRemoteTask::handleTaskReply` 1403F18E0). |
 
+| NAT traversal (P0015) | bdNet, started online once logged on (`Live_ControllerFrame` 140337580 through 140257AB0), resolves its NAT traversal hosts (`mw3-stun.us/eu`; `stun.*` are the parameters' defaults) to 127.0.0.1 and sends address discovery (`bdIPDiscoveryClient`) and NAT type discovery (`bdNATTypeDiscoveryClient`) to the service's UDP port, which `bdNetStartParams::bdNetStartParams` (140410970, enhanced) sets as the NAT traversal port, UPnP disabled. `enhanced/DW/local_stun.cpp` answers: the sender's address from the port asked; test 2 from a second port of the same address, an open NAT. bdNet then reports itself started (140257AB0's state 4 or 6). |
+
 The local lobby serves time (0x0C/6), synthetic location (0x1B/2), and an empty mailbox (0x06/1).
 It echoes empty keepalives and returns `BD_SERVICE_NOT_AVAILABLE` for the raw bandwidth probe (0x12/1)
 in request order, as BO2 does. The task log reports other unavailable services.
@@ -150,14 +159,27 @@ and the retail client still performs its own entitlement checks.
 reply and client ticket, the handshake with the issued ticket, the connection ID, the server-time reply, a
 service-not-available reply, refusal of a corrupt record, a proof from another key and a ticket it didn't issue.
 
-### What a log-on still needs
+### What PLAY waits for
 
-The log-on (`dwLogOnFrame`) starts only for a signed-in player, and the auth request carries that player's token
-from `XUserGetTokenAndSignatureAsync`. With the current GDK boundary (every interface unavailable) the game can't
-sign anyone in, so it never reaches the service. Signing in is also where the Store build checks the game licence
-(the Store context is created for the signed-in player and the licence queried, `1401A5A10`, `1401A4400`), so the
-player has to sign in through a runtime whose Store interface is Microsoft's own. Until then the service is
-exercised by `tests/service/run.py`, and the task list it must answer comes from a log on a PC with Gaming Services.
+The main menu's PLAY (`MAIN_BUTTON_LIST_0`) runs `execWithResolve xsignin` when its "already online" condition is
+false. `xsignin` is `CL_Live_SignInAny` (1400CEC30): it sets the online connection request (`s_connectionState`
+1448DA8F4) to 1 and calls the sign-in submission (1401A4DC0). For a player who is already signed in, the submission
+returns 0 having started nothing: that is not a failure. Each frame, 1402202B0 moves the request to 2 (the
+"connecting" wait), and once 1.5 s have passed and the online readiness check (140338740) passes, clears it and
+resumes the menu action that asked (1402F2C50, the `execWithResolve` continuation); after 60 s it gives up with
+`EXE_DEMONWARE_DISCONNECT` (or `XBOXLIVE_NETCONNECTION`). 140338740 passes only when all of these hold:
+
+- the network-connected flag (14A706B22) is set: `bdHTTPWorkerWinHTTPImpl`'s connectivity hint callback (1403EA350)
+  sets it from `connectivityLevel > LocalAccess`. It registers the callback only if
+  `XGameRuntimeIsFeatureAvailable(XNetworking)`, and relies on the registration's initial notification (P0016);
+- bdNet has started (14056130C is 4 or 6): online, that needs address and NAT type discovery answered (P0015);
+- the player is signed in and the DemonWare log-on is complete (`dwGetLogOnStatus` 2, state 8: the local DemonWare,
+  P0008, with the token of P0016).
+
+The withdrawn P0009 made the request go back to 0 whenever the submission returned 0, i.e. for every signed-in
+player, so PLAY did nothing; without it the original waited out the 60 s because the first two conditions never
+held. The PLAY path through the native menu is checked by the startup smoke run (store-client-state.txt samples the
+request, bdNet's state and the flag after PLAY).
 
 
 ## Connection evidence and map-entry gate
@@ -178,12 +200,16 @@ The actual Store multiplayer run recorded XUserAddAsync and XUserAddResult retur
 
 ### Synthetic token ABI fixture
 
-`tests/native/test_token_mock.cpp` is a standalone host-only fixture with unmistakably synthetic strings. It uses the real local queue adapter and checks the 32-byte x64 result header, string lengths including terminators, result-buffer bounds, callback dispatch, cancellation and one-shot retrieval. It is built only as a separate CI test executable. No game DLL, runtime vtable, token service, network request or entitlement decision uses this fixture. The production token APIs remain unavailable.
+`tests/native/test_token_mock.cpp` is a standalone host-only fixture with unmistakably synthetic strings. It uses the real local queue adapter and checks the 32-byte x64 result header, string lengths including terminators, result-buffer bounds, callback dispatch, cancellation and one-shot retrieval. It is built only as a separate CI test executable. No game DLL, runtime vtable, token service, network request or entitlement decision uses this fixture. The enhanced build's own token result (P0016) has the same layout.
 
 ### Game-facing local response integration test
 
-The startup smoke workflow now builds a separate `runtime-ci-local` variant and runs the actual game in a fresh network namespace containing only loopback. The test-only XUser response is available only for the observed POST token request to the local service adapter, with clearly synthetic strings that are not credentials. The original normal runtime build still reports token APIs unavailable. No Store or privilege result is modified; the normal enhanced artifact does not contain the CI response. The workflow collects each observed API result and requires independent client activation evidence. A token result or service handshake alone is not map-entry proof.
+The startup smoke workflow runs the enhanced build as shipped (the former separate `runtime-ci-local` variant is now
+the normal build, P0016) in a fresh network namespace containing only loopback. The XUser token response is a
+placeholder, available only for the POST token request to the in-process DemonWare auth route. The workflow collects
+each observed API result and requires independent client activation evidence. A token result or service handshake
+alone is not map-entry proof.
 
-### Local HTTP worker prerequisite (CI variant)
+### Local HTTP worker prerequisite
 
-Run 46127037564 confirmed the synthetic token was consumed but no HTTP handler ran. Its rejected interface audit also recorded the networking security-info family. Original `1403EC3C0` queries `XNetworkingQuerySecurityInformationForUrlUtf16Async` before entering the worker callback `1403EA3E0`; only after that callback retrieves metadata does it call `1403E9FE0`. The original auth constructor retains the domain, not just the resolved IPv4 address. The separate isolated CI variant now recognizes the exact private auth route and provides an empty local-transport metadata result because no TLS connection exists. It never claims certificate verification and all other URLs are refused. The in-process HTTP handler accepts only the exact auth route and POST, including the original domain in CI only; all other routes fail without a network call. Runtime verification is pending. The normal build does not expose the CI networking interface.
+Run 46127037564 confirmed the synthetic token was consumed but no HTTP handler ran. Its rejected interface audit also recorded the networking security-info family. Original `1403EC3C0` queries `XNetworkingQuerySecurityInformationForUrlUtf16Async` before entering the worker callback `1403EA3E0`; only after that callback retrieves metadata does it call `1403E9FE0`. The original auth constructor retains the domain, not just the resolved IPv4 address. The enhanced build recognizes the exact private auth route and provides an empty local-transport metadata result because no TLS connection exists. It never claims certificate verification and all other URLs are refused. The in-process HTTP handler accepts only the exact auth route and POST (the original domain or the resolved loopback address); all other routes fail without a network call.

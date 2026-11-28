@@ -844,8 +844,13 @@ bool IsServiceHost(const char *name)
 {
 	if (!name)
 		return false;
+	// auth, the lobby (lsg.<title>), and bdNet's NAT traversal hosts: mw3-stun.{us,eu} (the game's,
+	// 140257AB0) and stun.{us,eu,jp,au} (bdNetStartParams' defaults)
 	return SameText(name, "auth3.prod.demonware.net") ||
-	       (StartsWithText(name, "lsg.") && EndsWith(name, ".prod.demonware.net"));
+	       (StartsWithText(name, "lsg.") && EndsWith(name, ".prod.demonware.net")) ||
+	       SameText(name, "mw3-stun.us.demonware.net") || SameText(name, "mw3-stun.eu.demonware.net") ||
+	       SameText(name, "stun.us.demonware.net") || SameText(name, "stun.eu.demonware.net") ||
+	       SameText(name, "stun.jp.demonware.net") || SameText(name, "stun.au.demonware.net");
 }
 
 bool Start()
@@ -877,6 +882,7 @@ bool Start()
 	s_port = ntohs(at.port);
 	CloseHandle(CreateThread(nullptr, 0, AcceptThread, nullptr, 0, nullptr));
 	Trace("local DemonWare: lobby on 127.0.0.1:%u", s_port);
+	StartDiscovery();
 	__atomic_store_n(&s_started, true, __ATOMIC_RELEASE);
 	return true;
 }

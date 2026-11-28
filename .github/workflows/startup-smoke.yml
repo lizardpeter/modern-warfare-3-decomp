@@ -52,9 +52,9 @@ jobs:
         run: |
           game="$RUNNER_TEMP/iw5-game"
           python3 tools/fetch_originals.py iw5mp_ship "$game" --only exe
-          IW5_ORIGINALS="$game" python3 tools/build_runtime.py --ci-local-response
-          cp build/iw5mp_ship/runtime-ci-local/*.dll "$game/"
-          printf "CI-only local response variant; external network disabled at execution\n" > "$game/ci-build.txt"
+          IW5_ORIGINALS="$game" python3 tools/build_runtime.py
+          cp build/iw5mp_ship/runtime/*.dll "$game/"
+          printf "The enhanced build as shipped (docs/enhanced-build.md); external network disabled at execution\n" > "$game/ci-build.txt"
           asset_base="$(python3 -c 'import tomllib; print(tomllib.load(open("target.toml","rb"))["r2_public"])')mw3/DUMP"
           download() {
             curl -fsSL --retry 3 --max-time 150 --create-dirs -o "$game/$1" "$asset_base/$1"

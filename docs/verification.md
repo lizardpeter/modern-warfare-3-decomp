@@ -159,8 +159,9 @@ The following original-source pass reconstructs the connection state processor
 (630 original bytes), the original connection submission wrapper, and the
 alternate user submission, terminal notification and real provider UI-resolution
 continuations. All timeouts, original service decisions and cleanup paths are
-retained. The existing P0009 enhanced behavior is not changed; its regression
-fixture observes both original and reconstructed submission addresses. These
+retained. (P0009, which reset the request after a 0 from the submission, has
+been withdrawn: a 0 is also what a signed-in player's submission returns, so it
+stopped PLAY; docs/online.md, "What PLAY waits for".) These
 new bodies are candidates until CI differential verification. No additional
 live redirects are installed for these candidates.
 

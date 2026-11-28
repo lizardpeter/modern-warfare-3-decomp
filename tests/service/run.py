@@ -11,7 +11,9 @@ with the reference protocol code in tools/demonware/ playing the game's part:
 - the lobby accepts a protocol 210 hello, sends a challenge, accepts a client auth frame whose proof is made with
   that session key and answers with the server's proof; a proof made with any other key is refused;
 - records in both directions decrypt and verify with the BDDATA keys: the service reads what the client sends (it
-  traces it) and a corrupted record ends the session.
+  traces it) and a corrupted record ends the session;
+- bdNet's address discovery gets the sender's address back from the port it asked, and NAT type discovery's test 2
+  is answered from a second port of the same address: an open NAT, as bdNATTypeDiscoveryClient reads it.
 """
 import base64
 import hashlib
@@ -39,7 +41,7 @@ DEFS = {
                      "GetSystemTimeAsFileTime", "ReadFile", "GetFileSize", "GetLastError", "CreateDirectoryA",
                      "MoveFileExA", "DeleteFileA"],
     "ws2_32.dll": ["WSAStartup", "socket", "bind", "listen", "accept", "recv", "send", "closesocket", "getsockname",
-                   "htons", "ntohs", "WSAGetLastError"],
+                   "htons", "ntohs", "WSAGetLastError", "recvfrom", "sendto"],
     "bcrypt.dll": ["BCryptOpenAlgorithmProvider", "BCryptCloseAlgorithmProvider", "BCryptCreateHash",
                    "BCryptHashData", "BCryptFinishHash", "BCryptDestroyHash", "BCryptGenerateSymmetricKey",
                    "BCryptSetProperty", "BCryptEncrypt", "BCryptDecrypt", "BCryptDestroyKey", "BCryptGenRandom"],
@@ -49,7 +51,7 @@ DEFS = {
 def build(work):
     objs = []
     for src in ("tests/service/service_host.cpp", "enhanced/DW/local_demonware.cpp", "enhanced/DW/local_crypto.cpp",
-                "enhanced/DW/lobby210.cpp"):
+                "enhanced/DW/lobby210.cpp", "enhanced/DW/local_stun.cpp"):
         obj = work / (Path(src).stem + ".obj")
         subprocess.run(["clang", TRIPLE, "-O1", "-ffreestanding", "-fno-builtin", "-fno-exceptions", "-fno-rtti",
                         "-fno-stack-protector", "-mno-stack-arg-probe", "-std=c++20", "-I", ROOT / "enhanced/include",
@@ -95,6 +97,40 @@ def handshake(port, server_ticket, session_key, seed=0x10203040):
     return s, secret, proof
 
 
+def check_discovery(port):
+    """bdIPDiscoveryClient and bdNATTypeDiscoveryClient's packets (140427F50, 140428020, 140427C60, 140427D70)."""
+    game = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    game.bind(("127.0.0.1", 0))
+    game.settimeout(10)
+    own = game.getsockname()[1]
+    service = ("127.0.0.1", port)
+    mapped = socket.inet_aton("127.0.0.1") + struct.pack("<H", own)
+    game.sendto(b"\x1e\x02\x00", service)
+    reply, sender = game.recvfrom(64)
+    assert sender == service and reply == b"\x1f\x02\x00" + mapped, (sender, reply.hex())
+    print("ok   IP discovery: the sender's address, from the port asked")
+    game.sendto(b"\x14\x02\x00\x00", service)  # test 1
+    reply, sender = game.recvfrom(64)
+    server = socket.inet_aton("127.0.0.1") + struct.pack("<H", port)
+    assert sender == service and reply == b"\x15\x02\x00" + mapped + server, (sender, reply.hex())
+    game.sendto(b"\x14\x02\x00\x03", service)  # test 2: from another port of the same address
+    reply, sender = game.recvfrom(64)
+    assert sender[0] == "127.0.0.1" and sender[1] != port and reply == b"\x15\x02\x00" + mapped + server, \
+        (sender, reply.hex())
+    game.sendto(b"\x14\x02\x00\x02", service)  # test 3
+    reply, sender = game.recvfrom(64)
+    assert sender == service and reply == b"\x15\x02\x00" + mapped + server, (sender, reply.hex())
+    game.sendto(b"\x99\x02\x00", service)  # anything else: no reply
+    game.settimeout(0.5)
+    try:
+        game.recvfrom(64)
+        raise AssertionError("the discovery service answered an unknown packet")
+    except socket.timeout:
+        pass
+    game.close()
+    print("ok   NAT type discovery: open (test 2 from a second port)")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -104,6 +140,7 @@ def main():
         host = subprocess.Popen(["wine", str(exe)], cwd=work, stdout=subprocess.PIPE, env=env)
         try:
             port_line = host.stdout.readline().decode().split()
+            discovery_line = host.stdout.readline().decode().split()
             auth_line = host.stdout.readline().decode().strip()
             assert port_line[0] == "port", port_line
             port = int(port_line[1])
@@ -117,6 +154,9 @@ def main():
             assert name.split(b"\0")[0] == b"Unknown Soldier" and len(server_ticket) == 128
             assert json.loads(reply["extra_data"]) == {"sbx": "RETAIL", "dpi": "MW3"}
             print("ok   auth reply and client ticket")
+
+            assert discovery_line[0] == "discovery" and int(discovery_line[1]), discovery_line
+            check_discovery(int(discovery_line[1]))
 
             s, secret, proof = handshake(port, server_ticket, key)
             done = recv_exact(s, 14)

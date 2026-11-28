@@ -30,17 +30,15 @@ struct Request
 
 }  // namespace
 
-// 1403E9FE0: the auth request to the address the resolver gave for auth3 (https://127.0.0.1:443/auth/) is answered
+// 1403E9FE0: the auth request (https://auth3.prod.demonware.net:443/auth/, or the address the resolver gave for it,
+// https://127.0.0.1:443/auth/) is answered
 // by the local DemonWare as the WinHTTP path would deliver it: the body into the response buffer, status 200,
 // finalized BD_DONE. Every other request fails to connect before a connection is opened.
 extern "C" void BdBeginWinHttpRequest(void *, void *requestObject)
 {
 	Request *request = static_cast<Request *>(requestObject);
-	bool route = iw5::local_http::Equal(request->Url(),"https://127.0.0.1:443/auth/");
-#ifdef IW5_CI_LOCAL_RESPONSE
-    route = iw5::local_http::IsAuthRoute(request->Url());
-    LocalDemonWare::Trace("http: local route %u",route ? 1u : 0u);
-#endif
+	const bool route = iw5::local_http::IsAuthRoute(request->Url());
+	LocalDemonWare::Trace("http: local route %u", route ? 1u : 0u);
     if (!route || !iw5::local_http::Equal(request->Method(),"POST") || !request->Body() ||
         !request->ResponseBuffer() || !request->ResponseCapacity() || request->Stream() ||
         request->CompletionStream())
@@ -56,9 +54,7 @@ extern "C" void BdBeginWinHttpRequest(void *, void *requestObject)
 	request->HttpCode() = code;
 	request->HaveStatus() = true;
 	request->Received() = (unsigned)size;
-#ifdef IW5_CI_LOCAL_RESPONSE
-    LocalDemonWare::Trace("http: completed in-process status %u bytes %u",code,(unsigned)size);
-#endif
+	LocalDemonWare::Trace("http: completed in-process status %u bytes %u", code, (unsigned)size);
 	BdCompleteWinHttpRequest(request, 0);
 }
 

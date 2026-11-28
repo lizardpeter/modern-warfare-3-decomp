@@ -34,20 +34,20 @@ Profile profile{};
 using Handle = Profile *;
 constexpr u64 marker = 0x4957354C4F43414Cull;
 const char identity[] = "IW5LocalProfileAdd";
-#ifdef IW5_CI_LOCAL_RESPONSE
-// Explicitly synthetic, non-credential data used only by the isolated
-// runtime integration test. Never compiled into the normal enhanced DLL.
-const char tokenIdentity[] = "IW5CILocalResponse";
-const char securityIdentity[] = "IW5CIInProcessTransport";
-constexpr char tokenText[] = "TEST-ONLY-NOT-A-CREDENTIAL";
-constexpr char signatureText[] = "TEST-ONLY-NOT-A-SIGNATURE";
+// The token the game attaches to its DemonWare auth request. It is only ever
+// handed to the local DemonWare's in-process auth route (TokenAsync), which
+// issues its own tickets and doesn't read it: a placeholder, not a credential
+// for any real service.
+const char tokenIdentity[] = "IW5LocalDemonWareToken";
+const char securityIdentity[] = "IW5InProcessTransport";
+constexpr char tokenText[] = "IW5-LOCAL-DEMONWARE-NOT-A-CREDENTIAL";
+constexpr char signatureText[] = "IW5-LOCAL-DEMONWARE-NOT-A-SIGNATURE";
 struct TokenData {
     size_t tokenSize, signatureSize;
     const char *token, *signature;
 };
 static_assert(sizeof(TokenData) == 32, "x64 result header");
 constexpr size_t tokenBytes = sizeof(TokenData) + sizeof(tokenText) + sizeof(signatureText);
-#endif
 struct Completion {
     u64 tag;
     const void *identity;
@@ -62,9 +62,7 @@ bool Read(XAsyncBlock *block, Completion &c)
     if (!block) return false;
     Gdk_Copy(&c, block->internal, sizeof(c));
     return c.tag == marker && (c.identity == identity
-#ifdef IW5_CI_LOCAL_RESPONSE
                               || c.identity == tokenIdentity || c.identity == securityIdentity
-#endif
                               );
 }
 void AddCompleted(void *ctx, bool)
@@ -275,39 +273,30 @@ HRESULT Privilege(GdkInterface *i, Handle h, u32 options, u32 privilege, bool *a
 }
 HRESULT TokenAsync(GdkInterface *, Handle h, u32, const char *method, const char *url, size_t, const void *, size_t, const void *, XAsyncBlock *block)
 {
-#ifdef IW5_CI_LOCAL_RESPONSE
-    // This exact request is serviced in-process in the isolated test runtime.
-    // Do not produce a credential or allow any other destination.
+    // Only the DemonWare auth request gets a token: it is answered in process
+    // by the local DemonWare (enhanced/win32/win_vendor_network.cpp). Any other
+    // URL has no token.
     const char target[] = "https://auth3.prod.demonware.net";
     if (Valid(h) && method && url && Gdk_StrLen(method)==4 &&
         Gdk_StartsWith(method,"POST") && Gdk_StrLen(url)==sizeof(target)-1 &&
         Gdk_StartsWith(url,target))
         return Trace(7, "XUserGetTokenAndSignatureAsync",
                      BeginCompletion(block,tokenIdentity,static_cast<u32>(tokenBytes),0));
-#else
-    (void)h; (void)method; (void)url; (void)block;
-#endif
     return Trace(7, "XUserGetTokenAndSignatureAsync", GDK_E_NOINTERFACE);
 }
 HRESULT TokenSize(GdkInterface *, XAsyncBlock *block, size_t *out)
 {
     if (out) *out = 0;
-#ifdef IW5_CI_LOCAL_RESPONSE
     Completion c{};
     if (!out) return GDK_E_POINTER;
     if (!Read(block,c) || c.identity != tokenIdentity) return GDK_E_INVALIDARG;
     *out = c.size;
     return Trace(8, "XUserGetTokenAndSignatureResultSize", c.result);
-#else
-    (void)block;
-    return Trace(8, "XUserGetTokenAndSignatureResultSize", GDK_E_NOINTERFACE);
-#endif
 }
 HRESULT TokenResult(GdkInterface *, XAsyncBlock *block, size_t capacity, void *buffer, void **out, size_t *used)
 {
     if (out) *out = nullptr;
     if (used) *used = 0;
-#ifdef IW5_CI_LOCAL_RESPONSE
     Completion c{};
     if (!out) return GDK_E_POINTER;
     if (!Read(block,c) || c.identity != tokenIdentity) return GDK_E_INVALIDARG;
@@ -324,12 +313,7 @@ HRESULT TokenResult(GdkInterface *, XAsyncBlock *block, size_t capacity, void *b
     if (used) *used = tokenBytes;
     Gdk_Zero(block->internal,sizeof(block->internal));
     return Trace(9, "XUserGetTokenAndSignatureResult", GDK_S_OK);
-#else
-    (void)block; (void)capacity; (void)buffer;
-    return Trace(9, "XUserGetTokenAndSignatureResult", GDK_E_NOINTERFACE);
-#endif
 }
-#ifdef IW5_CI_LOCAL_RESPONSE
 // The private route has no TLS connection, peer certificate or thumbprints.
 // Return an empty local metadata result only for the exact route serviced
 // by the in-process handler. All other URLs and verification calls fail.
@@ -358,7 +342,75 @@ HRESULT SecurityResult(GdkInterface *, XAsyncBlock *block, size_t, size_t *used,
     Gdk_Zero(block->internal,sizeof(block->internal));
     return Trace(14,"LocalHttpSecurityResult",c.result);
 }
-#endif
+// XNetworkingConnectivityHint. The game's services are the local DemonWare
+// on loopback, always reachable: InternetAccess, unrestricted, initialized.
+// bdHTTPWorkerWinHTTPImpl's callback (1403EA350) sets the "network
+// connected" flag the online readiness check (140338740) needs from
+// connectivityLevel > LocalAccess.
+struct ConnectivityHint {
+    u32 connectivityLevel, connectivityCost, ianaInterfaceType;
+    bool networkInitialized, approachingDataLimit, overDataLimit, roaming;
+};
+static_assert(sizeof(ConnectivityHint) == 16, "XNetworkingConnectivityHint");
+constexpr ConnectivityHint localHint = {3, 1, 24, true, false, false, false};  // InternetAccess, Unrestricted, loopback
+using HintCallback = void(void *context, const ConnectivityHint *hint);
+HRESULT GetConnectivityHint(GdkInterface *, ConnectivityHint *out)
+{
+    if (!out) return Trace(15, "XNetworkingGetConnectivityHint", GDK_E_POINTER);
+    *out = localHint;
+    return Trace(15, "XNetworkingGetConnectivityHint", GDK_S_OK);
+}
+// Registration sends an initial notification (the GDK's documented
+// behaviour): on the caller's queue's completion port, or the process queue
+// when none is given, else at once. The hint never changes afterwards.
+struct HintRegistration { HintCallback *callback; void *context; u64 token; };
+HintRegistration hintRegistrations[8];
+u32 hintRegistrationCount;
+u64 hintTokens;
+void HintNotify(void *p, bool canceled)
+{
+    auto *r = static_cast<HintRegistration *>(p);
+    if (!canceled && __atomic_load_n(&r->token, __ATOMIC_ACQUIRE))
+        r->callback(r->context, &localHint);
+}
+HRESULT RegisterHint(GdkInterface *, XTaskQueueHandle queue, void *context, HintCallback *callback,
+                     XTaskQueueRegistrationToken *token)
+{
+    if (!callback || !token) return Trace(16, "XNetworkingRegisterConnectivityHintChanged", GDK_E_INVALIDARG);
+    token->token = 0;
+    const u32 i = __atomic_fetch_add(&hintRegistrationCount, 1u, __ATOMIC_ACQ_REL);
+    if (i >= sizeof(hintRegistrations) / sizeof(*hintRegistrations))
+        return Trace(16, "XNetworkingRegisterConnectivityHintChanged", GDK_E_OUTOFMEMORY);
+    HintRegistration &r = hintRegistrations[i];
+    r.callback = callback;
+    r.context = context;
+    const u64 id = __atomic_add_fetch(&hintTokens, 1u, __ATOMIC_ACQ_REL);
+    __atomic_store_n(&r.token, id, __ATOMIC_RELEASE);
+    token->token = id;
+    XTaskQueueHandle process = nullptr;
+    if (!queue && LocalQueueCurrent(nullptr, &process)) queue = process;
+    if (!queue || LocalQueueSubmit(nullptr, queue, 1u /* XTaskQueuePort::Completion */, &r, &HintNotify) < 0)
+        HintNotify(&r, false);
+    if (process) LocalQueueClose(nullptr, process);
+    return Trace(16, "XNetworkingRegisterConnectivityHintChanged", GDK_S_OK);
+}
+bool UnregisterHint(GdkInterface *, u64 token, bool)
+{
+    const u32 n = __atomic_load_n(&hintRegistrationCount, __ATOMIC_ACQUIRE);
+    for (u32 i = 0; i < n && i < sizeof(hintRegistrations) / sizeof(*hintRegistrations); ++i) {
+        u64 expected = token;
+        if (token && __atomic_compare_exchange_n(&hintRegistrations[i].token, &expected, 0ull, false,
+                                                 __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            return true;
+    }
+    return true;
+}
+// XGameRuntimeIsFeatureAvailable: only XNetworking (10) is provided locally.
+bool FeatureAvailable(GdkInterface *, u32 feature)
+{
+    Trace(17, "XGameRuntimeIsFeatureAvailable", feature == 10 ? GDK_S_OK : GDK_E_NOINTERFACE);
+    return feature == 10;
+}
 HRESULT RegisterChange(GdkInterface *, XTaskQueueHandle, void *, void *, XTaskQueueRegistrationToken *out)
 {
     if (out) out->token = 0;
@@ -391,15 +443,15 @@ static void *const asyncSlots[] = {
     V(LocalQueueCurrent), V(LocalQueueSetCurrent), U, U, V(Noop)
 };
 static_assert(sizeof(asyncSlots)/sizeof(*asyncSlots) == 0xe8/8+1, "XAsync slot count");
-#ifdef IW5_CI_LOCAL_RESPONSE
 static void *const localNetworkSlots[] = {
     V(Gdk_QueryInterface), V(Gdk_AddRef), V(Gdk_Release),
     U, U, U, U, U, U, U, U,
-    V(SecurityBegin), V(SecuritySize), V(SecurityResult), U, U, U, V(False)
+    V(SecurityBegin), V(SecuritySize), V(SecurityResult), U, V(GetConnectivityHint), V(RegisterHint),
+    V(UnregisterHint)
 };
 static_assert(sizeof(localNetworkSlots)/sizeof(*localNetworkSlots) == 0x88/8+1,
               "network interface slots");
-#endif
+static void *const featureSlots[] = {V(Gdk_QueryInterface), V(Gdk_AddRef), V(Gdk_Release), V(FeatureAvailable)};
 #undef U
 #undef V
 }
@@ -407,6 +459,5 @@ GdkInterface g_iw5LocalUser = {userSlots};
 GdkInterface g_iw5LocalGamertag = {tagSlots};
 GdkInterface g_iw5LocalAsync = {asyncSlots};
 
-#ifdef IW5_CI_LOCAL_RESPONSE
-GdkInterface g_iw5CiLocalNetwork = {localNetworkSlots};
-#endif
+GdkInterface g_iw5LocalNetwork = {localNetworkSlots};
+GdkInterface g_iw5LocalFeatures = {featureSlots};

@@ -46,8 +46,10 @@ extern void sub_140113E00(int);
 extern void sub_1403F3A10(void *);
 extern void sub_14011C070(int);
 
-// Store 1403390D0. The enhanced P0009 separately repairs the original
-// stale pending state on immediate failure; do not fix it in src/.
+// Store 1403390D0 (CL_Live_SignInAny's work): request the connection, then
+// submit sign-in. A 0 from the submission is not a failure: it is also what an
+// already signed-in player returns, and state 1 is what makes sub_1402202B0
+// wait for online services and resume the menu action that asked.
 unsigned int sub_1403390D0(int controllerIndex)
 {
     s_connectionState = 1;

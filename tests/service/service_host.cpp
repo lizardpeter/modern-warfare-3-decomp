@@ -2,8 +2,8 @@
 //
 // Built from the same enhanced/DW sources as iw5_enhanced.dll into a small Windows console program (run under Wine
 // in CI), it starts the service, answers one auth request the way the game's redirected WinHTTP request would
-// reach it, prints the lobby port and the auth reply, and keeps serving until killed: the test then talks to the
-// lobby as the game's client does.
+// reach it, prints the lobby and discovery ports and the auth reply, and keeps serving until killed: the test then
+// talks to the lobby and to address and NAT type discovery as the game's client does.
 #include "enhanced/local_demonware.h"
 
 typedef void *HANDLE;
@@ -26,6 +26,20 @@ static void PrintText(const char *s)
 	Print(s, n);
 }
 
+static void PrintNumber(unsigned v)
+{
+	char digits[12];
+	int n = 0;
+	do
+		digits[n++] = '0' + v % 10;
+	while (v /= 10);
+	char text[12];
+	int k = 0;
+	while (n)
+		text[k++] = digits[--n];
+	Print(text, k);
+}
+
 extern "C" int mainCRTStartup()
 {
 	if (!LocalDemonWare::Start())
@@ -33,18 +47,11 @@ extern "C" int mainCRTStartup()
 		PrintText("start failed\n");
 		ExitProcess(1);
 	}
-	char port[8];
-	int n = 0;
-	unsigned v = LocalDemonWare::LobbyPort();
-	char digits[8];
-	do
-		digits[n++] = '0' + v % 10;
-	while (v /= 10);
-	int k = 0;
-	while (n)
-		port[k++] = digits[--n];
 	PrintText("port ");
-	Print(port, k);
+	PrintNumber(LocalDemonWare::LobbyPort());
+	PrintText("\n");
+	PrintText("discovery ");
+	PrintNumber(LocalDemonWare::DiscoveryPort());
 	PrintText("\n");
 	static const char request[] = "{\"auth_task\":\"44\",\"iv_seed\":\"305419896\",\"title_id\":\"2310\"}";
 	static char reply[0x1400];

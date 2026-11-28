@@ -232,20 +232,19 @@ void TraceRejectedQuery(const GdkGuid *iid, const GdkGuid *cls)
 }
 }  // namespace
 
-// Only offline profile and polling completion interfaces are exposed.
+// Only the local profile, polling completion, local networking (the local
+// DemonWare's auth route and loopback connectivity) and the feature query are
+// exposed.
 extern GdkInterface g_iw5LocalUser, g_iw5LocalGamertag, g_iw5LocalAsync;
-#ifdef IW5_CI_LOCAL_RESPONSE
-extern GdkInterface g_iw5CiLocalNetwork;
-#endif
+extern GdkInterface g_iw5LocalNetwork, g_iw5LocalFeatures;
 namespace {
 constexpr GdkGuid userIid = {0x01acd177,0x91f9,0x4763,{0xa3,0x8e,0xcc,0xbb,0x55,0xce,0x32,0xe0}};
 constexpr GdkGuid userClass = {0x079415e3,0x6727,0x437f,{0x8e,0x9d,0x8f,0x8f,0x9b,0x24,0x39,0xf7}};
 constexpr GdkGuid tagClass = {0xcef4fac0,0x7676,0x4a94,{0xa1,0x19,0x4c,0x43,0xf9,0xeb,0x5b,0x74}};
 constexpr GdkGuid asyncIid = {0x073b7dcb,0x1fcf,0x4030,{0x94,0xbe,0xe3,0xc9,0xeb,0x62,0x34,0x28}};
-#ifdef IW5_CI_LOCAL_RESPONSE
 constexpr GdkGuid networkIid = {0x37e56907,0x2f10,0x41e8,{0xb7,0x2f,0x36,0xed,0xb1,0x85,0x33,0x1a}};
 constexpr GdkGuid networkClass = {0xbf2346b2,0x39af,0x4658,{0xb5,0xea,0x44,0x71,0x3c,0x7e,0x83,0xb3}};
-#endif
+constexpr GdkGuid featureIid = {0x8836fe87,0xedb9,0x4fe3,{0x8d,0xad,0x05,0xf0,0xd2,0xcd,0x5b,0x40}};
 }
 
 extern "C" HRESULT QueryApiImpl(const GdkGuid *iid, const GdkGuid *cls, void **result)
@@ -259,10 +258,10 @@ extern "C" HRESULT QueryApiImpl(const GdkGuid *iid, const GdkGuid *cls, void **r
         *result = &g_iw5LocalGamertag;
     else if (EqualGuid(asyncIid, iid, true) && EqualGuid(asyncIid, cls, true))
         *result = &g_iw5LocalAsync;
-#ifdef IW5_CI_LOCAL_RESPONSE
     else if (EqualGuid(networkIid,iid,true) && EqualGuid(networkClass,cls,true))
-        *result = &g_iw5CiLocalNetwork;
-#endif
+        *result = &g_iw5LocalNetwork;
+    else if (EqualGuid(featureIid,iid,true) && EqualGuid(featureIid,cls,true))
+        *result = &g_iw5LocalFeatures;
     if (*result) return GDK_S_OK;
 	TraceRejectedQuery(iid, cls);
 	return GDK_E_NOINTERFACE;

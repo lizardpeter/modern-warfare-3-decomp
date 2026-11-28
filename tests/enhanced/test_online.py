@@ -1,7 +1,8 @@
 """GDK isolation, local engine startup and vendor transport (docs/online.md).
 
-The runtime bootstrap is local-only. Every interface query fails, including Store and
-user interfaces. No authorization is fabricated. HTTP provider behavior remains offline.
+The runtime bootstrap is local-only. Only the local profile, polling completion, local
+networking (the local DemonWare's auth route, loopback connectivity) and the feature query
+are exposed; Store, saves, packages and the rest fail. HTTP provider behavior remains offline.
 """
 import csv
 import struct
@@ -112,7 +113,8 @@ def check_gdk_isolation(ctx):
     for name, first, second in pairs + [("unknown", bytes(16), bytes(16))]:
         before = len(trace)
         hr, out = query(ctx, first, second, state)
-        if name.startswith(("XUser", "XAsync", "XTaskQueue", "XThread")):
+        if name.startswith(("XUser", "XAsync", "XTaskQueue", "XThread", "XNetworking")) or \
+                name == "XGameRuntimeIsFeatureAvailable":
             assert hr == 0 and out != 0 and len(trace) == before, name
             continue
         assert (hr & 0xffffffff) == 0x80004002 and out == 0, f"{name}: {hr:#x}, {out:#x}"
@@ -197,33 +199,69 @@ def check_engine_startup_without_xbox_live(ctx):
 
 
 def check_demonware_dns_fails_locally(ctx):
-    """STUN and every other DemonWare name find nothing; the auth and lobby names resolve to the local DemonWare
-    (127.0.0.1), starting it."""
+    """Every other DemonWare name finds nothing; the auth, lobby and NAT traversal (STUN) names resolve to the local
+    DemonWare (127.0.0.1), starting it."""
     entry = ctx.original("BdGetHostByName")
     output = b"\xA5" * 0x210
     started = []
     fakes = ctx.hooks({"Start@LocalDemonWare": lambda mu: started.append(1) or 1,
                        "Trace@LocalDemonWare": lambda mu: None})
     with installed_redirect(ctx, entry):
-        for host in (b"mw3-stun.us.demonware.net", b"stun.eu.demonware.net", b"auth3.prod.demonware.net.evil",
-                     b"lsg.2310.prod.demonware.net.example", b"demonware.net"):
+        for host in (b"mw3-stun.jp.demonware.net", b"stun.demonware.net", b"auth3.prod.demonware.net.evil",
+                     b"lsg.2310.prod.demonware.net.example", b"demonware.net", b"mw3-stun.us.demonware.net.evil"):
             count, buffers, writes, _ = ctx.m.call(entry, [host + b"\0", output, 4], "uint", fakes=fakes)
             assert count == 0 and buffers[1] == output and not writes, (host, count, writes)
             assert not ctx.m.imports_called and not started, (host, ctx.m.imports_called)
-        for host in (b"auth3.prod.demonware.net", b"lsg.2310.prod.demonware.net", b"LSG.2310.PROD.DEMONWARE.NET"):
+        resolved = (b"auth3.prod.demonware.net", b"lsg.2310.prod.demonware.net", b"LSG.2310.PROD.DEMONWARE.NET",
+                    b"mw3-stun.us.demonware.net", b"mw3-stun.eu.demonware.net", b"stun.us.demonware.net",
+                    b"stun.eu.demonware.net", b"stun.jp.demonware.net", b"STUN.AU.DEMONWARE.NET")
+        for host in resolved:
             count, buffers, _, _ = ctx.m.call(entry, [host + b"\0", output, 4], "uint", fakes=fakes)
             assert count == 1 and buffers[1][:4] == b"\x7f\0\0\x01" and buffers[1][4:] == output[4:], (host, count)
             assert not ctx.m.imports_called, (host, ctx.m.imports_called)
-        assert len(started) == 3
+        assert len(started) == len(resolved)
 
 
 def check_vendor_socket_calls_fail_locally(ctx):
+    """P0007/P0015: DemonWare datagrams fail before Winsock, except to the local DemonWare's discovery port on
+    127.0.0.1, which go out as the original sends IPv4 (sendto, its statistics, its error mapping)."""
     entry = ctx.original("BdSendTo")
+    discovery = 50123
+    fakes = ctx.hooks({"DiscoveryPort@LocalDemonWare": lambda mu: discovery})
+    loopback, other = b"\x7f\0\0\x01", b"\xc0\0\x02\x01"
     with installed_redirect(ctx, entry):
-        for socket, family, expected in ((-1, 2, -10), (9, 2, -5), (9, 23, -5), (9, 0, -1)):
-            address = bytes(0x80) + struct.pack("<H", family)
-            count, _, writes, _ = ctx.m.call(entry, [socket, address, 3074, b"data", 4], "int")
-            assert count == expected and not writes and not ctx.m.imports_called, (socket, family, count)
+        for socket, ip, family, port, expected in ((-1, loopback, 2, discovery, -10), (9, other, 2, discovery, -5),
+                                                   (9, loopback, 2, 3074, -5), (9, loopback, 2, 0, -5),
+                                                   (9, loopback, 23, discovery, -5), (9, loopback, 0, discovery, -1)):
+            address = ip + bytes(0x7c) + struct.pack("<H", family)
+            count, _, writes, _ = ctx.m.call(entry, [socket, address, port, b"data", 4], "int", fakes=fakes)
+            assert count == expected and not writes and not ctx.m.imports_called, (socket, ip, port, count)
+        sent, failing = [], []
+
+        def send(m, mu):
+            stack = mu.reg_read(X.UC_X86_REG_RSP)
+            to, size = struct.unpack("<QI", mu.mem_read(stack + 0x28, 12))
+            sent.append((mu.reg_read(ARGS[0]), bytes(mu.mem_read(mu.reg_read(ARGS[1]), mu.reg_read(ARGS[2]))),
+                         mu.reg_read(ARGS[3]) & 0xffffffff, bytes(mu.mem_read(to, 8)), size))
+            mu.reg_write(X.UC_X86_REG_RAX, 0xffffffff if failing else len(sent[-1][1]))
+
+        def htons(m, mu):
+            v = mu.reg_read(ARGS[0]) & 0xffff
+            mu.reg_write(X.UC_X86_REG_RAX, ((v & 0xff) << 8) | (v >> 8))
+        ctx.imports({"WS2_32.dll!sendto": (send, 0), "WS2_32.dll!htons": (htons, 0)})
+        address = loopback + bytes(0x7c) + struct.pack("<H", 2)
+        count, _, writes, _ = ctx.m.call(entry, [9, address, discovery, b"\x1e\x02\x00", 3], "int", fakes=fakes)
+        sockaddr = struct.pack("<H", 2) + struct.pack(">H", discovery) + loopback
+        assert count == 3 and sent == [(9, b"\x1e\x02\x00", 0, sockaddr, 16)], (count, sent)
+        statistics = {a: writes[a] for a in writes if 0x14A706B60 <= a < 0x14A706B70}
+        assert b"".join(statistics[0x14A706B60 + i] for i in range(8)) == struct.pack("<Q", 3 + 0x1c), statistics
+        assert b"".join(statistics[0x14A706B68 + i] for i in range(8)) == struct.pack("<Q", 1), statistics
+        for error, expected in ((0x2733, -2), (0x2714, -8), (0x2741, -7), (0x2738, -6), (0x2746, -5), (0x2749, -1)):
+            sent.clear()
+            failing.append(1)
+            ctx.imports({"WS2_32.dll!WSAGetLastError": (lambda m, mu, e=error: mu.reg_write(X.UC_X86_REG_RAX, e), 0)})
+            count, _, writes, _ = ctx.m.call(entry, [9, address, discovery, b"\x14\x02\x00\x00", 4], "int", fakes=fakes)
+            assert count == expected and len(sent) == 1 and not writes, (error, count)
 
     entry = ctx.original("BdConnectStream")
     with installed_redirect(ctx, entry):
@@ -242,8 +280,9 @@ def check_vendor_http_calls_fail_locally(ctx):
 
     entry = ctx.original("BdBeginWinHttpRequest")
     with installed_redirect(ctx, entry):
-        ctx.m.call(entry, [SCRATCH, SCRATCH + 0x100], "void",
-                   fakes={ctx.original("BdCompleteWinHttpRequest"): finalize})
+        fakes = ctx.hooks({"Trace@LocalDemonWare": lambda mu: None})
+        fakes[ctx.original("BdCompleteWinHttpRequest")] = finalize
+        ctx.m.call(entry, [SCRATCH, SCRATCH + 0x100], "void", fakes=fakes)
         assert calls == [(SCRATCH + 0x100, cannot_connect)] and not ctx.m.imports_called, calls
 
     entry = ctx.original("WinHttpInitializeRequest")
@@ -289,39 +328,6 @@ def check_perform_sends_nothing(ctx):
                                   [SCRATCH, SCRATCH + 0x100, SCRATCH + 0x200], "uint")
     assert hr == 0x89235006, f"PerformAsync: {hr:#x}"
     assert not writes, "PerformAsync wrote memory"
-
-
-
-def check_failed_connection_submission(ctx):
-    """P0009: failed original sign-in submission cannot manufacture a pending state."""
-    entry = ctx.original("sub_1403390D0")
-    submit = ctx.original("sub_1401A4DC0")
-    state = 0x1448DA8F4
-    for previous in (0, 1, 2):
-        for result in (0, 1):
-            for changed in (None, 0, 2):
-                for controller in (0, 7):
-                    calls = []
-                    def setup(w):
-                        w.write(state, struct.pack("<I", previous))
-                    def original_submission(mu):
-                        assert mu.reg_read(ARGS[0]) & 0xffffffff == controller
-                        assert struct.unpack("<I", mu.mem_read(state, 4))[0] == 1
-                        calls.append(controller)
-                        if changed is not None:
-                            ctx.m.program_write(state, struct.pack("<I", changed))
-                        return result
-                    with installed_redirect(ctx, entry):
-                        got, _, writes, _ = ctx.m.call(
-                            entry, [controller], "uint", setup=setup,
-                            fakes=ctx.hooks({"sub_1401A4DC0": original_submission}))
-                    assert got == result and calls == [controller], (previous, result, changed, got, calls)
-                    expected = (changed if changed is not None else
-                                (1 if result else previous))
-                    after = struct.unpack("<I", b"".join(
-                        writes.get(state+i, struct.pack("<I", previous)[i:i+1])
-                        for i in range(4)))[0]
-                    assert after == expected, (previous, result, changed, after, expected)
 
 
 
@@ -439,7 +445,114 @@ def check_local_user_profile(ctx):
 
 
 
+def interface_invoker(ctx):
+    """(iface(name) -> (object, vtable), invoke(object, vtable, slot, args, ret, fakes)), one process's state."""
+    pairs = {name: (first, second) for name, first, second in original_interface_pairs(ctx.build)}
+    state = {}
+
+    def iface(name):
+        hr, ptr = query(ctx, *pairs[name])
+        assert hr == 0 and ptr, name
+        table, = struct.unpack("<Q", ctx.m.mu.mem_read(ptr, 8))
+        return ptr, table
+
+    def invoke(obj, table, slot, args, ret="uint", fakes=None):
+        address, = struct.unpack("<Q", ctx.m.mu.mem_read(table + slot, 8))
+
+        def setup(w):
+            for a in sorted(state)[::8]:
+                w.write(a, b"".join(state[a + i] for i in range(8)))
+        hr, buffers, writes, _ = ctx.m.call(address, [obj, *args], ret, setup=setup, fakes=fakes)
+        assert not isinstance(hr, str), hr
+        state.update(writes)
+        return hr, buffers
+    return iface, invoke
+
+
+def check_local_connectivity(ctx):
+    """P0016: the network is there (the local DemonWare on loopback): InternetAccess, unrestricted, initialized;
+    registering for changes sends the initial notification (on the given queue, else the process queue, else at
+    once), as the GDK does; XGameRuntimeIsFeatureAvailable reports XNetworking (10) and nothing else."""
+    ctx.imports({"kernel32.dll!OutputDebugStringA": (lambda m, mu: None, 0),
+                 "kernel32.dll!QueueUserWorkItem": (lambda m, mu: mu.reg_write(X.UC_X86_REG_RAX, 0), 0),
+                 "kernel32.dll!GetTickCount64": (lambda m, mu: mu.reg_write(X.UC_X86_REG_RAX, 1000), 0)})
+    iface, invoke = interface_invoker(ctx)
+    net, nv = iface("XNetworkingGetConnectivityHint")
+    hint = struct.pack("<III????", 3, 1, 24, True, False, False, False)
+    hr, b = invoke(net, nv, 0x78, [b"\xff" * 16])
+    assert hr == 0 and b[0] == hint, (hr, b)
+    assert invoke(net, nv, 0x78, [0])[0] == 0x80004003
+
+    callback = ctx.original("TaskGroup_Init")
+    seen = []
+
+    def on_hint(mu):
+        seen.append((mu.reg_read(ARGS[0]), bytes(mu.mem_read(mu.reg_read(ARGS[1]), 16))))
+    hooks = {callback: on_hint}
+    # an immediate queue: notified during registration, through the queue
+    hr, b = invoke(*iface("XTaskQueueCreate"), 0x60, [3, 3, bytes(8)])
+    assert hr == 0
+    queue, = struct.unpack("<Q", b[0])
+    hr, b = invoke(net, nv, 0x80, [queue, 0x1234, callback, bytes(8)], fakes=hooks)
+    first, = struct.unpack("<Q", b[0])
+    assert hr == 0 and first and seen == [(0x1234, hint)], (hr, seen)
+    # no queue, and the process queue's thread pool can't take it (QueueUserWorkItem fails): at once
+    seen.clear()
+    hr, b = invoke(net, nv, 0x80, [0, 0x5678, callback, bytes(8)], fakes=hooks)
+    second, = struct.unpack("<Q", b[0])
+    assert hr == 0 and second and second != first and seen == [(0x5678, hint)], (hr, seen)
+    assert invoke(net, nv, 0x80, [0, 0, 0, bytes(8)])[0] == 0x80070057
+    assert invoke(net, nv, 0x88, [first, 1], "uint")[0] & 0xff == 1
+
+    features, fv = iface("XGameRuntimeIsFeatureAvailable")
+    for feature, expected in ((10, 1), (7, 0), (14, 0), (18, 0), (0, 0)):
+        got = invoke(features, fv, 0x18, [feature])[0] & 0xff
+        assert got == expected, (feature, got)
+
+
+def check_local_net_start_params(ctx):
+    """P0015: bdNetStartParams as the original builds them, with the NAT traversal port at the local DemonWare's
+    discovery port and UPnP disabled; the original port when the local DemonWare couldn't start."""
+    entry = ctx.original("BdInitNetStartParams")
+    calls = []
+
+    def string(mu):
+        text = ctx.m.read_cstr(mu.reg_read(ARGS[1]))
+        calls.append(("string", text))
+        ctx.m.program_write(mu.reg_read(ARGS[0]), struct.pack("<Q", 0x31000000 + len(calls)))
+        return mu.reg_read(ARGS[0])
+
+    def recorder(name, size=0):
+        def fn(mu):
+            calls.append((name,))
+            if size:  # a configuration constructor: every field written, the disabled flag clear
+                ctx.m.program_write(mu.reg_read(ARGS[0]), bytes(size))
+            return mu.reg_read(ARGS[0])
+        return fn
+
+    def run(started, port):
+        calls.clear()
+        fakes = ctx.hooks({"BdInitGetHostByNameConfig": recorder("dns"), "BdInitUPnPConfig": recorder("upnp", 0x9C),
+                           "BdInitStringFromCString": string, "BdAppendNatTravHost": recorder("push"),
+                           "BdDestroyString": recorder("destroy"),
+                           "Start@LocalDemonWare": lambda mu: started, "DiscoveryPort@LocalDemonWare": lambda mu: port,
+                           "Trace@LocalDemonWare": lambda mu: None})
+        _, buffers, _, _ = ctx.m.call(entry, [b"\xa5" * 0xE0], "uint", fakes=fakes)
+        return buffers[0], list(calls)
+
+    original, original_calls = run(1, 50123)
+    with installed_redirect(ctx, entry):
+        for started, port, expected_port in ((1, 50123, 50123), (0, 0, 3074), (1, 0, 3074)):
+            params, enhanced_calls = run(started, port)
+            assert enhanced_calls == original_calls, enhanced_calls
+            assert original[0x20:0x22] == struct.pack("<H", 3074) and original[0x50] == 0, (original.hex(), original_calls)
+            assert params[0x20:0x22] == struct.pack("<H", expected_port), params[0x20:0x22]
+            assert params[0x50] == 1, params.hex()
+            assert params[:0x20] + params[0x22:0x50] + params[0x51:] == \
+                original[:0x20] + original[0x22:0x50] + original[0x51:], (params.hex(), original.hex())
+
+
 CHECKS = [check_local_user_profile, check_local_bootstrap, check_gdk_isolation, check_curl_provider_without_xcurl,
           check_perform_sends_nothing, check_engine_startup_without_xbox_live,
           check_demonware_dns_fails_locally, check_vendor_socket_calls_fail_locally,
-          check_vendor_http_calls_fail_locally, check_failed_connection_submission]
+          check_vendor_http_calls_fail_locally, check_local_connectivity, check_local_net_start_params]

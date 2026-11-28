@@ -217,10 +217,7 @@ def main():
     enhanced = "--enhanced" in sys.argv
     engine_init_hook = enhanced and build == "iw5mp_ship"
     engine_init_source = ROOT / "enhanced" / "qcommon" / "com_init_hook.cpp"
-    ci_local = "--ci-local-response" in sys.argv
-    if ci_local and not enhanced:
-        sys.exit("CI response requires enhanced test build")
-    BUILD = out_dir(build, enhanced) if not ci_local else ROOT / "build" / build / "enhanced-ci-local"
+    BUILD = out_dir(build, enhanced)
     BUILD.mkdir(parents=True, exist_ok=True)
 
     objs, src_objs, enhanced_defs, src_defs = [], [], set(), set()
@@ -239,8 +236,6 @@ def main():
             # enhanced/'s own headers; and one section per function, so the src/ copies an exe-first thunk replaces
             # are dropped from the DLL (/opt:ref), not left as unnamed code
             flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections"]
-        if ci_local and tree == "enhanced" and src.name in ("gdk_local_user.cpp", "gdk_runtime.cpp", "win_vendor_network.cpp"):
-            flags.append("-DIW5_CI_LOCAL_RESPONSE")
         if src == engine_init_source:
             flags.append("-funwind-tables")  # native startup can unwind through this frame
         compile_unit(src, obj, arch, flags)

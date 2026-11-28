@@ -1,10 +1,11 @@
 // enhanced/include/enhanced/local_demonware.h: the local DemonWare inside iw5_enhanced.dll (docs/online.md).
 //
-// Loopback only. The game's own DemonWare client reaches it through three redirects: the resolver answers
-// 127.0.0.1 for the auth and lobby host names (enhanced/DW/bd_platform_socket.cpp), the auth request the game sends
-// over WinHTTP to https://127.0.0.1:443/auth/ is answered in process (enhanced/win32/win_vendor_network.cpp: the
-// game only speaks HTTPS, and a loopback HTTPS endpoint would need a certificate installed in Windows), and the
-// lobby connection to 127.0.0.1:3074 goes to the service's own TCP port.
+// Loopback only. The game's own DemonWare client reaches it through these redirects: the resolver answers
+// 127.0.0.1 for the auth, lobby and NAT traversal (STUN) host names (enhanced/DW/bd_platform_socket.cpp), the auth
+// request the game sends over WinHTTP is answered in process (enhanced/win32/win_vendor_network.cpp: the game only
+// speaks HTTPS, and a loopback HTTPS endpoint would need a certificate installed in Windows), the lobby connection
+// to 127.0.0.1:3074 goes to the service's own TCP port, and bdNet's discovery datagrams go to the service's own UDP
+// port (bdNetStartParams' NAT traversal port, enhanced/DW/bd_net_start.cpp; enhanced/DW/local_stun.cpp).
 #pragma once
 
 typedef unsigned char u8;
@@ -23,6 +24,10 @@ bool IsServiceHost(const char *name);
 bool Start();
 // The loopback TCP port the lobby listens on (after Start).
 unsigned short LobbyPort();
+// The loopback UDP port address and NAT type discovery listen on (after Start; 0 if it couldn't be opened).
+unsigned short DiscoveryPort();
+// Opens the discovery sockets (Start does).
+bool StartDiscovery();
 // The auth endpoint: request body (JSON) and Authorization header in, reply body out. Returns the HTTP status.
 u32 Authorize(const char *body, size_t size, const char *authorization, char *reply, size_t capacity,
               size_t *replySize);

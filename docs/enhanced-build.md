@@ -67,8 +67,12 @@ task groups. The Store executable can proceed past the startup check that previo
 initialization failed. GDK service queries return unavailable, including sign-in, cloud saves and Store entitlements.
 
 **P0004, P0006 and P0007, vendor services** (docs/online.md). The Xbox HTTP provider reports no network.
-DemonWare DNS, UDP, TCP, and vendor WinHTTP requests fail at their respective entry points. The engine's own
-UDP networking remains available.
+DemonWare DNS, UDP, TCP, and vendor WinHTTP requests fail at their respective entry points, except where they reach
+the local DemonWare. The engine's own UDP networking remains available.
+
+**P0008, P0015 and P0016, the local DemonWare** (docs/online.md). Auth, the lobby and bdNet's address and NAT type
+discovery are served on loopback inside the DLL; the local networking interface reports the network present. That is
+what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 
 A complete Windows launch and entry into a local match remain to be verified. Online matchmaking is unavailable
 with this build.
