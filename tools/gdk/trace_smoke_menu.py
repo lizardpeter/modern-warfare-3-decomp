@@ -80,7 +80,28 @@ def event_condition():
     item, handler = register("r15"), register("rbx")
     expression = pointer(pointer(handler) + 8)
     return (f"event_condition item={string(pointer(item))!r} index={register('r14d')} "
-            f"expression={expression:#x} result={register('al')}")
+            f"expression={expression:#x} result={register('al')} entries={statement(expression)}")
+
+
+def statement(expression):
+    """Statement_s (x64): numEntries, then expressionEntry[24 bytes]: type (0 operator: operationEnum at +8,
+    1 operand: dataType at +8, value at +0x10). Operators from 0x1B (OP_TOINT) index the name table at 1405699C8."""
+    if not expression:
+        return "-"
+    count = int.from_bytes(memory(expression, 4), "little")
+    entries = pointer(expression + 8)
+    out = []
+    for i in range(min(count, 24)):
+        e = entries + 24 * i
+        kind = int.from_bytes(memory(e, 4), "little")
+        value = int.from_bytes(memory(e + 8, 4), "little")
+        if kind == 0:
+            name = string(pointer(0x1405699C8 + 8 * (value - 0x1B))) if 0x1B <= value < 0x1B + 327 else ""
+            out.append(f"op{value:#x}{('=' + name) if name else ''}")
+        else:
+            data = int.from_bytes(memory(e + 0x10, 8), "little")
+            out.append(f"val{value}:{string(data) if value == 2 else hex(data)}")
+    return f"{count}[{' '.join(out)}]"
 
 
 def queued_command():
