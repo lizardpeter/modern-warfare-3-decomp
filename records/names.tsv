@@ -237,7 +237,7 @@ iw5mp_ship	1401A2A80	function	sub_1401A2A80			semantic	Direct call from original
 iw5mp_ship	14036A090	function	sub_14036A090			semantic	Direct call from 1401A5A10, passes user handle and record+8; signed result tested.	0.99
 iw5mp_ship	14036A250	function	sub_14036A250			semantic	Direct call from 1401A5A10, passes context and record+0x10; signed result tested.	0.99
 iw5mp_ship	1401A6250	function	sub_1401A6250			semantic	Direct call from 1401A5A10, original privilege loop, consumed return absent.	0.99
-iw5mp_ship	1401A5B90	function	sub_1401A5B90			semantic	Direct call from 1401A5A10, gamer picture task submission; signed result tested.	0.99
+iw5mp_ship	1401A5B90	function	sub_1401A5B90		gdk/gdk_player.cpp	semantic	Original gamer picture task allocation, record binding, callback, async submission and signed result cleanup; Store disassembly.	0.99
 iw5mp_ship	1401A63E0	function	sub_1401A63E0			semantic	Original user-change callback passed to the GDK registration API.	0.99
 iw5mp_ship	140277840	function	sub_140277840			semantic	Direct call after successful user-event registration in original 1401A5A10.	0.99
 iw5mp_ship	1401A3600	function	sub_1401A3600			semantic	Direct call after successful user-event registration in original 1401A5A10.	0.99
@@ -267,3 +267,5 @@ iw5mp_ship	140279870	function	sub_140279870			semantic	Original status aggregato
 iw5mp_ship	1402C6AB0	function	sub_1402C6AB0			semantic	Original status aggregator callee; low byte tested.	0.99
 iw5mp_ship	14021F4A0	function	sub_14021F4A0			semantic	Original terminal failure notification preparation helper.	0.99
 iw5mp_ship	1402205F0	function	sub_1402205F0			semantic	Original terminal failure notification dispatch; four arguments established by x64 instructions.	0.99
+iw5mp_ship	1401A5C20	function	sub_1401A5C20		gdk/gdk_player.cpp	semantic	Store disassembly: original profile image completion calls size and fixed-capacity result APIs in order, ignoring both HRESULTs.	0.99
+iw5mp_ship	143F62B00	data	s_gdkGamerPictureTasks		gdk/gdk_player.cpp	semantic	Task group address passed to the original category 5 allocation in 1401A5B90; descriptive label.	0.99

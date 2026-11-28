@@ -83,3 +83,7 @@ bool sub_1401A4D80(int controllerIndex);
 struct TaskSlot;
 void sub_1401A3F60(TaskSlot *slot);
 void sub_1401A47A0(unsigned int controllerIndex);
+
+// Original profile-picture task submission and completion.
+int sub_1401A5B90(int controllerIndex);
+void sub_1401A5C20(TaskSlot *slot);

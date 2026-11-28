@@ -28,6 +28,7 @@ extern int sub_14036A090(void *, unsigned long long *);
 extern int sub_14036A250(unsigned long long, unsigned long long *);
 extern void sub_1401A6250(int, unsigned int, unsigned int);
 extern int sub_1401A5B90(int);
+extern void sub_1401A5C20(TaskSlot *);
 extern void sub_1401A63E0(void *, unsigned long long, unsigned int);
 extern void sub_140277840(int);
 extern void sub_1401A3600(int);
@@ -161,4 +162,43 @@ void sub_1401A3F60(TaskSlot *slot)
 {
     XAsyncGetStatus(slot->asyncBlock, 1);
     sub_1401A47A0(slot->selectorBD);
+}
+
+
+// Original gamer-picture task group and GDK thunks. This is ordinary
+// profile-image retrieval; the provider and all status codes remain original.
+extern TaskGroup s_gdkGamerPictureTasks;
+extern "C" int XUserGetGamerPictureAsync(void *, unsigned int, void *);
+extern "C" int XUserGetGamerPictureResultSize(void *, unsigned long long *);
+extern "C" int XUserGetGamerPictureResult(void *, unsigned long long, void *, unsigned long long *);
+
+// Store 1401A5B90: allocate category 5, bind the original record and
+// completion callback, submit the request, release the slot on failure.
+int sub_1401A5B90(int controllerIndex)
+{
+    TaskSlot *slot = sub_14027EAE0(&s_gdkGamerPictureTasks, controllerIndex, 5);
+    if (!slot)
+        return static_cast<int>(0x80004005u);
+
+    GdkPlayerRecord *player = &s_gdkPlayerRecords[controllerIndex];
+    __builtin_memcpy(slot->asyncBlock + 8, &player, sizeof(player));
+    slot->fieldD0 = reinterpret_cast<unsigned long long>(&sub_1401A5C20);
+    const int hr = XUserGetGamerPictureAsync(player->user, 0, slot->asyncBlock);
+    if (hr < 0)
+        sub_14027E860(slot);
+    return hr;
+}
+
+// Store 1401A5C20: obtain the size, then read into the original fixed
+// picture buffer. The Store build ignores both return codes and both
+// output sizes; do not add a conditional or substitute a result.
+void sub_1401A5C20(TaskSlot *slot)
+{
+    GdkPlayerRecord *player;
+    __builtin_memcpy(&player, slot->asyncBlock + 8, sizeof(player));
+    unsigned long long requiredSize;
+    unsigned long long usedSize;
+    XUserGetGamerPictureResultSize(slot->asyncBlock, &requiredSize);
+    XUserGetGamerPictureResult(slot->asyncBlock, sizeof(player->gamerPicture),
+                              player->gamerPicture, &usedSize);
 }

@@ -138,3 +138,11 @@ emulator; no source is added under `enhanced/` and no redirect or entitlement pr
 The new functions remain candidates until a passing differential run establishes their status; generated
 status and graph files have not been edited. The original positive-result callback and its downstream
 package operations remain hybrid-linked, not reconstructed in this pass.
+
+The next player-record pass adds faithful gamer-picture request submission and
+completion from the original Store disassembly. The callback retains the
+original unconditional fixed-size result request after the size API, even
+when the latter reports an error. Differential fixtures cover allocation
+failure, successful submission, negative HRESULT cleanup, and both result
+statuses. These are ordinary profile-image functions, not changes to the
+entitlement path. They remain candidates until the runner verifies them.
