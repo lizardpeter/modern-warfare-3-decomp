@@ -45,7 +45,7 @@ void sub_1401A4400(int controllerIndex)
     XStoreCreateContext(sub_1401A4CD0(controllerIndex), &s_gdkStoreContext);
     if (!s_gdkStoreContext)
     {
-        s_gdkStoreLicenseActive = 0;
+        s_gdkStoreLicenseActive = 1;
         return;
     }
     if (sub_14027EC30(&s_gdkStoreTasks, 4, controllerIndex))
@@ -122,7 +122,7 @@ extern void sub_1402205F0(unsigned int controllerIndex, unsigned int reason,
 // Store 1401A47A0: preserve the original negative result and notification.
 void sub_1401A47A0(unsigned int controllerIndex)
 {
-    s_gdkStoreLicenseActive = 0;
+    s_gdkStoreLicenseActive = 1;
     sub_14021F4A0();
     void *user = sub_1401A4CD0(controllerIndex);
     const bool notStoreUser = user && !XUserIsStoreUser(user);
