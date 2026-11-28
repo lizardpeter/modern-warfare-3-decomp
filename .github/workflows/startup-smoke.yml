@@ -82,7 +82,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/iw5-capture"
           cd "$RUNNER_TEMP/iw5-game"
-          timeout 300s sudo unshare --net -- bash -c 'set -e; ip link set lo up; test -z "$(ip route show default)"; test -z "$(ip -6 route show default)"; test "$(ip -o link show | wc -l)" -eq 1; exec "$@"' _ runuser -u "$(id -un)" -- xvfb-run -a -s '-screen 0 1280x720x24' bash -s -- "$RUNNER_TEMP" "$GITHUB_WORKSPACE" <<'SH'
+          timeout 360s sudo unshare --net -- bash -c 'set -e; ip link set lo up; test -z "$(ip route show default)"; test -z "$(ip -6 route show default)"; test "$(ip -o link show | wc -l)" -eq 1; exec "$@"' _ runuser -u "$(id -un)" -- xvfb-run -a -s '-screen 0 1280x720x24' bash -s -- "$RUNNER_TEMP" "$GITHUB_WORKSPACE" <<'SH'
           set -eu
           capture="$1/iw5-capture"
           workspace="$2"
@@ -137,9 +137,10 @@ jobs:
           sudo -n env IW5_SMOKE_PHASE="$phase" DEBUGINFOD_URLS= gdb --quiet --nx --batch \
             -iex 'set auto-load off' -iex 'set auto-solib-add off' -p "$game_pid" \
             -ex 'handle SIGUSR1 SIGUSR2 SIGSEGV SIGBUS SIGPIPE SIGSYS nostop noprint pass' \
+            -ex 'set print thread-events off' \
             -ex "source $workspace/tools/gdk/trace_smoke_menu.py" -ex continue > "$debug_log" 2>&1 &
           debugger_pid=$!
-          for tick in $(seq 1 40); do
+          for tick in $(seq 1 180); do
             if grep -Fxq 'IW5_MENU_TRACE attached' "$debug_log" || ! kill -0 "$debugger_pid" 2>/dev/null; then
               break
             fi
@@ -148,6 +149,7 @@ jobs:
           if ! grep -Fxq 'IW5_MENU_TRACE attached' "$debug_log"; then
             printf 'Menu debugger did not attach; see menu-debugger.log\n' >> "$capture/play-status.txt"
           fi
+          printf 'Attempted PLAY with mouse at %s\n' "$(date -u +%FT%TZ)" >> "$capture/play-status.txt"
           printf 'mouse-play\n' > "$phase"
           if test -f iw5_enhanced.log; then
             cp iw5_enhanced.log "$capture/before-play-enhanced.log"

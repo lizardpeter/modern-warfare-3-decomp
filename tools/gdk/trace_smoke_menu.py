@@ -60,8 +60,29 @@ def ui_script():
     return f"ui_script args={string(pointer(register('rdx')))!r}"
 
 
+def event_handler():
+    item = register("r15")
+    handler = register("rbx")
+    index, kind = register("r14d"), register("r8d")
+    payload = pointer(handler)
+    name = string(pointer(item)) if item else ""
+    detail = f" text={string(payload)!r}" if kind == 0 else ""
+    return f"event_handler item={name!r} index={index} type={kind} data={payload:#x}{detail}"
+
+
+def event_condition():
+    item, handler = register("r15"), register("rbx")
+    expression = pointer(pointer(handler) + 8)
+    return (f"event_condition item={string(pointer(item))!r} index={register('r14d')} "
+            f"expression={expression:#x} result={register('al')}")
+
+
+def queued_command():
+    return f"queued_command text={string(register('rdx'))!r}"
+
+
 def open_menu():
-    return f"open_menu name={string(register('rdx'))!r}"
+    return f"open_menu name={string(register('rdx'))!r} function={register('pc'):#x}"
 
 
 def online_flags():
@@ -103,8 +124,12 @@ def main():
         (0x1400AE7C0, lambda: engine_key("edx", "r8d", "client_key")),
         (0x1402ECD50, lambda: engine_key("r8d", "r9d", "menu_key")),
         (0x1402ED3D1, menu_action),
+        (0x1402E5ED9, event_handler),
+        (0x1402E5FF1, event_condition),
         (0x1402FDF30, ui_script),
         (0x1402EF940, open_menu),
+        (0x1402EF9C0, open_menu),
+        (0x14025E800, queued_command),
         (0x140220D72, online_flags),
     )
     for address, observe in probes:
