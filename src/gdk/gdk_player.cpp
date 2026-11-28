@@ -126,3 +126,39 @@ void sub_1401A5E40(int controllerIndex)
     for (unsigned int i = 0; i < 15; ++i)
         s_gdkPlayerRecords[controllerIndex].privileges[i] = {0, 0, 0, 0, privileges[i]};
 }
+
+// Store 1401A43F0: return the original byte without normalizing it.
+unsigned char sub_1401A43F0()
+{
+    return s_gdkStoreLicenseActive;
+}
+
+// Store 1401A4D80: compare the original 32-bit user state to zero.
+bool sub_1401A4D80(int controllerIndex)
+{
+    return s_gdkPlayerRecords[controllerIndex].userState == 0;
+}
+
+extern "C" long XAsyncGetStatus(void *async, unsigned char wait);
+extern "C" unsigned char XUserIsStoreUser(void *user);
+extern void sub_14021F4A0();
+extern void sub_1402205F0(unsigned int controllerIndex, unsigned int reason,
+                         unsigned int arg2, unsigned int arg3);
+
+// Store 1401A47A0: preserve the original negative result and notification.
+void sub_1401A47A0(unsigned int controllerIndex)
+{
+    s_gdkStoreLicenseActive = 0;
+    sub_14021F4A0();
+    void *user = sub_1401A4CD0(controllerIndex);
+    const bool notStoreUser = user && !XUserIsStoreUser(user);
+    sub_1402205F0(controllerIndex, 0x12u + notStoreUser, 1, 0);
+}
+
+// Store 1401A3F60: terminal failure callback. Wait before reading the
+// selector, as the original reads it after XAsyncGetStatus returns.
+void sub_1401A3F60(TaskSlot *slot)
+{
+    XAsyncGetStatus(slot->asyncBlock, 1);
+    sub_1401A47A0(slot->selectorBD);
+}

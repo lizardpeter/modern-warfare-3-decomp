@@ -250,3 +250,20 @@ iw5mp_ship	143D60288	data	s_gdkStoreLicenseActive		gdk/gdk_player.cpp	semantic	O
 iw5mp_ship	143D5E670	data	s_gdkStoreTasks		gdk/gdk_player.cpp	semantic	Original Store task group used by lookup and allocation.	0.99
 iw5mp_ship	143F62AF8	data	s_gdkUserChangeRegistration		gdk/gdk_player.cpp	semantic	Original eight-byte change-event registration storage.	0.99
 iw5mp_ship	1401A3F50	label	s_gdkStoreQueryCompletionLabel		gdk/gdk_player.cpp	semantic	Original callback address loaded by RIP-relative LEA; Ghidra records a code label rather than separate function. Address-only binding.	0.99
+iw5mp_ship	1401A43F0	function	sub_1401A43F0		gdk/gdk_player.cpp	semantic	Store instruction body returns original byte without normalization.	0.99
+iw5mp_ship	1401A4D80	function	sub_1401A4D80		gdk/gdk_player.cpp	semantic	Store instruction body compares original user state dword at record +0x18 to zero.	0.99
+iw5mp_ship	1403386A0	function	sub_1403386A0		online/online_readiness.cpp	semantic	Store instruction body preserves three original prerequisites in observed order.	0.99
+iw5mp_ship	140220CD0	function	sub_140220CD0		online/online_readiness.cpp	semantic	Store instructions independently aggregate eleven status checks into a returned dword; original name unresolved.	0.99
+iw5mp_ship	1400B1770	function	sub_1400B1770			semantic	Original readiness callee accepts controller index and returns low byte; Ghidra export corroborates.	0.99
+iw5mp_ship	140338740	function	sub_140338740			semantic	Original status aggregator callee; controller input and dword result checked.	0.99
+iw5mp_ship	140277480	function	sub_140277480			semantic	Original status aggregator callee; low byte tested.	0.99
+iw5mp_ship	140274C90	function	sub_140274C90			semantic	Original status aggregator callee; low byte tested.	0.99
+iw5mp_ship	140116FF0	function	sub_140116FF0			semantic	Original status aggregator callee; dword tested.	0.99
+iw5mp_ship	1402774D0	function	sub_1402774D0			semantic	Original status aggregator callee; controller input and low byte tested.	0.99
+iw5mp_ship	14026ECB0	function	sub_14026ECB0			semantic	Original status aggregator callee; low byte tested.	0.99
+iw5mp_ship	14026FE30	function	sub_14026FE30			semantic	Original status aggregator callee; low byte tested.	0.99
+iw5mp_ship	14026FE40	function	sub_14026FE40			semantic	Original status aggregator callee; low byte tested.	0.99
+iw5mp_ship	140279870	function	sub_140279870			semantic	Original status aggregator callee; controller input and low byte tested.	0.99
+iw5mp_ship	1402C6AB0	function	sub_1402C6AB0			semantic	Original status aggregator callee; low byte tested.	0.99
+iw5mp_ship	14021F4A0	function	sub_14021F4A0			semantic	Original terminal failure notification preparation helper.	0.99
+iw5mp_ship	1402205F0	function	sub_1402205F0			semantic	Original terminal failure notification dispatch; four arguments established by x64 instructions.	0.99

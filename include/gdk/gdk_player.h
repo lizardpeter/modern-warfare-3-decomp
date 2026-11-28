@@ -76,3 +76,10 @@ void sub_1401A4400(int controllerIndex);
 void *sub_1401A4CD0(int controllerIndex);
 int sub_1401A5A10(int controllerIndex, void *user);
 void sub_1401A5E40(int controllerIndex);
+
+// Store-only accessors and terminal failure routines; no enhanced policy.
+unsigned char sub_1401A43F0();
+bool sub_1401A4D80(int controllerIndex);
+struct TaskSlot;
+void sub_1401A3F60(TaskSlot *slot);
+void sub_1401A47A0(unsigned int controllerIndex);

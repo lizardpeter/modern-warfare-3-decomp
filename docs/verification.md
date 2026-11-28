@@ -127,3 +127,14 @@ boundary. The hybrid linker's original-address slots preserve the original callb
 it is not an enhanced redirect or a new independently callable implementation. The Store provider and
 entitlement decision remain original. These source candidates have not been promoted in the function
 status ledger pending differential verification and generated status refresh.
+
+The follow-up faithful pass implements the original readiness accessor, state predicate, terminal failure
+callback/notification, and eleven-check status aggregator in `src/gdk/gdk_player.cpp` and
+`src/online/online_readiness.cpp`. Their original x64 disassembly is the authority; in particular, the
+notification has four arguments (the fourth is zero), even though the generated pseudocode omits it.
+`tests/differential/test_online_readiness.py` covers original state and return values, ordered prerequisite
+evaluation, flag aggregation, and terminal failure notification. All models live exclusively in the
+emulator; no source is added under `enhanced/` and no redirect or entitlement provider behavior is changed.
+The new functions remain candidates until a passing differential run establishes their status; generated
+status and graph files have not been edited. The original positive-result callback and its downstream
+package operations remain hybrid-linked, not reconstructed in this pass.
