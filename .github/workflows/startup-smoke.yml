@@ -1,3 +1,4 @@
+# CI trigger: validate current main after lifecycle changes.
 name: Multiplayer startup smoke
 
 on:
