@@ -202,6 +202,11 @@ def main():
         (0x1402203AF, wait_result("readiness", "eax")),
         (0x1402203C2, wait_result("logon_status", "eax")),
         (0x1402203D1, wait_result("lobby_status", "eax")),
+        # the player setup's last steps: the active profile from the gamertag (1401A6020), set (140270570), its
+        # stats marked loaded (1400B17B0: what isprofilesignedin's 1400B1770 reads)
+        (0x1401A6020, lambda: "player_profile_setup"),
+        (0x140270570, lambda: f"set_profile name={string(register('rdx'))!r}"),
+        (0x1400B17B0, lambda: "profile_stats_loaded"),
     )
     for address, observe in probes:
         Probe(address, observe)

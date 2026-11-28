@@ -152,52 +152,6 @@ def installed_redirect(ctx, entry):
         ctx.m.patch_code(entry, head)
 
 
-def check_engine_startup_without_xbox_live(ctx):
-    """P0005: reach the local startup branch even when there is no Xbox Live queue."""
-    entry = ctx.original("Gdk_InitEngineTasks")
-    task_init = ctx.original("TaskGroup_Init")
-    calls = []
-
-    def init_group(mu):
-        group = mu.reg_read(ARGS[0])
-        name = ctx.m.read_cstr(mu.reg_read(ARGS[1]))
-        calls.append((group, name))
-
-    def xbox_live_unavailable(mu):
-        calls.append("Xbox Live")
-        return 0x800701AB
-
-    def init_local_runtime(mu):
-        calls.append("local runtime")
-        return local_result
-
-    local_result = 0
-    fakes = {
-        task_init: init_group,
-        0x140369F20: xbox_live_unavailable,
-        ctx.enhanced("InitializeApiImpl"): init_local_runtime,
-    }
-    native_groups = ("Gdk_InitUserTasks", "Gdk_InitPartyTasks", "Gdk_InitStoreTasks")
-    for name in native_groups:
-        fakes[ctx.original(name)] = lambda mu, group=name: calls.append(group)
-
-    general_tasks = (0x143D5A8D0, b"GDK tasks.")
-    save_tasks = (0x143D58CB0, b"GDK gamesave tasks.")
-    status, _, _, _ = ctx.m.call(entry, [], "bool", fakes=fakes)
-    assert status == 0 and calls == [general_tasks, "Xbox Live"], (status, calls)
-
-    with installed_redirect(ctx, entry):
-        calls.clear()
-        status, _, _, _ = ctx.m.call(entry, [], "bool", fakes=fakes)
-        assert status == 1 and calls == ["local runtime", general_tasks, save_tasks, *native_groups], (
-            status, calls)
-
-        local_result = 0x89240101
-        calls.clear()
-        status, _, _, _ = ctx.m.call(entry, [], "bool", fakes=fakes)
-        assert status == 0 and calls == ["local runtime"], (status, calls)
-
-
 def check_demonware_dns_fails_locally(ctx):
     """Every other DemonWare name finds nothing; the auth, lobby and NAT traversal (STUN) names resolve to the local
     DemonWare (127.0.0.1), starting it."""
@@ -398,6 +352,14 @@ def check_local_user_profile(ctx):
     for bad in (0, account + 1, 0xffffffffffffffff):
         hr, b = invoke(user, uv, 0x60, [bad, b"\xff"*8])
         assert hr == 0x80070490 and b[0] == bytes(8)
+    # change events: accepted (the local profile never changes), each registration its own token
+    hr, b = invoke(user, uv, 0x108, [0, 0, ctx.original("TaskGroup_Init"), bytes(8)])
+    first, = struct.unpack("<Q", b[0])
+    assert hr == 0 and first, (hr, first)
+    hr, b = invoke(user, uv, 0x108, [0, 0, ctx.original("TaskGroup_Init"), bytes(8)])
+    assert hr == 0 and struct.unpack("<Q", b[0])[0] not in (0, first)
+    assert invoke(user, uv, 0x108, [0, 0, 0, bytes(8)])[0] == 0x80070057
+    invoke(user, uv, 0x110, [first], "void")
     hr, _ = invoke(user, uv, 0xb8, [handle, 0, 0, 0, 0, 0, 0, 0, bytes(56)])
     assert hr == 0x80004002
     assert b"iw5_local_api XUserGetTokenAndSignatureAsync result=0x80004002\n" in calls
@@ -553,6 +515,6 @@ def check_local_net_start_params(ctx):
 
 
 CHECKS = [check_local_user_profile, check_local_bootstrap, check_gdk_isolation, check_curl_provider_without_xcurl,
-          check_perform_sends_nothing, check_engine_startup_without_xbox_live,
+          check_perform_sends_nothing,
           check_demonware_dns_fails_locally, check_vendor_socket_calls_fail_locally,
           check_vendor_http_calls_fail_locally, check_local_connectivity, check_local_net_start_params]

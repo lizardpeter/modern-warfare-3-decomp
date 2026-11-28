@@ -411,11 +411,21 @@ bool FeatureAvailable(GdkInterface *, u32 feature)
     Trace(17, "XGameRuntimeIsFeatureAvailable", feature == 10 ? GDK_S_OK : GDK_E_NOINTERFACE);
     return feature == 10;
 }
-HRESULT RegisterChange(GdkInterface *, XTaskQueueHandle, void *, void *, XTaskQueueRegistrationToken *out)
+// The local profile never changes (no sign-out, gamertag or privilege
+// change), so a registration is accepted and never called. The player setup
+// (1401A5A10) only finishes, setting the active profile and loading its
+// stats (1401A6020), once this succeeds.
+u64 changeTokens;
+HRESULT RegisterChange(GdkInterface *, XTaskQueueHandle, void *, void *callback, XTaskQueueRegistrationToken *out)
 {
-    if (out) out->token = 0;
-    return Trace(10, "XUserRegisterForChangeEvent", GDK_E_NOINTERFACE);
+    if (!out || !callback) {
+        if (out) out->token = 0;
+        return Trace(10, "XUserRegisterForChangeEvent", GDK_E_INVALIDARG);
+    }
+    out->token = __atomic_add_fetch(&changeTokens, 1u, __ATOMIC_ACQ_REL);
+    return Trace(10, "XUserRegisterForChangeEvent", GDK_S_OK);
 }
+void UnregisterChange(GdkInterface *, u64) {}
 bool StoreUser(GdkInterface *, Handle)
 {
     Trace(11, "XUserIsStoreUser", GDK_S_FALSE);
@@ -431,7 +441,7 @@ static void *const userSlots[] = {
     V(Duplicate), V(Close), V(Compare), V(MaxUsers), V(AddAsync), V(AddResult),
     V(LocalId), V(FindLocal), V(AccountId), V(FindAccount), V(Guest), V(State), U,
     U, U, U, V(Age), V(Privilege), U, U, V(TokenAsync), V(TokenSize), V(TokenResult),
-    U, U, U, U, U, U, U, V(RegisterChange), V(False), U, U, U, U, U, U, U, V(StoreUser)
+    U, U, U, U, U, U, U, V(RegisterChange), V(UnregisterChange), U, U, U, U, U, U, U, V(StoreUser)
 };
 static_assert(sizeof(userSlots)/sizeof(*userSlots) == 0x150/8+1, "XUser slot count");
 static void *const tagSlots[] = {V(Gdk_QueryInterface), V(Gdk_AddRef), V(Gdk_Release), V(Gamertag)};
