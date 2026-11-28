@@ -46,7 +46,7 @@ jobs:
       - name: Install toolchain and Wine
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends clang lld llvm wine wine64 xvfb xauth x11-utils xdotool imagemagick pulseaudio pulseaudio-utils iproute2 tesseract-ocr
+          sudo apt-get install -y -q --no-install-recommends clang lld llvm wine wine64 xvfb xauth x11-utils xdotool imagemagick pulseaudio pulseaudio-utils iproute2 tesseract-ocr gdb
           pip install -q -r tests/differential/requirements.txt
       - name: Build and stage the Store multiplayer startup files
         run: |
@@ -86,7 +86,7 @@ jobs:
           set -eu
           capture="$1/iw5-capture"
           workspace="$2"
-          export WINEPREFIX="$1/iw5-prefix" WINEARCH=win64 WINEDEBUG=+debugstr,+seh,+loaddll
+          export WINEPREFIX="$1/iw5-prefix" WINEARCH=win64 WINEDEBUG=+timestamp,+debugstr,+seh,+loaddll
           pulseaudio --start --exit-idle-time=-1 --load='module-null-sink sink_name=iw5'
           pactl set-default-sink iw5
           wineboot -i >"$capture/wineboot.log" 2>&1
@@ -131,6 +131,27 @@ jobs:
           xdotool windowfocus --sync "$window"
           xdotool mousemove --sync --window "$window" 395 120
           import -window root "$capture/play-hover.png"
+          phase="$capture/menu-trace-phase.txt"
+          debug_log="$capture/menu-debugger.log"
+          printf 'before-play\n' > "$phase"
+          sudo -n env IW5_SMOKE_PHASE="$phase" DEBUGINFOD_URLS= gdb --quiet --nx --batch \
+            -iex 'set auto-load off' -iex 'set auto-solib-add off' -p "$game_pid" \
+            -ex 'handle SIGUSR1 SIGUSR2 SIGSEGV SIGBUS SIGPIPE SIGSYS nostop noprint pass' \
+            -ex "source $workspace/tools/gdk/trace_smoke_menu.py" -ex continue > "$debug_log" 2>&1 &
+          debugger_pid=$!
+          for tick in $(seq 1 40); do
+            if grep -Fxq 'IW5_MENU_TRACE attached' "$debug_log" || ! kill -0 "$debugger_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 0.25
+          done
+          if ! grep -Fxq 'IW5_MENU_TRACE attached' "$debug_log"; then
+            printf 'Menu debugger did not attach; see menu-debugger.log\n' >> "$capture/play-status.txt"
+          fi
+          printf 'mouse-play\n' > "$phase"
+          if test -f iw5_enhanced.log; then
+            cp iw5_enhanced.log "$capture/before-play-enhanced.log"
+          fi
           xdotool mousedown 1 sleep 0.25 mouseup 1
           sample_client() {
             sudo -n /usr/bin/python3 "$workspace/tools/gdk/store_client_sample.py" "$game_pid" \
@@ -174,6 +195,8 @@ jobs:
               match_started=1
             elif test "$private_opened" -eq 0 && test "$delay" -eq 4; then
               # Keyboard activation samples a full input frame even if the mouse event was missed.
+              printf 'keyboard-play\n' > "$phase"
+              printf 'Attempted PLAY with Enter at %s\n' "$(date -u +%FT%TZ)" >> "$capture/play-status.txt"
               xdotool keydown Return sleep 0.25 keyup Return
             fi
           done
@@ -197,6 +220,7 @@ jobs:
             cp "$file" "$capture/engine-console-$i.log"
           done < <(find "$PWD" "$WINEPREFIX/drive_c/users" -type f -iname 'console*.log' -print0 2>/dev/null)
           cat "$capture/play-status.txt"
+          grep '^IW5_MENU_TRACE ' "$debug_log" | tee "$capture/menu-trace.txt" || true
           cp ci-build.txt "$capture/"
           grep -F "iw5_local_api " "$capture/game.log" > "$capture/local-api-results.txt" || true
           cat "$capture/local-api-results.txt"
