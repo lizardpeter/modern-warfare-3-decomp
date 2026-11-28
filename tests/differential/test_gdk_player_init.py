@@ -99,7 +99,7 @@ OBSERVE = {
 FAKES = dict(PROVIDERS, **{n: noop for n in OBSERVE if n not in PROVIDERS})
 
 CASES = [
-    {"name": "sub_1401A4400", "ret": "void",
+    {"name": "sub_1401A4400", "faithful_enhanced": True, "ret": "void",
      "fakes": {"XStoreCreateContext": create_context,
                "sub_14027EC30": query_pending, "sub_14027EAE0": alloc,
                "XStoreQueryGameLicenseAsync": query_result,
@@ -117,7 +117,7 @@ CASES = [
     {"name": "sub_1401A5E40", "ret": "void",
      "inputs": [{"args": [c], "setup": record_setup(c, 0)}
                 for c in (0, 1)]},
-    {"name": "sub_1401A5A10", "ret": "int",
+    {"name": "sub_1401A5A10", "faithful_enhanced": True, "ret": "int",
      "fakes": FAKES, "observe": OBSERVE,
      "inputs": [{"args": [c, 0x12340000+c],
                  "setup": initialize_setup(c, fail, registered, hr)}

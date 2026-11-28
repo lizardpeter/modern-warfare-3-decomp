@@ -51,7 +51,7 @@ def setup(controller, have_slot, hr, result_hr=0):
 
 
 CASES = [
-    {"name": "sub_1401A5B90", "ret": "int",
+    {"name": "sub_1401A5B90", "faithful_enhanced": True, "ret": "int",
      "fakes": {"sub_14027EAE0": alloc, "sub_14027E860": release,
                "XUserGetGamerPictureAsync": submit},
      "observe": {"sub_14027EAE0": "qii", "sub_14027E860": "q",
@@ -59,7 +59,7 @@ CASES = [
      "inputs": [{"args": [c], "setup": setup(c, available, hr)}
                 for c in (0, 1) for available in (0, 1)
                 for hr in (0, 1, 0x80004005, 0x80070057)]},
-    {"name": "sub_1401A5C20", "ret": "void",
+    {"name": "sub_1401A5C20", "faithful_enhanced": True, "ret": "void",
      "fakes": {"XUserGetGamerPictureResultSize": result_size,
                "XUserGetGamerPictureResult": picture_result},
      "observe": {"XUserGetGamerPictureResultSize": "q",

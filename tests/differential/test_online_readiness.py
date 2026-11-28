@@ -91,11 +91,11 @@ CASES = [
                 for mask in (0, 0x7ff, 0x555, 0x2aa,
                              *(1 << i for i in range(11)),
                              *(0x7ff ^ (1 << i) for i in range(11)))]},
-    {"name": "sub_1401A47A0", "ret": "void", "fakes": FAIL_FAKES,
+    {"name": "sub_1401A47A0", "faithful_enhanced": True, "ret": "void", "fakes": FAIL_FAKES,
      "observe": FAIL_OBSERVE,
      "inputs": [failure_input(c, h, s, False) for c in (0, 1)
                 for h in (0, 0x12345678) for s in (0, 1)]},
-    {"name": "sub_1401A3F60", "ret": "void",
+    {"name": "sub_1401A3F60", "faithful_enhanced": True, "ret": "void",
      "fakes": dict(FAIL_FAKES, XAsyncGetStatus=noop),
      "observe": dict(FAIL_OBSERVE, XAsyncGetStatus="qb"),
      "inputs": [failure_input(c, h, s, True) for c in (0, 1)
