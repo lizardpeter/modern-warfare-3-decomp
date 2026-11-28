@@ -279,3 +279,13 @@ void sub_1401A5EB0(TaskSlot *slot)
     }
     sub_1401A5A10(player->controllerIndex, user);
 }
+
+// Store 1401A3F50: a ten-byte callback entry that tail-transfers to
+// the original result processor. The processor and its provider remain
+// original executable code. This is a faithful reconstruction only.
+extern void sub_1401A3FD0(unsigned int, TaskSlot *);
+
+void sub_1401A3F50(TaskSlot *slot)
+{
+    sub_1401A3FD0(0, slot);
+}

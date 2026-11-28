@@ -92,3 +92,6 @@ void sub_1401A5C20(TaskSlot *slot);
 void sub_1401A4700(int controllerIndex);
 unsigned char sub_1401A4DC0(int controllerIndex);
 void sub_1401A5EB0(TaskSlot *slot);
+
+// Short original callback entry; not a runtime redirect target.
+void sub_1401A3F50(TaskSlot *slot);

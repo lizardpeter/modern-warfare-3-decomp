@@ -170,3 +170,12 @@ Store query submission, and player initialization. The bulk clear helper is
 observed at its exact size with zeroed fixture fields. Provider return values
 are varied only in the test harness to compare the original failure and
 success continuations, not to implement a replacement service.
+
+The Store completion entry at 1401A3F50 is a ten-byte leaf thunk, verified
+against the pinned PE. Its authored forwarding body calls the original
+1401A3FD0 with the same two arguments. The independent test compares the
+forwarded arguments using an emulator-only observation hook. The existing
+address-only label is retained for installed callbacks; the callable alias
+is for faithful reconstruction and testing. The original result processor
+remains hybrid-linked, and no new runtime redirect is installed. The entry
+is shorter than the loader's fourteen-byte redirect requirement.

@@ -249,7 +249,7 @@ iw5mp_ship	143D60278	data	s_gdkStoreContext		gdk/gdk_player.cpp	semantic	Origina
 iw5mp_ship	143D60288	data	s_gdkStoreLicenseActive		gdk/gdk_player.cpp	semantic	Original license state byte preserved by reconstructed control flow.	0.99
 iw5mp_ship	143D5E670	data	s_gdkStoreTasks		gdk/gdk_player.cpp	semantic	Original Store task group used by lookup and allocation.	0.99
 iw5mp_ship	143F62AF8	data	s_gdkUserChangeRegistration		gdk/gdk_player.cpp	semantic	Original eight-byte change-event registration storage.	0.99
-iw5mp_ship	1401A3F50	label	s_gdkStoreQueryCompletionLabel		gdk/gdk_player.cpp	semantic	Original callback address loaded by RIP-relative LEA; Ghidra records a code label rather than separate function. Address-only binding.	0.99
+iw5mp_ship	1401A3F50	label	s_gdkStoreQueryCompletionLabel		gdk/gdk_player.cpp	semantic	Original callback address loaded by RIP-relative LEA; verified ten-byte leaf thunk, with no primary unwind entry. Retain original address binding for installed callbacks.	0.99
 iw5mp_ship	1401A43F0	function	sub_1401A43F0		gdk/gdk_player.cpp	semantic	Store instruction body returns original byte without normalization.	0.99
 iw5mp_ship	1401A4D80	function	sub_1401A4D80		gdk/gdk_player.cpp	semantic	Store instruction body compares original user state dword at record +0x18 to zero.	0.99
 iw5mp_ship	1403386A0	function	sub_1403386A0		online/online_readiness.cpp	semantic	Store instruction body preserves three original prerequisites in observed order.	0.99
@@ -315,3 +315,5 @@ iw5mp_ship	1448DB475	data	s_connectionFlagA		online/connection_state.cpp	semanti
 iw5mp_ship	1448DB474	data	s_connectionFlagB		online/connection_state.cpp	semantic	Original byte cleared on disconnect.	0.99
 iw5mp_ship	148A8BFE8	data	s_connectionResetWord		online/connection_state.cpp	semantic	Original dword cleared on disconnect.	0.99
 iw5mp_ship	14A706B22	data	s_connectionErrorSelector		online/connection_state.cpp	semantic	Original byte choosing disconnect error literal.	0.99
+iw5mp_ship	1401A3F50	label	sub_1401A3F50		gdk/gdk_player.cpp	semantic	Callable leaf thunk alias for faithful export and differential comparison; moves the slot argument to RDX, clears ECX, and tail-transfers to original 1401A3FD0. Ten bytes, not a runtime redirect target.	0.99
+iw5mp_ship	1401A3FD0	function	sub_1401A3FD0			semantic	Original Store result processor reached by callback thunk; remains hybrid-linked with provider and all result decisions unchanged.	0.99
