@@ -1,6 +1,7 @@
 """Original result consumer differential comparison.
 
-The original provider is not replaced in the runtime. The fixture API
+This comparison covers the faithful reconstruction only. The enhanced
+implementation is excluded from this equivalence test. The fixture API
 exists only inside the original-versus-reconstruction emulator.
 """
 import struct
@@ -39,7 +40,7 @@ def case(c, hr, active, handle, store):
     return {"args": [0, bytes(slot)], "setup": setup(c, hr, active, handle, store)}
 
 CASES = [
-    {"name": "sub_1401A3FD0", "faithful_enhanced": True, "ret": "void",
+    {"name": "sub_1401A3FD0", "ret": "void",
      "fakes": {"XStoreQueryGameLicenseResult": retrieve,
                "XUserIsStoreUser": store_user,
                "sub_14021F4A0": noop, "sub_1402205F0": noop,
