@@ -113,8 +113,8 @@ def check_gdk_isolation(ctx):
     for name, first, second in pairs + [("unknown", bytes(16), bytes(16))]:
         before = len(trace)
         hr, out = query(ctx, first, second, state)
-        if name.startswith(("XUser", "XAsync", "XTaskQueue", "XThread", "XNetworking")) or \
-                name == "XGameRuntimeIsFeatureAvailable":
+        if name.startswith(("XUser", "XAsync", "XTaskQueue", "XThread", "XNetworking")) or name in (
+                "XGameRuntimeIsFeatureAvailable", "XGameGetXboxTitleId", "XSystemGetXboxLiveSandboxId"):
             assert hr == 0 and out != 0 and len(trace) == before, name
             continue
         assert (hr & 0xffffffff) == 0x80004002 and out == 0, f"{name}: {hr:#x}, {out:#x}"
@@ -465,6 +465,14 @@ def check_local_connectivity(ctx):
     assert hr == 0 and second and second != first and seen == [(0x5678, hint)], (hr, seen)
     assert invoke(net, nv, 0x80, [0, 0, 0, bytes(8)])[0] == 0x80070057
     assert invoke(net, nv, 0x88, [first, 1], "uint")[0] & 0xff == 1
+
+    game, gv = iface("XGameGetXboxTitleId")
+    hr, b = invoke(game, gv, 0x18, [bytes(4)])
+    assert hr == 0 and struct.unpack("<I", b[0])[0] == 0x66CB4BCA  # the SCID's suffix, as 1401A2CA0 passes it
+    system, sv = iface("XSystemGetXboxLiveSandboxId")
+    hr, b = invoke(system, sv, 0x20, [16, bytes(16), bytes(8)])
+    assert hr == 0 and b[0].split(b"\0")[0] == b"RETAIL" and struct.unpack("<Q", b[1])[0] == 7, (hr, b)
+    assert invoke(system, sv, 0x20, [6, bytes(6), bytes(8)])[0] == 0x8007007A
 
     features, fv = iface("XGameRuntimeIsFeatureAvailable")
     for feature, expected in ((10, 1), (7, 0), (14, 0), (18, 0), (0, 0)):
