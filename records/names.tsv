@@ -226,3 +226,27 @@ iw5mp_ship	14489C380	data	s_taskRecordLinks		qcommon/taskgroup.cpp	semantic	1402
 iw5mp_ship	1403390D0	function	sub_1403390D0			semantic	Store wrapper writes state 1 to 1448DA8F4 and calls 1401A4DC0 with the original ECX controller argument; zero extends AL. Original symbol unresolved.	0.99
 iw5mp_ship	1401A4DC0	function	sub_1401A4DC0			semantic	Original controller sign-in submission; returns a low-byte status; releases a claimed slot on failed asynchronous submission. Original symbol unresolved.	0.99
 iw5mp_ship	1448DA8F4	data	s_connectionState			semantic	32-bit connection state written by 1403390D0 and read and updated by 1402202B0. Descriptive name.	0.99
+iw5mp_ship	1401A4400	function	sub_1401A4400		gdk/gdk_player.cpp	semantic	Pinned Store disassembly: original context and asynchronous query submission, task checks and failure cleanup.	0.99
+iw5mp_ship	1401A4CD0	function	sub_1401A4CD0		gdk/gdk_player.cpp	semantic	Original per-controller record handle accessor, confirmed by Store Ghidra export and record stride.	0.99
+iw5mp_ship	1401A5A10	function	sub_1401A5A10		gdk/gdk_player.cpp	semantic	Pinned Store disassembly: initializes player and services, propagates HRESULT failures and original user event registration result.	0.99
+iw5mp_ship	1401A5E40	function	sub_1401A5E40		gdk/gdk_player.cpp	semantic	Store Ghidra export: initializes 15 consecutive privilege descriptors with original qword constants.	0.99
+iw5mp_ship	14030E340	function	sub_14030E340			semantic	Original fill helper called by 1401A5A10 with destination, zero and exact record size.	0.99
+iw5mp_ship	1401A3F60	function	sub_1401A3F60			semantic	Original terminal callback installed by 1401A4400; body remains original.	0.99
+iw5mp_ship	1401A47A0	function	sub_1401A47A0			semantic	Original failure continuation called by 1401A4400; body remains original.	0.99
+iw5mp_ship	1401A2A80	function	sub_1401A2A80			semantic	Direct call from original 1401A5A10, no observed arguments or consumed return.	0.99
+iw5mp_ship	14036A090	function	sub_14036A090			semantic	Direct call from 1401A5A10, passes user handle and record+8; signed result tested.	0.99
+iw5mp_ship	14036A250	function	sub_14036A250			semantic	Direct call from 1401A5A10, passes context and record+0x10; signed result tested.	0.99
+iw5mp_ship	1401A6250	function	sub_1401A6250			semantic	Direct call from 1401A5A10, original privilege loop, consumed return absent.	0.99
+iw5mp_ship	1401A5B90	function	sub_1401A5B90			semantic	Direct call from 1401A5A10, gamer picture task submission; signed result tested.	0.99
+iw5mp_ship	1401A63E0	function	sub_1401A63E0			semantic	Original user-change callback passed to the GDK registration API.	0.99
+iw5mp_ship	140277840	function	sub_140277840			semantic	Direct call after successful user-event registration in original 1401A5A10.	0.99
+iw5mp_ship	1401A3600	function	sub_1401A3600			semantic	Direct call after successful user-event registration in original 1401A5A10.	0.99
+iw5mp_ship	1402C7C60	function	sub_1402C7C60			semantic	Original direct-call thunk after successful user-event registration in 1401A5A10.	0.99
+iw5mp_ship	1401A2500	function	sub_1401A2500			semantic	Direct call after successful user-event registration in original 1401A5A10.	0.99
+iw5mp_ship	1401A6020	function	sub_1401A6020			semantic	Direct call after successful user-event registration in original 1401A5A10.	0.99
+iw5mp_ship	143D60C20	data	s_gdkPlayerRecords		gdk/gdk_player.cpp	semantic	Original record base and verified per-controller stride.	0.99
+iw5mp_ship	143D60278	data	s_gdkStoreContext		gdk/gdk_player.cpp	semantic	Original context storage used by Store context creation.	0.99
+iw5mp_ship	143D60288	data	s_gdkStoreLicenseActive		gdk/gdk_player.cpp	semantic	Original license state byte preserved by reconstructed control flow.	0.99
+iw5mp_ship	143D5E670	data	s_gdkStoreTasks		gdk/gdk_player.cpp	semantic	Original Store task group used by lookup and allocation.	0.99
+iw5mp_ship	143F62AF8	data	s_gdkUserChangeRegistration		gdk/gdk_player.cpp	semantic	Original eight-byte change-event registration storage.	0.99
+iw5mp_ship	1401A3F50	label	s_gdkStoreQueryCompletionLabel		gdk/gdk_player.cpp	semantic	Original callback address loaded by RIP-relative LEA; Ghidra records a code label rather than separate function. Address-only binding.	0.99

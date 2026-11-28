@@ -112,3 +112,18 @@ The completion fixture models original XAsync status and terminal callbacks, inc
 success, and a callback that changes the slot state. The original's authorization/provider logic remains
 unchanged. The reconstructed task lifecycle is a prerequisite to integrating a native provider for
 ordinary non-platform work; it is not itself an enhanced runtime redirect or proof of gameplay.
+
+## Store player record and initialization candidates
+
+The authored `include/gdk/gdk_player.h` and `src/gdk/gdk_player.cpp` preserve the original player record stride
+and initialization, Store query submission, original failure paths and callback addresses. The neighboring
+picture-result, privilege initialization/check, peer permission cache and user-event routines establish the
+nested layouts. Unknown regions are explicitly opaque, including the region following the verified
+0x40000-byte picture-result capacity; its purpose and the full record's field coverage are not claimed.
+Names for recovered fields are descriptive rather than recovered PDB identifiers.
+
+A `label` identification in records/names.tsv is an address-only executable label, not a claimed function
+boundary. The hybrid linker's original-address slots preserve the original callback pointer in this case;
+it is not an enhanced redirect or a new independently callable implementation. The Store provider and
+entitlement decision remain original. These source candidates have not been promoted in the function
+status ledger pending differential verification and generated status refresh.

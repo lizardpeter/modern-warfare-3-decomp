@@ -107,7 +107,7 @@ ANCHORED = {"string", "named", "constant", "global"}
 
 @lru_cache(maxsize=None)
 def table(build: str) -> dict:
-    """{symbol: (va, kind)} with kind 'function' or 'data'."""
+    """{symbol: (va, kind)} with kind 'function', 'data', or address-only 'label'."""
     out = {}
     if has_map(build):
         for r in read_tsv(ROOT / "analysis" / build / "map" / "publics.tsv"):
