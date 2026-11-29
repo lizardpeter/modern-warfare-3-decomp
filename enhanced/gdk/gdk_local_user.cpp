@@ -215,7 +215,11 @@ HRESULT Guest(GdkInterface *, Handle h, bool *out)
 HRESULT StateImpl(GdkInterface *, Handle h, u32 *out)
 {
     if (!out) return GDK_E_POINTER;
-    *out = 2; // Xbox services SignedOut: local identity is not Xbox sign-in.
+    // SignedIn: the local profile the game added (XUserAddAsync) is signed in
+    // locally for as long as its handle lives. It is not an Xbox account; the
+    // game only reaches the local DemonWare with it. The player record keeps
+    // this (1401A5A10) and every "signed in" check reads it (1401A4D80).
+    *out = 0;
     return Valid(h) ? GDK_S_OK : GDK_E_INVALIDARG;
 }
 HRESULT Age(GdkInterface *, Handle h, u32 *out)
@@ -237,11 +241,18 @@ HRESULT GamertagImpl(GdkInterface *, Handle h, u32 kind, size_t capacity, char *
     Gdk_Copy(out, name, count);
     return GDK_S_OK;
 }
-HRESULT PrivilegeImpl(GdkInterface *, Handle, u32, u32, bool *allowed, u32 *reason)
+// Xbox account privileges (multiplayer, communications, user-generated
+// content, ...) are restrictions an Xbox account's settings impose; the local
+// profile has none, so each is allowed (reason None). The game checks the 15
+// it uses at player setup (1401A6250) and refuses multiplayer without 0xFE.
+HRESULT PrivilegeImpl(GdkInterface *, Handle h, u32, u32, bool *allowed, u32 *reason)
 {
-    if (allowed) *allowed = false;
+    if (!allowed) return GDK_E_POINTER;
+    *allowed = false;
     if (reason) *reason = 0;
-    return GDK_E_NOINTERFACE;
+    if (!Valid(h)) return GDK_E_INVALIDARG;
+    *allowed = true;
+    return GDK_S_OK;
 }
 HRESULT AddAsync(GdkInterface *i, u32 options, XAsyncBlock *block)
 {

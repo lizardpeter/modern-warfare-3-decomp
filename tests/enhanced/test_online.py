@@ -334,7 +334,11 @@ def check_local_user_profile(ctx):
     hr, b = invoke(user, uv, 0x60, [1, b"\xff"*8])
     assert hr == 0x80070490 and b[0] == bytes(8)
     hr, b = invoke(user, uv, 0x70, [handle, bytes(4)])
-    assert hr == 0 and struct.unpack("<I", b[0])[0] == 2
+    assert hr == 0 and struct.unpack("<I", b[0])[0] == 0  # SignedIn (locally)
+    # privileges: none restricted for the local profile
+    hr, b = invoke(user, uv, 0xa0, [handle, 0, 0xfe, b"\0", b"\xff" * 4])
+    assert hr == 0 and b[0] == b"\1" and b[1] == bytes(4), (hr, b)
+    assert invoke(user, uv, 0xa0, [0, 0, 0xfe, b"\0", bytes(4)])[0] == 0x80070057
     assert b"iw5_local_api XUserGetState result=0x00000000\n" in calls
     # Private account key must match the local DemonWare ticket account.
     account = 0x0009000000000001
