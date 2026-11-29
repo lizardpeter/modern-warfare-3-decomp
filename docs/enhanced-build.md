@@ -62,9 +62,10 @@ reach anything not identified in the exe yet.
   more frames (higher polling and frame rates) ends at the same angle, and the yaw is kept within +-180 degrees, so
   small movements stay exact however long you play (B0003).
 
-**P0003 and P0005, local startup** (docs/online.md). The DLL initializes the local game directory and the engine's
-task groups. The Store executable can proceed past the startup check that previously exited if Xbox Live SDK
-initialization failed. GDK service queries return unavailable, including sign-in, cloud saves and Store entitlements.
+**P0003, local startup** (docs/online.md). The DLL is the game's GDK runtime: the local profile (signed in
+locally, "Unknown Soldier"), task queues, networking, the title's constants and saves (P0017: in the game folder's
+`players\`) are answered inside it; Store and package queries return unavailable. (P0005, which skipped the Xbox Live
+SDK's initialization, is withdrawn: the original startup runs.)
 
 **P0004, P0006 and P0007, vendor services** (docs/online.md). The Xbox HTTP provider reports no network.
 DemonWare DNS, UDP, TCP, and vendor WinHTTP requests fail at their respective entry points, except where they reach

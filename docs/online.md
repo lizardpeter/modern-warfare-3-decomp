@@ -67,28 +67,32 @@ and repeated sequences. The game still needs a configured service transport and 
   module's filename, or return an error if that fails. Shutdown is a no-op.
 - This mirrors BO2's split between local startup and rejected interface queries, while retaining
   IW5's existing game-folder convention rather than T6's LOCALAPPDATA path.
-- Except for the local user, gamertag, polling completion, local networking and feature-availability interfaces, `QueryApiImpl` rejects interfaces with E_NOINTERFACE and clears the output pointer;
+- Except for the local user, gamertag, polling completion, local networking, feature-availability, XGameSave, XGame
+  and XSystem interfaces, `QueryApiImpl` rejects interfaces with E_NOINTERFACE and clears the output pointer;
   a null output pointer gets E_POINTER. XStore, XPackage and other external service families remain unavailable. No system runtime or entitlement provider is invoked.
-- The legacy provider is not exposed. The local profile has a session-local ID and name, retained handles, local-ID lookup, one-user capacity and polling completion. The compatibility `XUserGetId` slot returns the existing private DemonWare account key for a valid local handle, and `XUserFindUserById` resolves only that key. `XUserGetLocalId` remains the distinct session-local handle key. Both are independent of Xbox account identity. Classic and modern name queries support the local name with an empty modern suffix. It reports Xbox SignedOut, no Store user, and no privilege or token authority. Local work/completion queues, delayed and immediate callbacks, and the default process queue are implemented. Composite ports and generic XAsync provider operations remain unsupported. No platform authorization is supplied. No sign-in, license or DLC success is fabricated.
+- The legacy provider is not exposed. The local profile has a session-local ID and name, retained handles, local-ID lookup, one-user capacity and polling completion. The compatibility `XUserGetId` slot returns the existing private DemonWare account key for a valid local handle, and `XUserFindUserById` resolves only that key. `XUserGetLocalId` remains the distinct session-local handle key. Both are independent of Xbox account identity. Classic and modern name queries support the local name with an empty modern suffix. It reports the profile SignedIn (locally: it is not an Xbox account), not a Store user, every Xbox account privilege allowed (the local profile has no account restrictions), and accepts change-event registrations (the profile never changes). Local work/completion queues, delayed and immediate callbacks, and the default process queue are implemented. Composite ports and generic XAsync provider operations remain unsupported. No platform authorization is supplied. No sign-in, license or DLC success is fabricated.
 - Local networking (P0016): `XGameRuntimeIsFeatureAvailable` reports XNetworking (10) and nothing else; the
   connectivity hint is InternetAccess, unrestricted, initialized (the game's services are the local DemonWare); a
   change registration gets the GDK's documented initial notification, on the given queue, else the process queue,
   else at once. `XUserGetTokenAndSignatureAsync` gives a placeholder token for the DemonWare auth URL only (it goes to
   the in-process auth route, which issues its own tickets and doesn't read it); every other URL has no token. The
   security-information query answers empty metadata for the auth route only.
+- XGame and XSystem: the title's own constants, which `XblInitialize` reads: title ID 66CB4BCA (the SCID's suffix),
+  sandbox RETAIL.
+- XGameSave (P0017): files in the game folder's `players\<container>\`, each update written through temporary files,
+  completing at submission through the local XAsync (`Gdk_LocalComplete`).
 - The existing libHttpClient XCurl provider still rejects all HTTP operations locally.
 
 ## Engine startup and vendor transport redirects
 
 The Store engine's initialization at `14026D290` calls `1401A2CA0` before loading
-`code_pre_gfx_mp`. The latter calls `XblInitialize` with no explicit task queue.
-With the GDK boundary active, the process task queue is unavailable, so the Xbox Live
-SDK returns `0x800701AB` and the engine takes its shutdown path.
-
-The enhanced replacement initializes the game directory and the same five engine
-task groups with native helpers. The platform queues remain absent and the Store's
-sign-in and entitlement paths continue to receive unavailable results. If local
-initialization itself fails, the startup routine still reports failure.
+`code_pre_gfx_mp`. The latter calls `XblInitialize` with no explicit task queue. It needs
+the process task queue, the title ID and the sandbox; when the GDK boundary had none of
+them, the Xbox Live SDK returned `0x800701AB` and the engine took its shutdown path, and
+P0005 replaced the routine to skip `XblInitialize`. That left the Xbox Live context
+creation in the player setup (`XblContextCreateHandle`, 14036A090) failing, so the setup
+never reached its profile step. P0005 is withdrawn: the local queues, XGame and XSystem
+let the original startup run unchanged.
 
 | Store entry | Enhanced behavior |
 |---|---|
@@ -176,9 +180,18 @@ resumes the menu action that asked (1402F2C50, the `execWithResolve` continuatio
 - the player is signed in and the DemonWare log-on is complete (`dwGetLogOnStatus` 2, state 8: the local DemonWare,
   P0008, with the token of P0016).
 
+Once resumed, PLAY opens the online menu (`menu_xboxlive`) only if `isprofilesignedin` (1403386A0: signed in, the
+licence byte, and the active profile's stats loaded, 1400B1770); otherwise it runs `xsignin` again. The stats are
+loaded when the player setup (1401A5A10) completes: it needs the Xbox Live context (`XblInitialize` run, P0005
+withdrawn), the profile's state SignedIn, its privileges and a change-event registration, and then its profile
+step (1401A6020) needs the XGameSave provider (P0017) to set the active profile (140270570) and load its stats
+(1400B17B0).
+
 The withdrawn P0009 made the request go back to 0 whenever the submission returned 0, i.e. for every signed-in
 player, so PLAY did nothing; without it the original waited out the 60 s because the first two conditions never
-held. The PLAY path through the native menu is checked by the startup smoke run (store-client-state.txt samples the
+held. With all of the above, the smoke run's PLAY opens the online menu (Find Game, Private Match, ...) and its
+"Fetching Online Profile" wait, which reads the player's DemonWare storage (several files the local DemonWare
+doesn't have yet: `BD_NO_FILE`, and services it doesn't answer yet: `BD_SERVICE_NOT_AVAILABLE`). The PLAY path through the native menu is checked by the startup smoke run (store-client-state.txt samples the
 request, bdNet's state and the flag after PLAY).
 
 
