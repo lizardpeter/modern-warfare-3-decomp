@@ -3,7 +3,9 @@
 // The original keeps the player's profile ("Gamerprofile_gdk": settings, binds, the online profile) in a GDK save
 // container that the Xbox app syncs to the cloud. Here a container is a folder, players\<container>, and a blob is a
 // file in it; an update writes each blob to a temporary file first and then replaces the old one, so a crash
-// mid-save leaves the previous profile, as the GDK's atomic updates do.
+// mid-save leaves the previous profile, as the GDK's atomic updates do. The asynchronous calls complete at
+// submission through the local XAsync (Gdk_LocalComplete). The player setup needs the provider: without it there
+// is no active profile (1401A6020), so no stats and isprofilesignedin stays false, and PLAY loops on xsignin.
 #include "enhanced/gdk.h"
 
 #include <windows.h>
@@ -27,9 +29,12 @@ constexpr HRESULT kBlobNotFound = (HRESULT)0x80830008;  // E_GS_BLOB_NOT_FOUND
 constexpr HRESULT kUpdateFailed = (HRESULT)0x80070052;  // HRESULT_FROM_WIN32(ERROR_CANNOT_MAKE): the files couldn't be written
 constexpr size_t kMaxName = 128;
 
-const char kProviderIdentity[] = "XGameSaveInitializeProviderAsync";
-const char kReadIdentity[] = "XGameSaveReadBlobDataAsync";
-const char kSubmitIdentity[] = "XGameSaveSubmitUpdateAsync";
+}  // namespace
+const char g_gdkSaveProviderIdentity[] = "XGameSaveInitializeProviderAsync";
+const char g_gdkSaveReadIdentity[] = "XGameSaveReadBlobDataAsync";
+const char g_gdkSaveSubmitIdentity[] = "XGameSaveSubmitUpdateAsync";
+namespace
+{
 
 struct Provider
 {
@@ -115,14 +120,22 @@ bool ReadWhole(const char *path, u8 **data, size_t *size)
 
 HRESULT InitializeProviderAsync(GdkInterface *, void *, const char *, bool, XAsyncBlock *async)
 {
-	Provider *p = &s_provider;
-	return Gdk_AsyncImmediate(async, kProviderIdentity, GDK_S_OK, &p, sizeof(p));
+	return Gdk_LocalComplete(async, g_gdkSaveProviderIdentity, GDK_S_OK, 0,
+	                         reinterpret_cast<u64>(&s_provider));
 }
 
 HRESULT InitializeProviderResult(GdkInterface *, XAsyncBlock *async, Provider **provider)
 {
+	if (!provider)
+		return GDK_E_POINTER;
 	*provider = nullptr;
-	return Gdk_AsyncGetResult(async, kProviderIdentity, sizeof(*provider), provider, nullptr);
+	HRESULT result;
+	u64 payload;
+	if (!Gdk_LocalTake(async, g_gdkSaveProviderIdentity, &result, nullptr, &payload))
+		return GDK_E_INVALIDARG;
+	if (result >= 0)
+		*provider = reinterpret_cast<Provider *>(payload);
+	return result;
 }
 
 void CloseProvider(GdkInterface *, Provider *) {}
@@ -185,38 +198,21 @@ void FreeRead(ReadOp *r)
 	Gdk_Free(r);
 }
 
-HRESULT ReadProvider(XAsyncOp op, const XAsyncProviderData *data)
+// The result as XGameSaveReadBlobDataResult hands it over: the blobs first, then each name and its data, 8-byte
+// aligned, pointers into the caller's buffer.
+void FillBlobs(const ReadOp *r, Blob *blobs)
 {
-	ReadOp *r = static_cast<ReadOp *>(data->context);
-	switch (op)
+	u8 *p = reinterpret_cast<u8 *>(blobs + r->count);
+	for (u32 i = 0; i < r->count; ++i)
 	{
-	case XAsyncOp::Begin:
-		return Gdk_AsyncSchedule(data->async, 0);
-	case XAsyncOp::DoWork:
-		Gdk_AsyncComplete(data->async, r->result, r->result >= 0 ? r->bytes : 0);
-		return GDK_S_OK;
-	case XAsyncOp::GetResult:
-	{
-		Blob *blobs = static_cast<Blob *>(data->buffer);
-		u8 *p = reinterpret_cast<u8 *>(blobs + r->count);
-		for (u32 i = 0; i < r->count; ++i)
-		{
-			size_t n = Gdk_StrLen(r->names[i]) + 1;
-			Gdk_Copy(p, r->names[i], n);
-			blobs[i].info.name = reinterpret_cast<const char *>(p);
-			p += (n + 7) & ~size_t(7);
-			Gdk_Copy(p, r->datas[i], r->sizes[i]);
-			blobs[i].info.size = (u32)r->sizes[i];
-			blobs[i].data = p;
-			p += (r->sizes[i] + 7) & ~size_t(7);
-		}
-		return GDK_S_OK;
-	}
-	case XAsyncOp::Cleanup:
-		FreeRead(r);
-		return GDK_S_OK;
-	default:
-		return GDK_S_OK;
+		size_t n = Gdk_StrLen(r->names[i]) + 1;
+		Gdk_Copy(p, r->names[i], n);
+		blobs[i].info.name = reinterpret_cast<const char *>(p);
+		p += (n + 7) & ~size_t(7);
+		Gdk_Copy(p, r->datas[i], r->sizes[i]);
+		blobs[i].info.size = (u32)r->sizes[i];
+		blobs[i].data = p;
+		p += (r->sizes[i] + 7) & ~size_t(7);
 	}
 }
 
@@ -250,20 +246,41 @@ HRESULT ReadBlobDataAsync(GdkInterface *, Container *c, const char **names, u32 
 		}
 		r->bytes += ((n + 7) & ~size_t(7)) + ((r->sizes[i] + 7) & ~size_t(7));
 	}
-	return Gdk_AsyncBegin(async, r, kReadIdentity, nullptr, ReadProvider);
+	if (r->result < 0)
+	{
+		const HRESULT result = r->result;
+		FreeRead(r);
+		return Gdk_LocalComplete(async, g_gdkSaveReadIdentity, result, 0, 0);
+	}
+	const HRESULT hr = Gdk_LocalComplete(async, g_gdkSaveReadIdentity, GDK_S_OK, (u32)r->bytes,
+	                                     reinterpret_cast<u64>(r));
+	if (hr < 0)
+		FreeRead(r);
+	return hr;
 }
 
 HRESULT ReadBlobDataResult(GdkInterface *, XAsyncBlock *async, size_t size, Blob *blobs, u32 *count)
 {
-	size_t needed = 0;
-	HRESULT hr = Gdk_AsyncGetResultSize(async, &needed);
 	if (count)
 		*count = 0;
-	if (hr < 0)
-		return hr;
-	hr = Gdk_AsyncGetResult(async, kReadIdentity, size, blobs, nullptr);
-	if (hr >= 0 && count && needed)  // the blobs come first and the first name right after them
-		*count = (u32)((reinterpret_cast<const u8 *>(blobs[0].info.name) - reinterpret_cast<u8 *>(blobs)) / sizeof(Blob));
+	HRESULT result;
+	u32 bytes;
+	u64 payload;
+	if (!Gdk_LocalTake(async, g_gdkSaveReadIdentity, &result, &bytes, &payload))
+		return GDK_E_INVALIDARG;
+	ReadOp *r = reinterpret_cast<ReadOp *>(payload);
+	if (result < 0 || !r)
+		return result;
+	HRESULT hr = GDK_S_OK;
+	if (size < bytes || (bytes && !blobs))
+		hr = GDK_E_NOT_SUFFICIENT_BUFFER;
+	else
+	{
+		FillBlobs(r, blobs);
+		if (count)
+			*count = r->count;
+	}
+	FreeRead(r);
 	return hr;
 }
 
@@ -348,12 +365,13 @@ HRESULT Commit(Update *u)
 
 HRESULT SubmitUpdateAsync(GdkInterface *, Update *u, XAsyncBlock *async)
 {
-	return Gdk_AsyncImmediate(async, kSubmitIdentity, u ? Commit(u) : GDK_E_INVALIDARG, nullptr, 0);
+	return Gdk_LocalComplete(async, g_gdkSaveSubmitIdentity, u ? Commit(u) : GDK_E_INVALIDARG, 0, 0);
 }
 
 HRESULT SubmitUpdateResult(GdkInterface *, XAsyncBlock *async)
 {
-	return Gdk_AsyncGetResult(async, kSubmitIdentity, 0, nullptr, nullptr);
+	HRESULT result;
+	return Gdk_LocalTake(async, g_gdkSaveSubmitIdentity, &result, nullptr, nullptr) ? result : GDK_E_INVALIDARG;
 }
 }  // namespace
 

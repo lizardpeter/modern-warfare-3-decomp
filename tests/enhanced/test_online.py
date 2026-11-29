@@ -114,7 +114,8 @@ def check_gdk_isolation(ctx):
         before = len(trace)
         hr, out = query(ctx, first, second, state)
         if name.startswith(("XUser", "XAsync", "XTaskQueue", "XThread", "XNetworking")) or name in (
-                "XGameRuntimeIsFeatureAvailable", "XGameGetXboxTitleId", "XSystemGetXboxLiveSandboxId"):
+                "XGameRuntimeIsFeatureAvailable", "XGameGetXboxTitleId", "XSystemGetXboxLiveSandboxId") or \
+                name.startswith("XGameSave"):
             assert hr == 0 and out != 0 and len(trace) == before, name
             continue
         assert (hr & 0xffffffff) == 0x80004002 and out == 0, f"{name}: {hr:#x}, {out:#x}"
@@ -484,6 +485,114 @@ def check_local_connectivity(ctx):
         assert got == expected, (feature, got)
 
 
+def check_local_game_save(ctx):
+    """P0017: XGameSave in the game folder's players\\, completing at submission through the local XAsync: the
+    provider, a missing blob (E_GS_BLOB_NOT_FOUND), a write committed through a temporary file, and reading it back."""
+    files = {}
+    handles = {}
+
+    def create_file(m, mu):
+        name = m.read_cstr(mu.reg_read(ARGS[0])).decode()
+        disposition, = struct.unpack("<I", mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 0x28, 4))
+        if disposition == 3 and name not in files:  # OPEN_EXISTING
+            mu.reg_write(X.UC_X86_REG_RAX, 0xffffffffffffffff)
+            return
+        if disposition == 2:  # CREATE_ALWAYS
+            files[name] = b""
+        handle = 0x100 + len(handles) * 4
+        handles[handle] = [name, 0]
+        mu.reg_write(X.UC_X86_REG_RAX, handle)
+
+    def write_file(m, mu):
+        h, data, size = mu.reg_read(ARGS[0]), mu.reg_read(ARGS[1]), mu.reg_read(ARGS[2]) & 0xffffffff
+        files[handles[h][0]] += bytes(mu.mem_read(data, size))
+        mu.mem_write(mu.reg_read(ARGS[3]), struct.pack("<I", size))
+        mu.reg_write(X.UC_X86_REG_RAX, 1)
+
+    def read_file(m, mu):
+        h, buffer, size = mu.reg_read(ARGS[0]), mu.reg_read(ARGS[1]), mu.reg_read(ARGS[2]) & 0xffffffff
+        name, at = handles[h]
+        chunk = files[name][at:at + size]
+        mu.mem_write(buffer, chunk)
+        handles[h][1] += len(chunk)
+        mu.mem_write(mu.reg_read(ARGS[3]), struct.pack("<I", len(chunk)))
+        mu.reg_write(X.UC_X86_REG_RAX, 1)
+
+    def file_size(m, mu):
+        if mu.reg_read(ARGS[1]):
+            mu.mem_write(mu.reg_read(ARGS[1]), bytes(4))
+        mu.reg_write(X.UC_X86_REG_RAX, len(files[handles[mu.reg_read(ARGS[0])][0]]))
+
+    def move_file(m, mu):
+        files[m.read_cstr(mu.reg_read(ARGS[1])).decode()] = files.pop(m.read_cstr(mu.reg_read(ARGS[0])).decode())
+        mu.reg_write(X.UC_X86_REG_RAX, 1)
+
+    # the harness clears its scratch and object areas before every call; the local heap and the blob names
+    # outlive calls here, as a process's would
+    persistent = 0x32000000
+    try:
+        ctx.m.mu.mem_map(persistent, 0x100000)
+    except Exception:
+        pass  # mapped by an earlier run of this check
+    heap = {"next": persistent + 0x1000}
+
+    def local_alloc(m, mu):  # LPTR: zeroed; nothing is freed in a check this short
+        size = max(mu.reg_read(ARGS[1]), 1)
+        at = heap["next"]
+        heap["next"] += (size + 15) & ~15
+        mu.mem_write(at, bytes(size))
+        mu.reg_write(X.UC_X86_REG_RAX, at)
+
+    ok = lambda m, mu: mu.reg_write(X.UC_X86_REG_RAX, 1)
+    ctx.imports({"kernel32.dll!OutputDebugStringA": (lambda m, mu: None, 0),
+                 "kernel32.dll!LocalAlloc": (local_alloc, 0), "kernel32.dll!LocalFree": (ok, 0),
+                 "kernel32.dll!CreateFileA": (create_file, 0), "kernel32.dll!WriteFile": (write_file, 0),
+                 "kernel32.dll!ReadFile": (read_file, 0), "kernel32.dll!GetFileSize": (file_size, 0),
+                 "kernel32.dll!CloseHandle": (ok, 0), "kernel32.dll!CreateDirectoryA": (ok, 0),
+                 "kernel32.dll!MoveFileExA": (move_file, 0), "kernel32.dll!DeleteFileA": (ok, 0),
+                 "kernel32.dll!GetTickCount64": (lambda m, mu: mu.reg_write(X.UC_X86_REG_RAX, 1000), 0),
+                 "kernel32.dll!QueueUserWorkItem": (lambda m, mu: mu.reg_write(X.UC_X86_REG_RAX, 0), 0)})
+    iface, invoke = interface_invoker(ctx)
+    save, v = iface("XGameSaveInitializeProviderAsync")
+    block = bytes(56)  # no queue, no callback: polled
+    hr, b = invoke(save, v, 0x20, [0, b"scid\0", 0, block])
+    assert hr == 0, hr
+    hr, b2 = invoke(save, v, 0x28, [b[1], bytes(8)])
+    provider, = struct.unpack("<Q", b2[1])
+    assert hr == 0 and provider, (hr, provider)
+    assert invoke(save, v, 0x28, [b2[0], bytes(8)])[0] == 0x80070057  # handed back once
+    hr, b = invoke(save, v, 0x80, [provider, b"Gamerprofile_gdk\0", bytes(8)])
+    container, = struct.unpack("<Q", b[1])
+    assert hr == 0 and container, hr
+
+    # names: a pointer array in the test's scratch; read "profile" (missing)
+    names = persistent
+    ctx.m.mu.mem_write(names, struct.pack("<Q", names + 0x10) + bytes(8) + b"profile\0")
+    hr, b = invoke(save, v, 0xA8, [container, names, 1, bytes(56)])
+    assert hr == 0, hr
+    hr, _ = invoke(save, v, 0xB0, [b[0], 0x100, bytes(0x100), bytes(4)])
+    assert hr == 0x80830008, f"{hr:#x}"
+
+    hr, b = invoke(save, v, 0xB8, [container, b"\0", bytes(8)])
+    update, = struct.unpack("<Q", b[1])
+    assert hr == 0 and update
+    assert invoke(save, v, 0xC8, [update, b"profile\0", b"settings", 8])[0] == 0
+    hr, b = invoke(save, v, 0xE0, [update, bytes(56)])
+    assert hr == 0
+    assert invoke(save, v, 0xE8, [b[0]])[0] == 0
+    profile = [n for n in files if n.endswith("players\\Gamerprofile_gdk\\profile")]
+    assert profile and files[profile[0]] == b"settings" and not any(n.endswith(".tmp") for n in files), files
+
+    hr, b = invoke(save, v, 0xA8, [container, names, 1, bytes(56)])
+    assert hr == 0
+    hr, r = invoke(save, v, 0xB0, [b[0], 0x100, bytes(0x100), bytes(4)])
+    assert hr == 0 and struct.unpack("<I", r[2])[0] == 1, (hr, r[2])
+    blob = r[1]
+    name_ptr, size, data_ptr = struct.unpack_from("<QI4xQ", blob)
+    assert size == 8 and data_ptr > name_ptr, (size, data_ptr, name_ptr)
+    assert invoke(save, v, 0xB0, [r[0], 0x10, bytes(0x10), bytes(4)])[0] == 0x80070057  # taken
+
+
 def check_local_net_start_params(ctx):
     """P0015: bdNetStartParams as the original builds them, with the NAT traversal port at the local DemonWare's
     discovery port and UPnP disabled; the original port when the local DemonWare couldn't start."""
@@ -529,4 +638,4 @@ def check_local_net_start_params(ctx):
 CHECKS = [check_local_user_profile, check_local_bootstrap, check_gdk_isolation, check_curl_provider_without_xcurl,
           check_perform_sends_nothing,
           check_demonware_dns_fails_locally, check_vendor_socket_calls_fail_locally,
-          check_vendor_http_calls_fail_locally, check_local_connectivity, check_local_net_start_params]
+          check_vendor_http_calls_fail_locally, check_local_connectivity, check_local_game_save, check_local_net_start_params]

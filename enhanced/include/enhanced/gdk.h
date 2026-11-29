@@ -105,6 +105,12 @@ struct XUser;
 extern XUser g_gdkLocalUser;
 u64 Gdk_LocalXuid();
 
+// Local operations that complete at submission (gdk_local_user.cpp): Begin records the result on the caller's
+// XAsyncBlock and queues its callback; the interface's result function takes it back once.
+HRESULT Gdk_LocalComplete(XAsyncBlock *block, const void *kind, HRESULT result, u32 size, u64 payload);
+bool Gdk_LocalTake(XAsyncBlock *block, const void *kind, HRESULT *result, u32 *size, u64 *payload);
+extern const char g_gdkSaveProviderIdentity[], g_gdkSaveReadIdentity[], g_gdkSaveSubmitIdentity[];
+
 // Small helpers (gdk_runtime.cpp): no CRT here.
 void *Gdk_Alloc(size_t size);
 void Gdk_Free(void *p);

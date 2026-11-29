@@ -63,7 +63,8 @@ bool Read(XAsyncBlock *block, Completion &c)
     Gdk_Copy(&c, block->internal, sizeof(c));
     return c.tag == marker && (c.identity == identity
                               || c.identity == tokenIdentity || c.identity == securityIdentity
-                              );
+                              || c.identity == g_gdkSaveProviderIdentity || c.identity == g_gdkSaveReadIdentity
+                              || c.identity == g_gdkSaveSubmitIdentity);
 }
 void AddCompleted(void *ctx, bool)
 {
@@ -94,6 +95,44 @@ HRESULT BeginCompletion(XAsyncBlock *block, const void *kind, u32 size, u64 payl
     if (queue) LocalQueueClose(nullptr,queue);
     return hr;
 }
+}  // namespace
+
+// An operation that completes at submission, for the other local interfaces (XGameSave): its result, the result
+// size XAsyncGetResultSize reports, and a payload the interface's own result function reads back.
+HRESULT Gdk_LocalComplete(XAsyncBlock *block, const void *kind, HRESULT result, u32 size, u64 payload)
+{
+    if (!block) return GDK_E_POINTER;
+    Completion c{marker, kind, result, size, payload};
+    XTaskQueueHandle queue = nullptr;
+    if (block->queue) {
+        HRESULT hr = LocalQueueDuplicate(nullptr,block->queue,&queue);
+        if (hr < 0) return hr;
+    } else if (block->callback && !LocalQueueCurrent(nullptr,&queue)) {
+        return GDK_E_NOTIMPL;
+    }
+    Gdk_Copy(block->internal, &c, sizeof(c));
+    HRESULT hr = GDK_S_OK;
+    if (block->callback) {
+        hr = LocalQueueSubmit(nullptr,queue,1,block,AddCompleted);
+        if (hr < 0) Gdk_Zero(block->internal,sizeof(block->internal));
+    }
+    if (queue) LocalQueueClose(nullptr,queue);
+    return hr;
+}
+
+// The completion of `kind` on `block`, taken (false if there is none): the result is handed back once.
+bool Gdk_LocalTake(XAsyncBlock *block, const void *kind, HRESULT *result, u32 *size, u64 *payload)
+{
+    Completion c{};
+    if (!Read(block, c) || c.identity != kind) return false;
+    if (result) *result = c.result;
+    if (size) *size = c.size;
+    if (payload) *payload = c.payload;
+    Gdk_Zero(block->internal, sizeof(block->internal));
+    return true;
+}
+
+namespace {
 HRESULT AddAsyncImpl(GdkInterface *, u32 options, XAsyncBlock *block)
 {
     if (!block) return GDK_E_POINTER;
