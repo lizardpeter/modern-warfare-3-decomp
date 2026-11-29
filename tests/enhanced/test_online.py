@@ -593,6 +593,39 @@ def check_local_game_save(ctx):
     assert invoke(save, v, 0xB0, [r[0], 0x10, bytes(0x10), bytes(4)])[0] == 0x80070057  # taken
 
 
+def local_playlist_script():
+    """The local DemonWare's playlist script, as enhanced/DW/local_demonware.cpp writes it (kPlaylistScript)."""
+    import re
+    source = (ROOT / "enhanced" / "DW" / "local_demonware.cpp").read_text()
+    body = source[source.index("kPlaylistScript[] ="):]
+    body = body[:body.index(";\n")]
+    return "".join(bytes(m, "ascii").decode("unicode_escape") for m in re.findall(r'"((?:[^"\\]|\\.)*)"', body))
+
+
+def check_local_playlists_parse(ctx):
+    """P0018: the game's own playlist parser (1402DD810) reads the local playlists without an error, finding both
+    gametypes and both playlists with all 16 maps each."""
+    script = local_playlist_script()
+    errors = []
+
+    def printf(mu):
+        errors.append((ctx.m.read_cstr(mu.reg_read(ARGS[1])), mu.reg_read(ARGS[2])))
+        return 0
+    ctx.imports({"kernel32.dll!GetCurrentThreadId": (lambda m, mu: mu.reg_write(X.UC_X86_REG_RAX, 1), 0)})
+    fakes = {0x14026B980: printf,              # Com_PrintError
+             0x1402CA610: lambda mu: 0,        # localized playlist title: none
+             0x1402891F0: lambda mu: 1,        # on the main thread
+             0x1402CA3A0: lambda mu: 0,        # the language: English
+             0x1402CA530: lambda mu: 0x1404AEF80}  # "english"
+    result, _, writes, observed = ctx.m.call(0x1402DD810, [script.encode() + b"\0"], "void", fakes=fakes,
+                                             observe={0x1402DD110: "s", 0x1402DD190: "s"})
+    assert not isinstance(result, str), result
+    assert not errors, errors
+    maps = [o[1] for o in observed if o[0] == 0x1402DD190]
+    gametypes = [o[1] for o in observed if o[0] == 0x1402DD110]
+    assert len(maps) == 32 and set(gametypes) == {b"tdm", b"dm"}, (maps, gametypes)
+
+
 def check_local_net_start_params(ctx):
     """P0015: bdNetStartParams as the original builds them, with the NAT traversal port at the local DemonWare's
     discovery port and UPnP disabled; the original port when the local DemonWare couldn't start."""
@@ -638,4 +671,5 @@ def check_local_net_start_params(ctx):
 CHECKS = [check_local_user_profile, check_local_bootstrap, check_gdk_isolation, check_curl_provider_without_xcurl,
           check_perform_sends_nothing,
           check_demonware_dns_fails_locally, check_vendor_socket_calls_fail_locally,
-          check_vendor_http_calls_fail_locally, check_local_connectivity, check_local_game_save, check_local_net_start_params]
+          check_vendor_http_calls_fail_locally, check_local_connectivity, check_local_game_save, check_local_playlists_parse,
+          check_local_net_start_params]

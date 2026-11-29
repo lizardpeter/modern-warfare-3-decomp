@@ -528,20 +528,21 @@ bool WriteProfileFile(const char *path, size_t pathLength, const u8 *data, DWORD
 // - playlists_tu21.aggr (140278260): u16 1 (zlib), u16 offset of the stream, u16 its size, then the playlist script
 //   deflated; until it has been read the playlists flag (140274C90) stays clear (0x4). The script (parser 1402DD810)
 //   defines gametypes ("gametype <id>", its "script" and "name"), then playlists ("playlist <1..40>", a "name", and
-//   entries "<map> <gametype id> <weight>"); a file without a playlist is an error the game stops on. The local
-//   one: Team Deathmatch and Free-for-all on the 16 launch maps.
+//   entries "<map>,<gametype id>,<weight>", comma-separated, no spaces: the parser reads an entry as one line split
+//   at commas); a file without a playlist entry is an error the game stops on. The local one: Team Deathmatch and
+//   Free-for-all on the 16 launch maps.
 constexpr char kPlaylistScript[] =
 	"version 1\n"
 	"gametype tdm\nscript war\nname english \"Team Deathmatch\"\nteambased\n"
 	"gametype dm\nscript dm\nname english \"Free-for-all\"\n"
 	"playlist 1\nname english \"Team Deathmatch\"\n"
-	"mp_alpha tdm 1\nmp_bootleg tdm 1\nmp_bravo tdm 1\nmp_carbon tdm 1\nmp_dome tdm 1\nmp_exchange tdm 1\n"
-	"mp_hardhat tdm 1\nmp_interchange tdm 1\nmp_lambeth tdm 1\nmp_mogadishu tdm 1\nmp_paris tdm 1\n"
-	"mp_plaza2 tdm 1\nmp_radar tdm 1\nmp_seatown tdm 1\nmp_underground tdm 1\nmp_village tdm 1\n"
+	"mp_alpha,tdm,1\nmp_bootleg,tdm,1\nmp_bravo,tdm,1\nmp_carbon,tdm,1\nmp_dome,tdm,1\nmp_exchange,tdm,1\n"
+	"mp_hardhat,tdm,1\nmp_interchange,tdm,1\nmp_lambeth,tdm,1\nmp_mogadishu,tdm,1\nmp_paris,tdm,1\n"
+	"mp_plaza2,tdm,1\nmp_radar,tdm,1\nmp_seatown,tdm,1\nmp_underground,tdm,1\nmp_village,tdm,1\n"
 	"playlist 2\nname english \"Free-for-all\"\n"
-	"mp_alpha dm 1\nmp_bootleg dm 1\nmp_bravo dm 1\nmp_carbon dm 1\nmp_dome dm 1\nmp_exchange dm 1\n"
-	"mp_hardhat dm 1\nmp_interchange dm 1\nmp_lambeth dm 1\nmp_mogadishu dm 1\nmp_paris dm 1\n"
-	"mp_plaza2 dm 1\nmp_radar dm 1\nmp_seatown dm 1\nmp_underground dm 1\nmp_village dm 1\n";
+	"mp_alpha,dm,1\nmp_bootleg,dm,1\nmp_bravo,dm,1\nmp_carbon,dm,1\nmp_dome,dm,1\nmp_exchange,dm,1\n"
+	"mp_hardhat,dm,1\nmp_interchange,dm,1\nmp_lambeth,dm,1\nmp_mogadishu,dm,1\nmp_paris,dm,1\n"
+	"mp_plaza2,dm,1\nmp_radar,dm,1\nmp_seatown,dm,1\nmp_underground,dm,1\nmp_village,dm,1\n";
 
 // The aggregate: the script in one stored (uncompressed) deflate block, which the game's zlib inflates as any other.
 size_t BuildPlaylists(u8 *out, size_t capacity)
