@@ -200,7 +200,9 @@ jobs:
             sample_client
             if test "$private_opened" -eq 0 && click_menu 'PRIVATE MATCH' "$capture/play-$stamp.png" 1; then
               private_opened=1
-            elif test "$private_opened" -eq 1 && test "$match_started" -eq 0 && click_menu 'START GAME' "$capture/play-$stamp.png" 0; then
+            elif test "$private_opened" -eq 1 && test "$match_started" -eq 0 && click_menu 'GAME SETUP' "$capture/play-$stamp.png" 0; then
+              # the lobby is up (GAME SETUP is its second item; the focused START GAME doesn't always OCR): Return
+              # starts the game from the first item
               match_started=1
             elif test "$private_opened" -eq 0 && test "$delay" -eq 4 &&
                 tesseract "$capture/play-$stamp.png" stdout --psm 11 2>/dev/null | grep -q 'VAULT'; then
