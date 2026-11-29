@@ -222,7 +222,9 @@ def main():
             assert kind == 1 and struct.unpack_from("<I", body, 10)[0] == 0, body.hex()
             aggr = body[32:32 + struct.unpack_from("<I", body, 28)[0]]
             version, offset, size = struct.unpack_from("<HHH", aggr)
-            assert version == 1 and zlib.decompress(aggr[offset:offset + size]) == b"version 1\n", aggr.hex()
+            script = zlib.decompress(aggr[offset:offset + size]).decode()
+            assert version == 1 and offset == 6 and size == len(aggr) - 6, aggr[:6].hex()
+            assert script.startswith("version 1\n") and "playlist 1\n" in script and "mp_dome tdm 1\n" in script, script
             (publisher / "social_TU21.cfg").write_bytes(b"app_id 1\n")
             storage(7, b"\x10social_TU21.cfg\0", 0, b"app_id 1\n")  # a file in publisher\\ wins
             storage(7, b"\x10heatmap.raw\0", 1000)

@@ -525,40 +525,63 @@ bool WriteProfileFile(const char *path, size_t pathLength, const u8 *data, DWORD
 //   SocialConfig_Ok (1402C6AB0) is false, Live_SyncOnlineDataFlags (140220CD0) reports 0x100 and the online menu's
 //   "Fetching Online Profile" wait ends after 60 s in EXE_ERR_ONLINE_DATA. Empty: no Facebook app, no overrides
 //   (its parser, 1402C6AC0, reads app_id, permissions and dvar lines, all optional).
-// - playlists_tu21.aggr (140278260): u16 1 (zlib-compressed), u16 offset of the stream, u16 its size, then the
-//   playlist script "version 1\n" (1402DD810's parser: no gametypes, no playlists), deflated. Until it has been read
-//   the playlists flag (140274C90) stays clear (0x4).
-struct PublisherDefault
+// - playlists_tu21.aggr (140278260): u16 1 (zlib), u16 offset of the stream, u16 its size, then the playlist script
+//   deflated; until it has been read the playlists flag (140274C90) stays clear (0x4). The script (parser 1402DD810)
+//   defines gametypes ("gametype <id>", its "script" and "name"), then playlists ("playlist <1..40>", a "name", and
+//   entries "<map> <gametype id> <weight>"); a file without a playlist is an error the game stops on. The local
+//   one: Team Deathmatch and Free-for-all on the 16 launch maps.
+constexpr char kPlaylistScript[] =
+	"version 1\n"
+	"gametype tdm\nscript war\nname english \"Team Deathmatch\"\nteambased\n"
+	"gametype dm\nscript dm\nname english \"Free-for-all\"\n"
+	"playlist 1\nname english \"Team Deathmatch\"\n"
+	"mp_alpha tdm 1\nmp_bootleg tdm 1\nmp_bravo tdm 1\nmp_carbon tdm 1\nmp_dome tdm 1\nmp_exchange tdm 1\n"
+	"mp_hardhat tdm 1\nmp_interchange tdm 1\nmp_lambeth tdm 1\nmp_mogadishu tdm 1\nmp_paris tdm 1\n"
+	"mp_plaza2 tdm 1\nmp_radar tdm 1\nmp_seatown tdm 1\nmp_underground tdm 1\nmp_village tdm 1\n"
+	"playlist 2\nname english \"Free-for-all\"\n"
+	"mp_alpha dm 1\nmp_bootleg dm 1\nmp_bravo dm 1\nmp_carbon dm 1\nmp_dome dm 1\nmp_exchange dm 1\n"
+	"mp_hardhat dm 1\nmp_interchange dm 1\nmp_lambeth dm 1\nmp_mogadishu dm 1\nmp_paris dm 1\n"
+	"mp_plaza2 dm 1\nmp_radar dm 1\nmp_seatown dm 1\nmp_underground dm 1\nmp_village dm 1\n";
+
+// The aggregate: the script in one stored (uncompressed) deflate block, which the game's zlib inflates as any other.
+size_t BuildPlaylists(u8 *out, size_t capacity)
 {
-	const char *name;
-	const u8 *data;
-	u32 size;
-};
-constexpr u8 kPlaylists[] = {0x01, 0x00, 0x06, 0x00, 0x12, 0x00, 0x78, 0xDA, 0x2B, 0x4B, 0x2D, 0x2A,
-                             0xCE, 0xCC, 0xCF, 0x53, 0x30, 0xE4, 0x02, 0x00, 0x16, 0x0D, 0x03, 0x62};
-constexpr PublisherDefault kPublisherDefaults[] = {
-	{"social_TU21.cfg", nullptr, 0},
-	{"playlists_tu21.aggr", kPlaylists, sizeof(kPlaylists)},
-};
+	constexpr u32 text = sizeof(kPlaylistScript) - 1;
+	constexpr u32 stream = 2 + 5 + text + 4;
+	static_assert(text < 0x10000 && stream < 0x10000, "one stored block");
+	if (capacity < 6 + stream)
+		return 0;
+	u8 *p = out;
+	*p++ = 1, *p++ = 0, *p++ = 6, *p++ = 0, *p++ = u8(stream), *p++ = u8(stream >> 8);
+	*p++ = 0x78, *p++ = 0x01;                                        // zlib: deflate, 32K window, no dictionary
+	*p++ = 0x01;                                                     // final block, stored
+	*p++ = u8(text), *p++ = u8(text >> 8), *p++ = u8(~text), *p++ = u8(~text >> 8);
+	Copy(p, kPlaylistScript, text);
+	u32 a = 1, b = 0;
+	for (u32 i = 0; i < text; ++i)
+		a = (a + u8(kPlaylistScript[i])) % 65521, b = (b + a) % 65521;
+	p += text;
+	const u32 adler = (b << 16) | a;
+	*p++ = u8(adler >> 24), *p++ = u8(adler >> 16), *p++ = u8(adler >> 8), *p++ = u8(adler);
+	return size_t(p - out);
+}
 
 u32 PublisherDefaultResult(const char *name, u8 *out, size_t capacity, size_t *size)
 {
-	for (const PublisherDefault &file : kPublisherDefaults)
-	{
-		if (!SameText(name, file.name))
-			continue;
-		if (capacity < 16 + size_t(file.size))
-			return kServiceNotAvailable;
-		Results(out, 1);
-		out[0] = 19;
-		out[1] = 8;
-		Put32(out + 2, file.size);
-		if (file.size)
-			Copy(out + 6, file.data, file.size);
-		*size = 16 + file.size;
-		return 0;
-	}
-	return kNoFile;
+	const bool social = SameText(name, "social_TU21.cfg"), playlists = SameText(name, "playlists_tu21.aggr");
+	if (!social && !playlists)
+		return kNoFile;
+	if (capacity < 16)
+		return kServiceNotAvailable;
+	Results(out, 1);
+	const size_t length = playlists ? BuildPlaylists(out + 6, capacity - 16) : 0;
+	if (playlists && !length)
+		return kServiceNotAvailable;
+	out[0] = 19;
+	out[1] = 8;
+	Put32(out + 2, (u32)length);
+	*size = 16 + length;
+	return 0;
 }
 
 u32 StorageTask(u8 task, const u8 *input, size_t inputSize, u8 *out, size_t capacity, size_t *size)
