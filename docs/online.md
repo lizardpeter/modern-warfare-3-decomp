@@ -200,7 +200,7 @@ own parser over it.
 
 The smoke run (`.github/workflows/startup-smoke.yml`) now goes PLAY → Private Match → Start Game through the native
 menus with the shipped DLLs, and the client receives advancing snapshots on Seatown (Team Deathmatch, the lobby's
-default; CI run 46210236xxx onwards, `store-client-state.txt`: `state=9 ... map=maps/mp/mp_seatown.d3dbsp`), which
+default; CI run 46210231414, `store-client-state.txt`: `state=9 ... map=maps/mp/mp_seatown.d3dbsp`), which
 `tools/gdk/map_entry_gate.py` accepts as map entry. Still answered as unavailable or missing, without blocking that
 path: the player's own storage files on first run (`mpdata`, `metplayerdata`: `BD_NO_FILE`), storage task 5
 (`RCCheck`, `eliteCreateAClassBlob`), services 0x1C and 0x32, the bandwidth test (as BO2), and the motd/iotd and
