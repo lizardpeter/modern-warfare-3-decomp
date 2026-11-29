@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -214,6 +215,17 @@ def main():
             (publisher / "fixture.aggr").write_bytes(b"local publisher fixture")
             storage(7, b"\x10fixture.aggr\0", 0, b"local publisher fixture")
             storage(7, b"\x10../fixture.aggr\0", 1000)
+            # built-in publisher defaults, when publisher\\ has no such file
+            storage(7, b"\x10social_TU21.cfg\0", 0, b"")
+            s.sendall(records.encode(0x86, bytes((10, 3, 7)) + b"\x10playlists_tu21.aggr\0"))
+            kind, body = read_record()
+            assert kind == 1 and struct.unpack_from("<I", body, 10)[0] == 0, body.hex()
+            aggr = body[32:32 + struct.unpack_from("<I", body, 28)[0]]
+            version, offset, size = struct.unpack_from("<HHH", aggr)
+            assert version == 1 and zlib.decompress(aggr[offset:offset + size]) == b"version 1\n", aggr.hex()
+            (publisher / "social_TU21.cfg").write_bytes(b"app_id 1\n")
+            storage(7, b"\x10social_TU21.cfg\0", 0, b"app_id 1\n")  # a file in publisher\\ wins
+            storage(7, b"\x10heatmap.raw\0", 1000)
             storage(7, b"\x10LPT1.txt\0", 1000)
             profile = b"\x10test profile/MP\0"
             owner = b"\x0a" + bytes(8)

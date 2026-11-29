@@ -519,6 +519,48 @@ bool WriteProfileFile(const char *path, size_t pathLength, const u8 *data, DWORD
 	return ok;
 }
 
+// Publisher files the game can't go online without, served when publisher\ next to the game has no file of that
+// name (a file there always wins):
+// - social_TU21.cfg (LiveStorage_ReadSocialConfigFile, 1402786A0): the social configuration. Until it has been read
+//   SocialConfig_Ok (1402C6AB0) is false, Live_SyncOnlineDataFlags (140220CD0) reports 0x100 and the online menu's
+//   "Fetching Online Profile" wait ends after 60 s in EXE_ERR_ONLINE_DATA. Empty: no Facebook app, no overrides
+//   (its parser, 1402C6AC0, reads app_id, permissions and dvar lines, all optional).
+// - playlists_tu21.aggr (140278260): u16 1 (zlib-compressed), u16 offset of the stream, u16 its size, then the
+//   playlist script "version 1\n" (1402DD810's parser: no gametypes, no playlists), deflated. Until it has been read
+//   the playlists flag (140274C90) stays clear (0x4).
+struct PublisherDefault
+{
+	const char *name;
+	const u8 *data;
+	u32 size;
+};
+constexpr u8 kPlaylists[] = {0x01, 0x00, 0x06, 0x00, 0x12, 0x00, 0x78, 0xDA, 0x2B, 0x4B, 0x2D, 0x2A,
+                             0xCE, 0xCC, 0xCF, 0x53, 0x30, 0xE4, 0x02, 0x00, 0x16, 0x0D, 0x03, 0x62};
+constexpr PublisherDefault kPublisherDefaults[] = {
+	{"social_TU21.cfg", nullptr, 0},
+	{"playlists_tu21.aggr", kPlaylists, sizeof(kPlaylists)},
+};
+
+u32 PublisherDefaultResult(const char *name, u8 *out, size_t capacity, size_t *size)
+{
+	for (const PublisherDefault &file : kPublisherDefaults)
+	{
+		if (!SameText(name, file.name))
+			continue;
+		if (capacity < 16 + size_t(file.size))
+			return kServiceNotAvailable;
+		Results(out, 1);
+		out[0] = 19;
+		out[1] = 8;
+		Put32(out + 2, file.size);
+		if (file.size)
+			Copy(out + 6, file.data, file.size);
+		*size = 16 + file.size;
+		return 0;
+	}
+	return kNoFile;
+}
+
 u32 StorageTask(u8 task, const u8 *input, size_t inputSize, u8 *out, size_t capacity, size_t *size)
 {
 	if (inputSize < 3 || input[0] != 16)
@@ -543,7 +585,8 @@ u32 StorageTask(u8 task, const u8 *input, size_t inputSize, u8 *out, size_t capa
 			return kNoFile;
 		Copy(path + base, folder, sizeof(folder) - 1);
 		Copy(path + base + sizeof(folder) - 1, name, nameSize + 1);
-		return ReadFileResult(path, out, capacity, size);
+		const u32 status = ReadFileResult(path, out, capacity, size);
+		return status == kNoFile ? PublisherDefaultResult(name, out, capacity, size) : status;
 	}
 	static constexpr char profileFolder[] = "players2";
 	static constexpr char storageFolder[] = "\\demonware";
