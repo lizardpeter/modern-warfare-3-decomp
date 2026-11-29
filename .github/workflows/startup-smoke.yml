@@ -173,9 +173,16 @@ jobs:
             if test -z "$coordinates"; then
               return 1
             fi
-            read -r x y <<<"$coordinates"
-            xdotool mousemove --sync "$x" "$y" mousedown 1 sleep 0.25 mouseup 1
-            printf 'Selected %s at %s\n' "$label" "$coordinates" >>"$capture/play-status.txt"
+            # The menus move their own cursor by the pointer's movement, so an absolute pointer jump doesn't land on
+            # the label: select it with the keyboard instead, from the first item, which has the focus when a menu
+            # opens ($3 Down presses).
+            local downs="${3:-0}"
+            for _ in $(seq 1 "$downs"); do
+              xdotool key Down
+              sleep 0.3
+            done
+            xdotool key Return
+            printf 'Selected %s (seen at %s) with %s Down and Return\n' "$label" "$coordinates" "$downs" >>"$capture/play-status.txt"
           }
           private_opened=0
           match_started=0
@@ -190,9 +197,9 @@ jobs:
               break
             fi
             sample_client
-            if test "$private_opened" -eq 0 && click_menu 'PRIVATE MATCH' "$capture/play-$stamp.png"; then
+            if test "$private_opened" -eq 0 && click_menu 'PRIVATE MATCH' "$capture/play-$stamp.png" 1; then
               private_opened=1
-            elif test "$private_opened" -eq 1 && test "$match_started" -eq 0 && click_menu 'START MATCH' "$capture/play-$stamp.png"; then
+            elif test "$private_opened" -eq 1 && test "$match_started" -eq 0 && click_menu 'START MATCH' "$capture/play-$stamp.png" 0; then
               match_started=1
             elif test "$private_opened" -eq 0 && test "$delay" -eq 4 &&
                 tesseract "$capture/play-$stamp.png" stdout --psm 11 2>/dev/null | grep -q 'VAULT'; then
