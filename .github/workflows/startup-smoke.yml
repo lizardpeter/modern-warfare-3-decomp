@@ -7,12 +7,11 @@ on:
     branches: [main]
     paths:
       - .github/workflows/startup-smoke.yml
-      - enhanced/DW/**
-      - enhanced/gdk/**
-      - enhanced/include/enhanced/local_*.h
+      - enhanced/**
+      - src/**
+      - include/**
       - tools/gdk/**
       - tools/build_runtime.py
-      - enhanced/win32/win_vendor_network.cpp
       - runtime/loader/**
 
 permissions:
