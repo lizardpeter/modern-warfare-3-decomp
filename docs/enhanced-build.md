@@ -75,6 +75,14 @@ the local DemonWare. The engine's own UDP networking remains available.
 discovery are served on loopback inside the DLL; the local networking interface reports the network present. That is
 what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 
+**P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
+`/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
+
+**P0020, everything in the game's folder.** The game's own files (`players2\`: config, profiles, stats) are next
+to `iw5mp_ship.exe` however the game is started (the original used the working directory). Together with the DLL's
+(`players\` saves, `players2\demonware\`, `iw5_enhanced.log`), nothing is written to AppData or anywhere else
+outside the game's folder.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 
