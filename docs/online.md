@@ -189,9 +189,22 @@ step (1401A6020) needs the XGameSave provider (P0017) to set the active profile 
 
 The withdrawn P0009 made the request go back to 0 whenever the submission returned 0, i.e. for every signed-in
 player, so PLAY did nothing; without it the original waited out the 60 s because the first two conditions never
-held. With all of the above, the smoke run's PLAY opens the online menu (Find Game, Private Match, ...) and its
-"Fetching Online Profile" wait, which reads the player's DemonWare storage (several files the local DemonWare
-doesn't have yet: `BD_NO_FILE`, and services it doesn't answer yet: `BD_SERVICE_NOT_AVAILABLE`). The PLAY path through the native menu is checked by the startup smoke run (store-client-state.txt samples the
+held. With all of the above, PLAY opens the online menu (Find Game, Private Match, ...) and its "Fetching Online
+Profile" wait (`popup_gettingdata`). That closes once `Live_SyncOnlineDataFlags` (140220CD0) reports none of 0x338;
+the last missing bit was 0x100, `SocialConfig_Ok`, which needs the publisher file `social_TU21.cfg`. The local
+DemonWare serves it and `playlists_tu21.aggr` from built-in defaults (P0018; a file in `publisher\` wins). The
+playlist script's entries are comma-separated (`mp_dome,tdm,1`); `check_local_playlists_parse` runs the game's
+own parser over it.
+
+### Through to a private match
+
+The smoke run (`.github/workflows/startup-smoke.yml`) now goes PLAY → Private Match → Start Game through the native
+menus with the shipped DLLs, and the client receives advancing snapshots on Seatown (Team Deathmatch, the lobby's
+default; CI run 46210236xxx onwards, `store-client-state.txt`: `state=9 ... map=maps/mp/mp_seatown.d3dbsp`), which
+`tools/gdk/map_entry_gate.py` accepts as map entry. Still answered as unavailable or missing, without blocking that
+path: the player's own storage files on first run (`mpdata`, `metplayerdata`: `BD_NO_FILE`), storage task 5
+(`RCCheck`, `eliteCreateAClassBlob`), services 0x1C and 0x32, the bandwidth test (as BO2), and the motd/iotd and
+heatmap publisher files. The PLAY path through the native menu is checked by the startup smoke run (store-client-state.txt samples the
 request, bdNet's state and the flag after PLAY).
 
 

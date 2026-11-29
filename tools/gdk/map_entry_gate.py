@@ -15,7 +15,9 @@ def active(text):
 
 def advancing_snapshots(text):
     times = {}
-    for snapshot, level in re.findall(r"(?m)^state=9 snapshot=(\d+) map=(mp_[a-z0-9_]+)$", text):
+    # the map as the client keeps it: "mp_dome", or its BSP path, "maps/mp/mp_dome.d3dbsp"
+    for snapshot, level in re.findall(r"(?m)^state=9 snapshot=(\d+) map=(?:maps/mp/)?(mp_[a-z0-9_]+)(?:\.d3dbsp)?$",
+                                      text):
         current = int(snapshot)
         if level in times and current > times[level]:
             return True

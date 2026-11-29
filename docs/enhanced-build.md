@@ -75,8 +75,11 @@ the local DemonWare. The engine's own UDP networking remains available.
 discovery are served on loopback inside the DLL; the local networking interface reports the network present. That is
 what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 
-A complete Windows launch and entry into a local match remain to be verified. Online matchmaking is unavailable
-with this build.
+**P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
+Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
+
+Under Wine in CI, PLAY → Private Match → Start Game reaches a running match on Seatown through the native menus. A
+Windows run remains to be confirmed. Online matchmaking (Find Game) has no other players to find.
 
 ## Testing
 

@@ -13,5 +13,9 @@ class GateTests(unittest.TestCase):
         self.assertFalse(advancing_snapshots("state=8 snapshot=50 map=mp_dome\nstate=9 snapshot=60 map=mp_dome\n"))
         self.assertFalse(advancing_snapshots("state=9 snapshot=60 map=mp_dome\nstate=9 snapshot=70 map=mp_alpha\n"))
         self.assertTrue(advancing_snapshots("state=9 snapshot=50 map=mp_dome\nstate=9 snapshot=60 map=mp_dome\n"))
+        self.assertTrue(advancing_snapshots("state=9 snapshot=900 map=maps/mp/mp_seatown.d3dbsp\n"
+                                            "state=9 snapshot=20250 map=maps/mp/mp_seatown.d3dbsp\n"))
+        self.assertFalse(advancing_snapshots("state=9 snapshot=900 map=maps/mp/mp_seatown.d3dbsp\n"
+                                             "state=9 snapshot=950 map=maps/mp/mp_dome.d3dbsp\n"))
 if __name__=="__main__":
     unittest.main()
