@@ -721,7 +721,24 @@ void Session(SOCKET s, u64 connectionId)
 		o.Unsigned(type, 16, 2);
 		*o.p = 0;
 		if (type == 0x86 && size && payload[0] == 0x0A)
-			LocalDemonWare::Trace("%s (storage request, %u bytes)", what, (u32)size);
+		{
+			// the task and the file name; an upload's contents (the player's data) aren't traced
+			char name[129] = "?";
+			if (size > 4 && payload[3] == 16)
+			{
+				size_t n = 0;
+				while (n < 128 && 4 + n < size && payload[4 + n])
+				{
+					const u8 c = payload[4 + n];
+					name[n++] = c >= 32 && c < 127 ? (char)c : '?';
+				}
+				name[n] = 0;
+			}
+			LocalDemonWare::Trace("%s (storage task %u, %u bytes, file %s)", what, size > 2 ? payload[2] : 0u,
+			                      (u32)size, name);
+			if (size > 2 && payload[2] != 1)
+				TraceBytes("lobby: storage request", payload, size);
+		}
 		else
 			TraceBytes(what, payload, size);
 		if (type != 0x86 || size < 2)
