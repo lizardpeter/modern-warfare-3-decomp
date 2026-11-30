@@ -304,10 +304,10 @@ iw5mp_ship	140113E00	function	sub_140113E00			semantic	Direct call in original S
 iw5mp_ship	1403F3A10	function	sub_1403F3A10			semantic	Direct call in original Store 1402202B0; original symbol unresolved, hybrid-linked.	0.99
 iw5mp_ship	14011C070	function	sub_14011C070			semantic	Direct call in original Store 1402202B0; original symbol unresolved, hybrid-linked.	0.99
 iw5mp_ship	1403372E0	function	sub_1403372E0			semantic	Direct call in original 1401A59C0, controller and pointer to reason; low-byte result tested.	0.99
-iw5mp_ship	144AC55F8	data	s_connectionModeDvar		online/connection_state.cpp	semantic	Pointer whose byte +0x10 is read by the original connection state function.	0.99
+iw5mp_ship	144AC55F8	data	com_sv_running		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "sv_running" here, as reference com_sv_running; the connection state function (1402202B0) reads its value (+0x10)	0.99
 iw5mp_ship	140560F5C	data	s_connectionReason		online/connection_state.cpp	semantic	Original connection reason dword read on entry and reset to -1.	0.99
 iw5mp_ship	1448DB488	data	s_connectionStartTime		online/connection_state.cpp	semantic	Original start timestamp dword.	0.99
-iw5mp_ship	144AC5830	data	s_connectionTextDvar		online/connection_state.cpp	semantic	Original pointer loaded for text-reset call.	0.99
+iw5mp_ship	144AC5830	data	com_errorResolveCommand		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_errorResolveCommand" here, as reference com_errorResolveCommand; the connection state function sets it to ""	0.99
 iw5mp_ship	148A80490	data	s_connectionResetDvar		online/connection_state.cpp	semantic	Original pointer loaded for integer-reset call.	0.99
 iw5mp_ship	1411DD450	data	s_connectionObjectA		online/connection_state.cpp	semantic	Original object address passed to cleanup.	0.99
 iw5mp_ship	1411D8DD0	data	s_connectionObjectB		online/connection_state.cpp	semantic	Original object address passed to cleanup.	0.99
@@ -373,3 +373,60 @@ iw5mp_ship	1400D6FF0	function	CL_WriteVoicePacket		client_mp/cl_voice.cpp	callee
 iw5mp_ship	1400D73F0	function	Voice_SendVoiceData		client_mp/cl_voice.cpp	semantic	the bool dvar at 140E1A958 set and 140313430(140473688) at least 5000, then IN_IsTalkKeyHeld or packets waiting (1411D1E28); Record_QueueAudioDataForEncoding's first gate, as black-ops-2-decomp's server Voice_SendVoiceData	0.8
 iw5mp_ship	14020BC80	function	Record_QueueAudioDataForEncoding		groupvoice/record.cpp	semantic	scales the captured 16-bit samples by the mic scaler (14056BCA8) into the voice level (148A8D4F8), then, with Voice_SendVoiceData and IN_IsTalkKeyHeld, encodes 640-byte frames and hands each to Client_SendVoiceData, as black-ops-2-decomp's server Record_QueueAudioDataForEncoding (groupvoice/record.cpp)	0.85
 iw5mp_ship	1411D1400	data	cl_voiceCommunication		client_mp/cl_voice.cpp	semantic	10 packets of 0x104 bytes (data[256], dataSize), voicePacketCount at +0xA28, voicePacketLastTransmit at +0xA2C, packetsPerSec at +0xA30 (cleared each second by 1400D67A0): reference voiceCommunication_t with the PC's packet size	0.85
+iw5mp_ship	14026CCB0	function	Com_InitDvars		qcommon/common.cpp	semantic+differential	registers com_maxfps, fixedtime, com_maxFrameTime, sv_paused ... stringtable_debug in reference 824F8138 Com_InitDvars' order (the Store without its development dvars, with sys_lockThreads, sys_smp_allowed, cpu_speed_*, accessToSubscriberContent); differential test (tests/differential/test_common.py)	0.95
+iw5mp_ship	1403144C0	function	Dvar_RegisterInt		universal/dvar.cpp	semantic	(name, value, min, max, flags, description) -> dvar: Com_InitDvars registers com_maxfps (85, 0, 100) and fixedtime (0, 0, 1000) with it where the reference calls Dvar_RegisterInt	0.95
+iw5mp_ship	140314290	function	Dvar_RegisterEnum		universal/dvar.cpp	semantic	(name, valueList, default, flags, description): Com_InitDvars registers sys_lockThreads with the {"none", "minimal", "all"} list at 140561338; r_clear and r_displayMode are registered with it too	0.9
+iw5mp_ship	140314860	function	Dvar_RegisterString		universal/dvar.cpp	semantic	(name, value, flags, description): Com_InitDvars registers com_errorResolveCommand (""), playlistFilename ("playlists.info") with it where the reference calls Dvar_RegisterString	0.95
+iw5mp_ship	140288F30	function	Sys_GetCpuCount		qcommon/threads.cpp	semantic	returns the dword at 144B91104; Com_InitDvars registers sys_smp_allowed with its result > 1	0.85
+iw5mp_ship	1400E6EF0	function	PartyHost_InitDvars		party/party_host.cpp	semantic	registers party_* and mapPack* dvars; Com_InitDvars calls it after stringtable_debug, as the reference calls PartyHost_InitDvars (CL_InitDebugDvars, the reference's other call, is compiled out of the Store build)	0.8
+iw5mp_ship	140561338	data	s_lockThreadsNames		qcommon/threads.cpp	semantic	{"none", "minimal", "all", 0}: sys_lockThreads' value list in Com_InitDvars	0.9
+iw5mp_ship	140561330	data	com_timescaleValue		qcommon/common.cpp	semantic	float, 1.0 at load; Com_Frame (14026C2D0) caps the frame rate at com_timescaleValue * 320 below 0.1, as reference Com_AdjustMaxFPS reads com_timescaleValue	0.9
+iw5mp_ship	144AC5868	data	com_maxfps		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_maxfps" here	0.99
+iw5mp_ship	144AC5848	data	sys_lockThreads		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "sys_lockThreads" here	0.99
+iw5mp_ship	144AC5840	data	sys_smp_allowed		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "sys_smp_allowed" here	0.99
+iw5mp_ship	144AC5858	data	com_fixedtime		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "fixedtime" here	0.99
+iw5mp_ship	144AC5860	data	com_maxFrameTime		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_maxFrameTime" here	0.99
+iw5mp_ship	144AC5638	data	sv_paused		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "sv_paused" here	0.99
+iw5mp_ship	144AC5630	data	cl_paused		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "cl_paused" here	0.99
+iw5mp_ship	144AC5600	data	com_filter_output		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_filter_output" here	0.99
+iw5mp_ship	144AC5870	data	intro		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "intro" here	0.99
+iw5mp_ship	144AC5CA0	data	com_animCheck		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_animCheck" here	0.99
+iw5mp_ship	144AC5628	data	com_hiDef		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "hiDef" here	0.99
+iw5mp_ship	144AC5878	data	com_wideScreen		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "wideScreen" here	0.99
+iw5mp_ship	144AC5880	data	com_cinematicEndInWhite		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_cinematicEndInWhite" here	0.99
+iw5mp_ship	144AC5838	data	com_completionResolveCommand		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "com_completionResolveCommand" here	0.99
+iw5mp_ship	144AC5D18	data	playlistFilename		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "playlistFilename" here	0.99
+iw5mp_ship	144AC5D20	data	playlistAggrFilename		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "playlistAggrFilename" here	0.99
+iw5mp_ship	144AC5D28	data	playListUpdateCheckMinutes		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "playListUpdateCheckMinutes" here	0.99
+iw5mp_ship	144AC5CC8	data	band_2players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "band_2players" here	0.99
+iw5mp_ship	144AC5CD0	data	band_4players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "band_4players" here	0.99
+iw5mp_ship	144AC5CD8	data	band_8players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "band_8players" here	0.99
+iw5mp_ship	144AC5CE0	data	band_12players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "band_12players" here	0.99
+iw5mp_ship	144AC5CE8	data	band_18players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "band_18players" here	0.99
+iw5mp_ship	144AC5CF8	data	cpu_speed_8players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "cpu_speed_8players" here	0.99
+iw5mp_ship	144AC5D00	data	cpu_speed_12players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "cpu_speed_12players" here	0.99
+iw5mp_ship	144AC5D08	data	cpu_speed_18players		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "cpu_speed_18players" here	0.99
+iw5mp_ship	144AC5CA8	data	stringtable_debug		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "stringtable_debug" here	0.99
+iw5mp_ship	144AC5D30	data	accessToSubscriberContent		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "accessToSubscriberContent" here	0.99
+iw5mp_ship	144AC5D38	data	ui_open_free_content_notice		qcommon/common.cpp	semantic	Com_InitDvars (14026CCB0) stores the result of registering "ui_open_free_content_notice" here	0.99
+iw5mp_ship	1401E0220	function	R_SyncGpu		gfx_d3d/r_init.cpp	semantic+differential	reference 82749E58 R_SyncGpu's body: the updateSound check, R_ProcessWorkerCmdsWithTimeout(R_FinishGpuSync), g_maxFpsWaitTime consumed and cleared, the 12 ms smp pacing against g_renderCompleteTime, g_waitRendererTime, R_ProcessWorkerCmdsWithTimeout(R_FinishWaitRenderer); the PC build adds Sleep(1), the lost-device check and a time-stamp-counter work callback; differential test (tests/differential/test_r_init.py)	0.95
+iw5mp_ship	1401DE2A0	function	R_CheckLostDevice		gfx_d3d/r_dx_init.cpp	semantic	TestCooperativeLevel (IDirect3DDevice9 +0x18) on the device at 1444326C0, D3DERR_DEVICELOST/DEVICENOTRESET handling and reset; returns whether the device can draw; R_SyncGpu returns at once when it fails	0.85
+iw5mp_ship	1401E04D0	function	sub_1401E04D0		gfx_d3d/r_init.cpp	semantic	advances g_gpuSwapFrame (14442F404) towards 144435C9C while the frame's event query (IDirect3DQuery9::GetData, ring of 8 at 144435CA0) has signalled or failed; R_SyncGpu calls it before each look at the GPU's progress	0.85
+iw5mp_ship	140289260	function	Sys_IsRendererReady2		qcommon/threads.cpp	semantic	returns g_renderWaitCount (144B913F8) < 2, as reference 82519FC0 Sys_IsRendererReady2	0.9
+iw5mp_ship	1400D0050	function	CL_UpdateSound		client_mp/cl_main_mp.cpp	semantic	R_SyncGpu calls it after clearing scene.updateSound in both of the reference's places; guarded by two flags at 141128E1C/141128E20 around the sound update	0.85
+iw5mp_ship	14020AD60	function	R_ProcessWorkerCmdsWithTimeout		gfx_d3d/r_workercmds.cpp	semantic	(finished, processWhileWaiting): runs render worker commands from the queues at 14486CB90 until finished() returns nonzero, waiting on the worker event (WaitForSingleObject 1 ms) between, as reference 8278BBC8	0.85
+iw5mp_ship	1401DEFA0	function	R_FinishGpuSync		gfx_d3d/r_init.cpp	semantic	sub_1401E04D0, then Sys_IsRendererReady2 and g_frontEndSwapFrame - g_gpuSwapFrame < 2, as reference 82749E08 R_FinishGpuSync	0.9
+iw5mp_ship	1401DEFE0	function	R_FinishWaitRenderer		gfx_d3d/r_init.cpp	semantic	Sys_Milliseconds() - g_waitRendererTime >= 0, as reference 82749DD0 R_FinishWaitRenderer	0.95
+iw5mp_ship	140217FB0	function	mjpeg_is_encoding		mjpeg/mjpeg.cpp	semantic	returns the byte at 1448CD508; Com_Frame takes the demo's frame rate instead of com_maxfps when it is set, as the reference's mjpeg_is_encoding/CL_Demo_GetMaxFps	0.8
+iw5mp_ship	1400B5750	function	CL_Demo_GetMaxFps		client_demo/cl_demo_common.cpp	semantic	returns the integer value (+0x10) of the dvar at 14080E2A0; Com_Frame's frame rate while mjpeg_is_encoding, as reference 827CD070	0.8
+iw5mp_ship	14442F404	data	g_gpuSwapFrame		gfx_d3d/r_init.cpp	semantic	the frame the GPU has finished: compared with g_frontEndSwapFrame in R_SyncGpu and R_FinishGpuSync, advanced with lock cmpxchg by sub_1401E04D0	0.9
+iw5mp_ship	144435C88	data	g_frontEndSwapFrame		gfx_d3d/r_init.cpp	semantic	R_SyncGpu and R_FinishGpuSync's g_frontEndSwapFrame - g_gpuSwapFrame, as the reference	0.9
+iw5mp_ship	14442F400	data	g_maxFpsWaitTime		gfx_d3d/r_init.cpp	semantic	Com_Frame (14026C2D0) stores the com_maxfps wait here, R_SyncGpu adds it to its wait and clears it, as the reference	0.9
+iw5mp_ship	144435CE0	data	g_waitRendererTime		gfx_d3d/r_init.cpp	semantic	R_SyncGpu's deadline in ms, read by R_FinishWaitRenderer	0.9
+iw5mp_ship	144435C8C	data	g_beginSmpFrameTime		gfx_d3d/r_init.cpp	semantic	R_SyncGpu's pacing start when 144435C94 is set, as the reference's g_beginSmpFrameTime	0.9
+iw5mp_ship	144435C94	data	g_beginSmpFrameTimeValid		gfx_d3d/r_init.cpp	semantic	selects g_beginSmpFrameTime over g_prevBeginSmpFrameTime in R_SyncGpu	0.9
+iw5mp_ship	144435C90	data	g_prevBeginSmpFrameTime		gfx_d3d/r_init.cpp	semantic	R_SyncGpu's pacing start otherwise	0.9
+iw5mp_ship	144435C98	data	g_renderCompleteTime		gfx_d3d/r_init.cpp	semantic	R_SyncGpu subtracts now - g_renderCompleteTime from the pacing, as the reference	0.9
+iw5mp_ship	1447FF4D8	data	g_sceneUpdateSound		gfx_d3d/r_init.cpp	semantic	scene.updateSound: R_SyncGpu clears it before CL_UpdateSound in both of the reference's places	0.9
+iw5mp_ship	148A37E30	data	msecPerRawTimerTick		win32/win_shared.cpp	semantic	double; R_SyncGpu divides 1.0 by it for one millisecond of rdtsc ticks	0.9
+iw5mp_ship	14026C2D0	function	Com_Frame_Try_Block_Function		qcommon/common.cpp	semantic	reference 824FB5C8 Com_Frame_Try_Block_Function's frame cap: mjpeg_is_encoding ? CL_Demo_GetMaxFps() : com_maxfps, Com_AdjustMaxFPS inlined (com_timescaleValue < 0.1), 1000 / maxFps ms, g_maxFpsWaitTime, the three-frame com_lastFrameTime averages and the 0x28 frame-time cap	0.9

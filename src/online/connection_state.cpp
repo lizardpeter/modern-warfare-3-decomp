@@ -1,13 +1,12 @@
 // Original Store connection state processing, from the pinned x64 PE.
 // Preserve the original timing, service queries, cleanup, and error paths.
 #include "gdk/gdk_player.h"
+#include "qcommon/common.h"
 #include "universal/q_shared.h"
 
 extern unsigned int s_connectionState;
-extern unsigned char *s_connectionModeDvar;
 extern int s_connectionReason;
 extern unsigned int s_connectionStartTime;
-extern void *s_connectionTextDvar;
 extern void *s_connectionResetDvar;
 extern unsigned char s_connectionObjectA[];
 extern unsigned char s_connectionObjectB[];
@@ -62,7 +61,7 @@ int sub_1402202B0()
 {
     if (!sub_1400B4EF0())
         return 0;
-    if (s_connectionModeDvar[0x10])
+    if (com_sv_running->current.enabled)
     {
         if (!sub_14026D800())
             return 0;
@@ -76,7 +75,7 @@ int sub_1402202B0()
     {
         s_connectionState = 2;
         s_connectionStartTime = sub_14033CFE0();
-        sub_140315DE0(s_connectionTextDvar, "");
+        sub_140315DE0((void *)com_errorResolveCommand, "");
         sub_140114650(0);
         sub_14011C0A0(reason);
     }
@@ -109,7 +108,7 @@ int sub_1402202B0()
     sub_140315310(s_connectionResetDvar, 0);
     sub_1400ED0F0(s_connectionObjectA);
     bool migration = false;
-    if (sub_1400D7440() && s_connectionModeDvar[0x10])
+    if (sub_1400D7440() && com_sv_running->current.enabled)
     {
         sub_14025E800(sub_140054890(), "hostmigration_start\n");
         migration = true;

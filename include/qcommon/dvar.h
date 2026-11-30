@@ -29,3 +29,9 @@ static_assert(__builtin_offsetof(dvar_t, current) == 0x10, "dvar_t::current (Sto
 const dvar_t *Dvar_RegisterFloat(const char *dvarName, float value, float min, float max, unsigned short flags,
                                  const char *description);
 const dvar_t *Dvar_RegisterBool(const char *dvarName, bool value, unsigned short flags, const char *description);
+const dvar_t *Dvar_RegisterInt(const char *dvarName, int value, int min, int max, unsigned short flags,
+                               const char *description);
+const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, unsigned short flags,
+                                  const char *description);
+const dvar_t *Dvar_RegisterEnum(const char *dvarName, const char **valueList, int defaultIndex, unsigned short flags,
+                                const char *description);

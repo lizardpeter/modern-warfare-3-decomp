@@ -7,3 +7,7 @@ CreateDirectoryA
 MoveFileExA
 GetTickCount64
 QueueUserWorkItem
+QueryPerformanceCounter
+QueryPerformanceFrequency
+CreateWaitableTimerExW
+SetWaitableTimer

@@ -30,6 +30,7 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | No build number in the menus | P0019 | BO2 P0017 |
 | View angles in double precision, yaw kept within a turn | P0001 | BO3 P0012 |
 | Voice chat leaves the Windows recording devices alone; mute in the game | P0021 | BO2 P0001 |
+| `com_maxfps` up to 1000 (archived); the cap to the microsecond; no `Sleep(1)` a frame | P0022 | BO2 P0006, Ghosts P0013 |
 
 ## Input
 
@@ -49,9 +50,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Frame rate
 
-- **`com_maxfps` up to 1000** (Ghosts P0013): not started. MW3 registers it 0-100, default 85.
-- **Frame cap to the microsecond** on the performance counter (BO2 P0006) and a **high-resolution clock**
-  (Ghosts P0026): not started. Needs `Com_Frame` and `Sys_Milliseconds`.
+- **A high-resolution game clock** (Ghosts P0026: `Sys_Milliseconds` from the performance counter, fractional render
+  time): not started. The cap is precise (P0022), but the game still counts whole milliseconds.
 - **Frame-rate-independent simulation**: fixed 5 ms usercmds and a 5 ms cgame tick loop with a presentation pass
   (Ghosts P0014-P0017, P0027, P0028): not started. File each frame-time dependency in `records/bugs.tsv`
   (`precision`/`limit`) as found.

@@ -90,6 +90,12 @@ the system microphone at 100% for every other program. The enhanced build never 
 talk key held. `winvoice_mic_reclevel` no longer does anything; the game's own gain is `winvoice_mic_scaler`. As
 black-ops-2-decomp's P0001.
 
+**P0022, the frame rate.** `com_maxfps` goes up to 1000 (0 is uncapped) and is kept in `players2\config_mp.cfg`
+(`seta com_maxfps 240`); the default is still 85. Frames start exactly 1 / `com_maxfps` apart on the performance
+counter: 144 is 144 (the original's whole-millisecond cap ran 144 at 166 and 240 at 250), and the wait ends within
+microseconds of its deadline on a high-resolution timer. The original's `Sleep(1)` at the start of every frame, a
+millisecond or more of latency and a cap of a few hundred frames per second, is gone.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

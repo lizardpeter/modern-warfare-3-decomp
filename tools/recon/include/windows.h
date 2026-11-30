@@ -453,8 +453,8 @@ typedef struct _XINPUT_VIBRATION
 } XINPUT_VIBRATION;
 extern "C" __declspec(dllimport) DWORD WINAPI XInputSetState(DWORD dwUserIndex, XINPUT_VIBRATION *pVibration);
 
-// The precise frame wait (enhanced/qcommon/common.cpp): the performance counter and a high-resolution waitable timer
-// (CreateWaitableTimerExW and SetWaitableTimer are real imports of the enhanced DLL: tools/recon/lib/kernel32.def)
+// The precise frame wait (enhanced/gfx_d3d/r_init.cpp): the performance counter and a high-resolution waitable timer
+// (real imports of the enhanced DLL, the exe has none of them: tools/recon/lib/kernel32.def)
 typedef union _LARGE_INTEGER
 {
 	long long QuadPart;
