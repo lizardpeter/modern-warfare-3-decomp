@@ -1,0 +1,218 @@
+function	site	method	this_from	evidence
+1401A8B60	1401A8C0C	BeginScene	0x1444326c0	device
+1401A8F40	1401A907D	SetIndices	0x1441911a0	device
+1401A8F40	1401A9099	EndScene	0x1444326c0	device
+1401AC720	1401AC80D	BeginScene	0x1444326c0	device
+1401AC720	1401AC991	SetIndices	0x1441911a0	device
+1401AC720	1401AC9AD	EndScene	0x1444326c0	device
+1401ACC60	1401ACD04	StretchRect	RDX + 0x110	device
+1401ACFA0	1401AD0E8	SetGammaRamp	0x1444326c0	device
+1401ADBA0	1401ADC01	CreateOffscreenPlainSurface	(RCX)	renderer argument
+1401ADBA0	1401ADCDD	StretchRect	(RCX)	renderer argument
+1401B0120	1401B0173	StretchRect	RDX + 0x110	device
+1401B7110	1401B7164	CreateQuery	0x1444326c0	device
+1401B72B0	1401B72E7	BeginScene	0x1444326c0	device
+1401B72B0	1401B73AF	EndScene	0x1444326c0	device
+1401B8160	1401B8175	SetPixelShader	0x1444326c0	device
+1401B8190	1401B81A5	SetVertexDeclaration	0x1444326c0	device
+1401B81C0	1401B81D5	SetVertexShader	0x1444326c0	device
+1401B81F0	1401B8377	SetStreamSource	RBX	renderer argument
+1401B81F0	1401B83B0	SetStreamSource	RBX	renderer argument
+1401B8C70	1401B8D3C	SetRenderState	(RBX)	renderer argument
+1401B8C70	1401B8D5E	SetRenderState	(RBX)	renderer argument
+1401B9F10	1401BA04C	SetTexture	(R14)	renderer argument
+1401B9F10	1401BA083	SetTexture	(R14)	renderer argument
+1401B9F10	1401BA0B4	SetTexture	(R14)	renderer argument
+1401B9F10	1401BA12A	SetStreamSource	RDI	renderer argument
+1401B9F10	1401BA163	SetStreamSource	RDI	renderer argument
+1401BA1F0	1401BA266	SetIndices	RBX + 0x110	device
+1401BA5A0	1401BA5DA	SetStreamSource	RCX	renderer argument
+1401BA5A0	1401BA613	SetStreamSource	RBX	renderer argument
+1401BAFE0	1401BB0DE	SetIndices	RSI	renderer argument
+1401BAFE0	1401BB11C	SetIndices	RSI	renderer argument
+1401BB220	1401BB30A	SetIndices	RBX + 0x110	device
+1401BB370	1401BB451	SetIndices	RBX	renderer argument
+1401BB370	1401BB497	SetStreamSource	RBX	renderer argument
+1401BB370	1401BB4D0	SetStreamSource	RBX	renderer argument
+1401BC4A0	1401BC6B9	SetVertexDeclaration	RBX + 0x110	device
+1401BC4A0	1401BC6E6	DrawPrimitiveUP	0x1444326c0	device
+1401BC4A0	1401BC71D	SetVertexDeclaration	RBX + 0x110	device
+1401BC4A0	1401BC74A	DrawPrimitiveUP	0x1444326c0	device
+1401BC4A0	1401BC788	SetVertexDeclaration	RBX + 0x110	device
+1401BC4A0	1401BC7B5	DrawPrimitiveUP	0x1444326c0	device
+1401BC4A0	1401BC7F8	SetVertexDeclaration	RBX + 0x110	device
+1401BC4A0	1401BC825	DrawPrimitiveUP	0x1444326c0	device
+1401BC4A0	1401BC86D	SetVertexDeclaration	RBX + 0x110	device
+1401BC4A0	1401BC89A	DrawPrimitiveUP	0x1444326c0	device
+1401C1F60	1401C1F9F	CreateVertexBuffer	0x1444326c0	device
+1401C1FE0	1401C2020	CreateIndexBuffer	0x1444326c0	device
+1401C2070	1401C20C0	CreateVertexBuffer	0x1444326c0	device
+1401C2140	1401C21E7	CreateIndexBuffer	0x1444326c0	device
+1401C2140	1401C2270	CreateIndexBuffer	0x1444326c0	device
+1401C22D0	1401C23C2	CreateIndexBuffer	0x1444326c0	device
+1401C22D0	1401C244D	CreateIndexBuffer	0x1444326c0	device
+1401D3780	1401D38FD	SetTexture	(R15)	renderer argument
+1401D3780	1401D3935	SetTexture	(R15)	renderer argument
+1401D3780	1401D3978	SetTexture	(R15)	renderer argument
+1401D3B00	1401D3B63	SetStreamSource	RBX	renderer argument
+1401D3B00	1401D3BA0	SetStreamSource	RBX	renderer argument
+1401D3B00	1401D3BF4	SetStreamSource	RBX	renderer argument
+1401D3B00	1401D3C29	SetStreamSource	RBX	renderer argument
+1401D5190	1401D526E	SetIndices	R14 + 0x110	device
+1401D5BC0	1401D5C9A	SetIndices	RDI + 0x110	device
+1401D5E90	1401D5EF0	SetIndices	RBX + 0x110	device
+1401D5E90	1401D5FB7	SetStreamSource	RBX	renderer argument
+1401D5E90	1401D5FEB	SetStreamSource	RBX	renderer argument
+1401D6120	1401D6215	SetRenderState	(RBX)	renderer argument
+1401D6120	1401D623D	SetRenderState	(RBX)	renderer argument
+1401D6FE0	1401D701F	SetIndices	RBX + 0x110	device
+1401D6FE0	1401D708F	SetStreamSource	RBX + 0x110	device
+1401D6FE0	1401D70DE	SetStreamSource	RBX + 0x110	device
+1401DAE20	1401DAEDE	CreateTexture	0x1444326c0	device
+1401DAF50	1401DB018	CreateTexture	0x1444326c0	device
+1401DB1E0	1401DB25B	CreateCubeTexture	0x1444326c0	device
+1401DB500	1401DB66E	CreateCubeTexture	0x1444326c0	device
+1401DB500	1401DB706	CreateVolumeTexture	0x1444326c0	device
+1401DE540	1401DE57B	EndScene	0x1444326c0	device
+1401DE770	1401DE7DD	CreateQuery	0x1444326c0	device
+1401DE770	1401DE851	CreateQuery	0x1444326c0	device
+1401E6210	1401E627D	CreatePixelShader	0x1444326c0	device
+1401E6320	1401E63AE	CreateVertexShader	0x1444326c0	device
+1401E6AC0	1401E6B26	CreatePixelShader	0x1444326c0	device
+1401E6BE0	1401E6C67	CreateVertexShader	0x1444326c0	device
+1401E8E20	1401E8F81	SetGammaRamp	R15	renderer argument
+1401E8E20	1401E9310	UpdateTexture	0x1444326c0	device
+1401F5C50	1401F5D3F	CreateDepthStencilSurface	(RCX)	renderer argument
+1401FBBE0	1401FBCA6	SetIndices	RDI	renderer argument
+1401FBD00	1401FBDCF	SetPixelShaderConstantF	RAX + 0x110	device
+1401FBD00	1401FBE2C	SetPixelShaderConstantF	RBP + 0x110	device
+1401FBD00	1401FBE73	SetPixelShaderConstantF	RBP + 0x110	device
+1401FBEA0	1401FBFDE	SetVertexShaderConstantF	R15 + 0x110	device
+1401FC080	1401FC0EC	SetVertexShaderConstantF	RBP + 0x110	device
+1401FC080	1401FC134	SetVertexShaderConstantF	RBP + 0x110	device
+1401FC290	1401FC3F7	SetVertexShaderConstantF	R15 + 0x110	device
+1401FC430	1401FC45C	SetPixelShader	RCX + 0x110	device
+1401FC6E0	1401FC707	SetVertexShader	RCX + 0x110	device
+1401FC720	1401FC82A	SetVertexShaderConstantF	RAX + 0x110	device
+1401FC840	1401FC8FB	SetPixelShader	RBX + 0x110	device
+1401FC9F0	1401FCB30	SetVertexShaderConstantF	R15 + 0x110	device
+1401FCBC0	1401FCC11	SetVertexDeclaration	RBX + 0x110	device
+1401FCBC0	1401FCC67	SetVertexShader	RBX + 0x110	device
+1401FE7D0	1401FE87F	SetViewport	(R14)	renderer argument
+1401FE7D0	1401FE8A6	SetScissorRect	(R14)	renderer argument
+1401FE9A0	1401FEA2E	SetRenderState	RSI + 0x110	device
+1401FE9A0	1401FEAA4	SetRenderState	RSI + 0x110	device
+1401FE9A0	1401FEAC2	SetRenderState	RSI + 0x110	device
+1401FE9A0	1401FEB00	SetRenderState	(R14)	renderer argument
+1401FE9A0	1401FEB28	SetRenderState	(R14)	renderer argument
+1401FE9A0	1401FEB4A	SetRenderState	(R14)	renderer argument
+1401FE9A0	1401FEB87	SetRenderState	(R14)	renderer argument
+1401FEBE0	1401FEC29	SetRenderState	RCX + 0x110	device
+1401FEBE0	1401FEC4D	SetRenderState	(RSI)	renderer argument
+1401FEBE0	1401FEC8F	SetRenderState	(RSI)	renderer argument
+1401FEBE0	1401FECC3	SetRenderState	(RSI)	renderer argument
+1401FEBE0	1401FECDC	SetRenderState	(RSI)	renderer argument
+1401FEBE0	1401FED98	SetRenderState	(RSI)	renderer argument
+1401FEBE0	1401FEDBE	SetRenderState	(RSI)	renderer argument
+1401FEDF0	1401FEE2B	SetStreamSource	RCX	renderer argument
+1401FEDF0	1401FEE5F	SetStreamSource	RBX	renderer argument
+1401FF230	1401FF259	SetTexture	RCX + 0x110	device
+1401FF320	1401FF348	DrawIndexedPrimitive	RCX	renderer argument
+1401FF360	1401FF555	SetViewport	RAX + 0x110	device
+1401FF360	1401FF57D	SetScissorRect	(R15)	renderer argument
+1401FF6E0	1401FF753	SetRenderState	(RCX)	renderer argument
+1401FF6E0	1401FF77A	SetRenderState	(RBX)	renderer argument
+1401FFDD0	1401FFDEB	SetRenderState	RCX + 0x110	device
+1401FFE20	1401FFE45	SetRenderState	RCX + 0x110	device
+1401FFE60	1401FFE98	SetRenderState	RBX + 0x110	device
+1401FFEC0	1401FFEF3	SetRenderState	(RCX)	renderer argument
+1401FFEC0	1401FFF09	SetRenderState	(RSI)	renderer argument
+1401FFEC0	1401FFF34	SetRenderState	RSP + 0x38	renderer argument
+1401FFF40	1401FFF6E	SetRenderState	(RCX)	renderer argument
+1401FFF40	1401FFFA0	SetRenderState	(RBX)	renderer argument
+1401FFF40	1401FFFC6	SetRenderState	(RBX)	renderer argument
+1401FFF40	1401FFFF0	SetRenderState	(RBX)	renderer argument
+1401FFF40	14020001C	SetRenderState	(RBX)	renderer argument
+1401FFF40	140200048	SetRenderState	(RBX)	renderer argument
+1401FFF40	140200071	SetRenderState	(RBX)	renderer argument
+140200090	1402000C3	SetRenderState	(RCX)	renderer argument
+140200090	1402000D9	SetRenderState	(RSI)	renderer argument
+140200090	140200104	SetRenderState	RSP + 0x38	renderer argument
+140200110	140200158	SetSamplerState	(RCX)	renderer argument
+140200110	14020017F	SetSamplerState	(RSI)	renderer argument
+140200110	1402001A1	SetSamplerState	(RSI)	renderer argument
+140200110	1402001D6	SetSamplerState	(RSI)	renderer argument
+140200110	140200205	SetSamplerState	(RSI)	renderer argument
+140200110	14020022C	SetSamplerState	(RSI)	renderer argument
+140200110	140200253	SetSamplerState	(RSI)	renderer argument
+140200110	140200276	SetSamplerState	(RSI)	renderer argument
+1402002A0	1402002E5	SetScissorRect	RCX + 0x110	device
+140200340	140200382	SetRenderState	(RCX)	renderer argument
+140200340	1402003A2	SetRenderState	(RDI)	renderer argument
+140200340	1402003CB	SetRenderState	(RDI)	renderer argument
+140200340	1402003EF	SetRenderState	(RDI)	renderer argument
+140200340	140200418	SetRenderState	(RDI)	renderer argument
+140200340	14020043B	SetRenderState	(RDI)	renderer argument
+140200340	14020045B	SetRenderState	(RDI)	renderer argument
+140200340	14020047F	SetRenderState	(RDI)	renderer argument
+140200340	1402004A3	SetRenderState	(RDI)	renderer argument
+140200340	1402004C7	SetRenderState	(RDI)	renderer argument
+140200340	1402004E8	SetRenderState	(RDI)	renderer argument
+140200340	140200504	SetRenderState	(RDI)	renderer argument
+140200340	14020051D	SetRenderState	(RDI)	renderer argument
+140200340	14020053C	SetRenderState	(RDI)	renderer argument
+140200340	14020055F	SetRenderState	(RDI)	renderer argument
+140200340	140200618	SetRenderState	(RDI)	renderer argument
+140200340	14020064B	SetRenderState	RSP + 0x40	renderer argument
+140200660	140200677	SetRenderState	(RCX)	renderer argument
+140200660	14020068E	SetRenderState	(RBX)	renderer argument
+140200660	1402006A6	SetRenderState	(RBX)	renderer argument
+140200760	1402007B9	SetStreamSource	RCX + 0x110	device
+140200760	140200803	SetStreamSource	RBX + 0x110	device
+1402008D0	14020093C	SetRenderState	RSI + 0x110	device
+1402008D0	140200982	SetTexture	RSI + 0x110	device
+1402008D0	1402009D5	SetRenderTarget	RSI + 0x110	device
+1402008D0	140200A3C	SetDepthStencilSurface	(RBX)	renderer argument
+140200AC0	140200B20	SetTexture	RDI + 0x110	device
+1402010F0	1402011A7	SetViewport	RCX + 0x110	device
+1402010F0	1402011CE	SetScissorRect	(R14)	renderer argument
+1402018B0	1402018DB	SetSamplerState	(RCX)	renderer argument
+1402018B0	1402018FA	SetSamplerState	(RBX)	renderer argument
+1402018B0	140201918	SetSamplerState	(RBX)	renderer argument
+1402018B0	140201937	SetSamplerState	(RBX)	renderer argument
+1402018B0	140201952	SetSamplerState	(RBX)	renderer argument
+1402018B0	140201971	SetSamplerState	(RBX)	renderer argument
+1402018B0	140201990	SetSamplerState	(RBX)	renderer argument
+1402018B0	1402019BC	SetSamplerState	RSP + 0x30	renderer argument
+140201DD0	140201E69	SetRenderState	RDI + 0x110	device
+1402023E0	140202545	CreateVertexDeclaration	0x1444326c0	device
+140202610	140202787	CreateVertexDeclaration	0x1444326c0	device
+140208960	1402089E7	CreateTexture	RSP + 0x58	renderer argument
+140208AF0	140208BF4	CreateTexture	RSP + 0x60	renderer argument
+140208C30	140208C8C	CreateTexture	RSP + 0x20	renderer argument
+14021BF30	14021BF80	StretchRect	0x1444326c0	device
+14021BF30	14021BFA4	SetTexture	0x1444326c0	device
+14021BF30	14021BFBB	SetVertexShader	0x1444326c0	device
+14021BF30	14021BFDF	SetStreamSource	0x1444326c0	device
+14021BF30	14021BFF5	SetRenderState	0x1444326c0	device
+14021BF30	14021C00D	SetRenderState	0x1444326c0	device
+14021BF30	14021C023	SetRenderState	0x1444326c0	device
+14021BF30	14021C039	SetRenderState	0x1444326c0	device
+14021BF30	14021C050	SetRenderState	0x1444326c0	device
+14021BF30	14021C066	SetRenderState	0x1444326c0	device
+14021BF30	14021C080	SetSamplerState	0x1444326c0	device
+14021BF30	14021C09A	SetSamplerState	0x1444326c0	device
+14021BF30	14021C0B1	SetVertexDeclaration	0x1444326c0	device
+14021BF30	14021C0D8	BeginScene	0x1444326c0	device
+14021BF30	14021C0EF	SetRenderTarget	0x1444326c0	device
+14021BF30	14021C106	SetPixelShader	0x1444326c0	device
+14021BF30	14021C120	DrawPrimitive	0x1444326c0	device
+14021BF30	14021C130	EndScene	0x1444326c0	device
+14021BF30	14021C161	GetRenderTargetData	0x1444326c0	device
+14021C3D0	14021C46D	CreateTexture	0x1444326c0	device
+14021C3D0	14021C4AB	CreateTexture	0x1444326c0	device
+14021C3D0	14021C4E9	CreateTexture	0x1444326c0	device
+14021C3D0	14021C51B	CreateVertexBuffer	0x1444326c0	device
+14021C3D0	14021C669	CreateVertexDeclaration	0x1444326c0	device
+14021C3D0	14021C687	CreateVertexShader	0x1444326c0	device
+14021C3D0	14021C6A5	CreatePixelShader	0x1444326c0	device

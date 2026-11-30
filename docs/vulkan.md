@@ -1,0 +1,52 @@
+# A native Vulkan renderer: the map
+
+The goal (docs/roadmap.md): the Store build's Direct3D 9 renderer replaced by native Vulkan, with no translation layer
+(no DXVK, and no D3D9-on-Vulkan shim of our own either). That means rewriting the renderer's back end, the code that
+talks to D3D9, to talk to Vulkan, which needs that code reconstructed first. This page measures it.
+
+## The renderer in the Store exe
+
+- **Where:** the renderer's code lies at 1401A8000-14020C570 (LTCG keeps it together): about 1,085 functions, 398 KB,
+  about 9% of the exe. Its front end (scene, culling, materials, lights) only fills command buffers and never calls
+  D3D9; it stays as it is. The Xbox 360 reference's `gfx_d3d/` has 2,185 functions in 115 files, but its back end is
+  Xenos-specific, so only the front end matches by name (120 Store functions matched so far, docs/matching.md).
+- **The D3D9 device boundary** (`tools/renderer/d3d9_calls.py` → `analysis/iw5mp_ship/renderer/d3d9_calls.tsv`):
+  217 device call sites in 87 functions (32 KB). It is narrow:
+  - **Draws:** one `DrawIndexedPrimitive` site (1401FF320) for everything indexed, plus five `DrawPrimitiveUP` and one
+    `DrawPrimitive`.
+  - **State:** 64 `SetRenderState` and 18 `SetSamplerState` sites behind the engine's state cache; stream, index,
+    vertex-declaration, texture, shader and shader-constant setters (about 75 sites).
+  - **Resources:** `CreateTexture`, cube and volume textures, vertex and index buffers, render targets, depth surfaces,
+    queries, vertex declarations, shaders (about 40 sites).
+  - **Frame and copies:** `BeginScene`/`EndScene`, `StretchRect`, `UpdateTexture`, `GetRenderTargetData`, gamma.
+- **Beyond the device:** about 160 renderer functions make COM calls of any kind, 409 sites in all. On top of the
+  device calls these are texture, surface, buffer and query methods (`LockRect`, `Lock`, `GetSurfaceLevel`,
+  `GetData`, `Release`) and the device's lifecycle (`TestCooperativeLevel`, `Reset`, `Present`; R_CheckLostDevice
+  1401DE2A0). Their vtable slots overlap other interfaces', so the tool doesn't list them; they are found function by
+  function.
+- **Outside the renderer:** the screenshot capture (140217320) and the video drawing at 14021BF30/14021C3D0 (its own
+  vertex and pixel shaders) also draw with D3D9.
+
+## Shaders
+
+The fast files carry D3D9 shader bytecode: `code_post_gfx_mp.ff` alone holds 102 `vs_3_0` and 126 `ps_3_0`
+programs (and a few `ps_2_x`/`ps_2_0`), no DXBC. Each has a CTAB constant table (named constants and their
+registers), which gives the layout of the uniform data a Vulkan pipeline needs. Other zones carry their own techsets;
+the full count across the game isn't measured yet.
+
+The plan, as for Ghosts and BO3: our own converter from D3D9 shader model 3 to SPIR-V (offline, run on the fast
+files, cached), then the shaders decompiled and rewritten one at a time over time. D3D9's numbered constant
+registers become uniform buffers or push constants; its texture and sampler slots become descriptors.
+
+## The work, in stages
+
+1. **Reconstruct the back end and verify it against the original**, still on D3D9: the 87 device-calling
+   functions, the other ~75 that hold D3D9 objects, and the structures they share (the command buffer state with its
+   device at +0x110, images, vertex declarations, techniques and their shaders, the state cache). Roughly 250-350
+   functions with their callers' interfaces, tested differentially like everything else.
+2. **The shader converter**, independent of stage 1: it needs only the fast files.
+3. **The Vulkan back end** in `enhanced/`: pipelines built from D3D9's loose render state (with a cache), descriptors,
+   format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and
+   screenshot paths. Switched in as a whole behind a setting, with D3D9 kept until Vulkan matches it.
+4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
+   flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).
