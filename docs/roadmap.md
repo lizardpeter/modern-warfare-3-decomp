@@ -1,27 +1,105 @@
 # Roadmap
 
-The enhanced build is the faithful code plus deliberate, documented changes (AGENTS.md). Nothing here is built yet.
-The enhanced-build items are carried over from the Ghosts, BO2 and BO3 decomps' plans, to confirm for MW3. Each
-lists what must be decompiled first.
+The enhanced build is the faithful code plus deliberate, documented changes (AGENTS.md). This page lists every
+enhancement the sister decomps have built (`records/patches.tsv` in black-ops-2-decomp, ghosts-decomp and
+black-ops-3-decomp) or planned (their `docs/roadmap.md`), with where MW3 stands on each. Patch ids are each repo's
+own: BO2 P0002 is black-ops-2-decomp's, MW3 ids are this repo's. "Check" means the MW3 side hasn't been looked at
+yet; each item names what must be decompiled first.
+
+MW3's Store build still renders with **Direct3D 9**, where BO2, Ghosts and BO3 are D3D11. Their presentation
+patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (flip-ex swap effect,
+`SetMaximumFrameLatency`), or comes with the Vulkan renderer.
 
 ## Tooling
 
-- (Differential harness: in place, docs/verification.md.)
+- Differential harness: in place (docs/verification.md).
+- Packaged-build audit that fails if any service guard is missing from the shipped DLL (Ghosts P0023, P0032): not
+  started.
 
-## Enhanced build
+## Done
 
-- **No official servers.** Cut every path to DemonWare, XCurl/WinHTTP services and Xbox services so the game never
-  connects to them; keep the engine's own UDP networking for peer and LAN play and a future own server. Needs:
-  the online layer's call sites (`bdNet`, the DemonWare hosts, XCurl and WinHTTP callers; docs/store-build.md).
-- **Loading.** A DLL in the game's own folder, never a system file; the Store exe has a fixed base and no
-  relocations. Needs: the entry points the replacements hook.
-- **Raw mouse input and MW2019 sensitivity: done (P0001, P0002;** docs/enhanced-build.md). Next for input: key
-  events on the game's clock (black-ops-2-decomp's P0004) and FOV in MW2019-style horizontal degrees.
-- **Frame rate.** Uncapped, with game behaviour independent of frame rate; refresh rates above 240 Hz. Needs:
-  `Com_Frame`, the client frame and `com_maxfps` paths, and every frame-time-dependent calculation (file them in
-  `records/bugs.tsv` as `precision`/`limit`).
-- **Latency.** Flip-model presentation, CPU late latch, then NVIDIA Reflex; new options as in-game graphics settings.
-  Needs: the D3D9 device and present path.
-- **Renderer.** A native Vulkan renderer replacing D3D9, no translation layers. Needs: `gfx_d3d`.
-- **Security fixes** to network and file input handling, from `records/bugs.tsv` and `docs/security.md` (created
-  with the first finding).
+| Enhancement | MW3 | From |
+|---|---|---|
+| Raw mouse input, no acceleration or smoothing | P0001 | BO2 P0002, Ghosts P0001 |
+| Sensitivity in MW2019 units (`m_sens * 0.0066` degrees per count) | P0002 | BO2 P0003, Ghosts P0002, BO3 P0011 |
+| No official servers: DemonWare, XCurl/WinHTTP and Xbox services cut | P0004, P0006, P0007 | BO2 P0010/P0016, Ghosts P0005-P0008, BO3 P0001, P0004-P0007, P0023 |
+| Local GDK runtime (user, queues, networking, XGame/XSystem) | P0003, P0010, P0016 | BO2 P0010, P0014, BO3 P0002 |
+| Local DemonWare service in the DLL (auth, lobby, storage, STUN) | P0008, P0015, P0018 | BO2 P0013-P0015 |
+| PLAY to a private match on the local service | P0018 and the above | BO2 P0012 (`--custom-games`) |
+| Saves and config in the game folder | P0017, P0020 | BO2 P0010 (`GdkSavePath`) |
+| No build number in the menus | P0019 | BO2 P0017 |
+
+## Input
+
+- **Key events on the game's clock, to the millisecond** (BO2 P0004): not started. Needs the window procedure and
+  `Sys_QueEvent` timing.
+- **Keys and buttons read after the frame wait**, so presses during the wait reach this frame (Ghosts P0009, BO3
+  P0020): not started; comes with the frame-latency wait below.
+- **Raw input and window threads wait instead of polling** (`MsgWaitForMultipleObjectsEx`, BO3 P0013, P0014): not
+  started. MW3's P0001 thread can take P0013 directly.
+- **View angles turned in double precision** (BO3 P0012): not started; it fixes MW3's B0003 (yaw growing without
+  bound). Needs `CL_MouseMove`.
+
+## View
+
+- **Wider FOV range** (BO3 P0015: 60-120 in MW2019's horizontal 16:9 degrees): not started. MW3's `cg_fov` is
+  65-80, default 65. Needs `CG_CalcFov` and the Hor+ behaviour on wide and ultrawide screens.
+- **`cg_fovScale` without the cheat flag** (BO2 P0018): check its flags (MW3 registers it 0.2-2, default 1).
+- **Hip fire shows exactly the set FOV** (BO3 P0016): check whether MW3 has the same lens offset.
+
+## Frame rate
+
+- **`com_maxfps` up to 1000** (Ghosts P0013): not started. MW3 registers it 0-100, default 85.
+- **Frame cap to the microsecond** on the performance counter (BO2 P0006) and a **high-resolution clock**
+  (Ghosts P0026): not started. Needs `Com_Frame` and `Sys_Milliseconds`.
+- **Frame-rate-independent simulation**: fixed 5 ms usercmds and a 5 ms cgame tick loop with a presentation pass
+  (Ghosts P0014-P0017, P0027, P0028): not started. File each frame-time dependency in `records/bugs.tsv`
+  (`precision`/`limit`) as found.
+- **Refresh rates above 240 Hz and the full mode list** (BO3 P0009, P0010): check `r_displayRefresh` and the mode
+  enumeration.
+- **"Connection interrupted" counted in commands, not time** (BO2's B0001, `CG_DrawDisconnect`): check whether MW3
+  has the same 127-command window.
+
+## Latency and presentation
+
+- **Flip-model presentation with tearing** (BO2 P0005, Ghosts P0003, BO3 P0017): not started (D3D9Ex, see above).
+- **Frame-latency wait before input is read** (BO2 P0007, Ghosts P0004, BO3 P0018): not started.
+- **Render thread blocks instead of spinning, one frame on the CPU at a time, present from the thread that
+  finished the frame** (BO2 P0008, P0009, BO3 P0019): not started. Needs the render thread and `R_IssueRenderCommands`.
+- **Late latch** of the view rotation on the render thread (BO3 P0021): not started.
+- **NVIDIA Reflex**: planned in all three, built in none.
+- (BO2 P0011, the D3D11 fallback without NVAPI, has no D3D9 counterpart.)
+
+## Online and platform
+
+- **Voice chat leaves the Windows recording devices alone** (BO2 P0001): to do; MW3 has the same
+  `winvoice_mic_reclevel` and `winvoice_mic_mute` dvars.
+- **DLC owned when it's in the game folder** (BO2 P0019): not started. Needs the Store product/package callbacks
+  and MW3's DLC map checks (`party_search_for_dlc_content`).
+- **Remaining local DemonWare gaps** (none block a private match): `mpdata`/`metplayerdata` files, storage task 5,
+  services 0x1C and 0x32, `motd` and heatmap files (docs/online.md).
+- **Play between machines.** BO2 serves its lobby from the local DemonWare; Ghosts and BO3 instead add a direct
+  UDP transport with a local player identity (Ghosts P0012, P0019, P0020, P0029; BO3 P0022), keyed SipHash-2-4
+  packets (Ghosts P0042, BO3 P0025), loopback-only binding without a key (Ghosts P0043, BO3 P0027) and a replay
+  fix (Ghosts P0044, BO3 P0028). Open: which way MW3 goes. Today the local service only serves this machine.
+- **Crash reporting and debug servers off** (BO3 P0003, P0008): check whether MW3's Store build reports crashes
+  anywhere; it has no Havok Visual Debugger.
+- **Native Vulkan renderer** replacing D3D9, no translation layers. Needs `gfx_d3d`.
+- **WASAPI low-latency audio** (BO2 roadmap): MW3 mixes through DirectSound and WINMM.
+
+## Security
+
+`docs/security.md` is created with the first finding. Candidates from the sister repos, each to confirm in MW3:
+
+- **SOCKS5 credential parser** with a fixed 64-byte stack buffer (Ghosts P0039): MW3 has the same `net_socks*`
+  dvars.
+- **Display mode enumeration overflow** (Ghosts P0040).
+- **Key binding index** (Ghosts P0041), **unbounded string append** (BO3 P0024), **recursive wildcard matching**
+  (BO3 P0026).
+- The remote code execution and crash bugs community clients patch for IW5, confirmed against the reconstruction.
+
+## Later
+
+From the BO2 roadmap, not started anywhere: the developer console (check whether the Store build compiled it out
+as BO2's did), threading after profiling, raised engine limits (`limit` rows), mod support (GSC and maps from the
+game folder), configurable server tick and snapshot rates, and a Rust rewrite from the verified C++.
