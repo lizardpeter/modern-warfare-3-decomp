@@ -62,7 +62,12 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Latency and presentation
 
-- **Flip-model presentation with tearing** (BO2 P0005, Ghosts P0003, BO3 P0017): not started (D3D9Ex, see above).
+- **Flip-model presentation with tearing** (BO2 P0005, Ghosts P0003, BO3 P0017): decided to come with the Vulkan
+  renderer. With `r_vsync 0` the D3D9 device already presents immediately (`D3DPRESENT_INTERVAL_IMMEDIATE`, set in
+  1401DF920), and `r_displayMode fullscreen` (exclusive) already tears; borderless and windowed copy through DWM (blt
+  model). On D3D9 either way to flip model needs a D3D9Ex device, which has no `D3DPOOL_MANAGED` (MW3 creates every
+  static texture there, 14010xxxx CreateTexture callers); D3D9Ex's own FLIPEX has no tearing flag, and a DXGI
+  ALLOW_TEARING swap chain fed from D3D9Ex would add a copy and cross-API synchronisation each frame.
 - **Frame-latency wait before input is read** (BO2 P0007, Ghosts P0004, BO3 P0018): not started.
 - **Render thread blocks instead of spinning, one frame on the CPU at a time, present from the thread that
   finished the frame** (BO2 P0008, P0009, BO3 P0019): not started. Needs the render thread and `R_IssueRenderCommands`.
