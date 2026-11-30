@@ -44,9 +44,12 @@ enum
 {
 	KB_STRAFE = 8,
 	KB_MLOOK = 13,
+	KB_TALK = 29,  // +talk: push to talk (IN_IsTalkKeyHeld)
 	NUM_BUTTONS = 30,
 };
 extern kbutton_t playersKb[1][NUM_BUTTONS];
+
+bool IN_IsTalkKeyHeld();
 
 // playerState_s: only the start.
 struct playerState_s

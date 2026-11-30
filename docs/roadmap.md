@@ -28,6 +28,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | PLAY to a private match on the local service | P0018 and the above | BO2 P0012 (`--custom-games`) |
 | Saves and config in the game folder | P0017, P0020 | BO2 P0010 (`GdkSavePath`) |
 | No build number in the menus | P0019 | BO2 P0017 |
+| View angles in double precision, yaw kept within a turn | P0001 | BO3 P0012 |
+| Voice chat leaves the Windows recording devices alone; mute in the game | P0021 | BO2 P0001 |
 
 ## Input
 
@@ -37,8 +39,6 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   P0020): not started; comes with the frame-latency wait below.
 - **Raw input and window threads wait instead of polling** (`MsgWaitForMultipleObjectsEx`, BO3 P0013, P0014): not
   started. MW3's P0001 thread can take P0013 directly.
-- **View angles turned in double precision** (BO3 P0012): not started; it fixes MW3's B0003 (yaw growing without
-  bound). Needs `CL_MouseMove`.
 
 ## View
 
@@ -72,8 +72,6 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Online and platform
 
-- **Voice chat leaves the Windows recording devices alone** (BO2 P0001): to do; MW3 has the same
-  `winvoice_mic_reclevel` and `winvoice_mic_mute` dvars.
 - **DLC owned when it's in the game folder** (BO2 P0019): not started. Needs the Store product/package callbacks
   and MW3's DLC map checks (`party_search_for_dlc_content`).
 - **Remaining local DemonWare gaps** (none block a private match): `mpdata`/`metplayerdata` files, storage task 5,

@@ -41,3 +41,6 @@ iw5mp_ship	1403D81D0	matches	src/libHttpClient/HTTP/Curl/CurlProvider.cpp	xbox::
 iw5mp_ship	140410970	matches	src/DW/bd_net_start.cpp	bdNetStartParams::bdNetStartParams (BdInitNetStartParams)
 iw5mp_ship	1402FC8B0	matches	src/ui_mp/ui_main_mp.cpp	UI_RefreshViewport (UI_DrawBuildNumber inlined)
 iw5mp_ship	14031D6E0	matches	src/win32/win_shared.cpp	Sys_Cwd
+iw5mp_ship	14033DDB0	matches	src/win32/win_voice.cpp	Mixer_InitWaveInLineInfo (Mixer_GetRecordLevel and Mixer_GetMuteState inlined)
+iw5mp_ship	1400D7350	matches	src/client_mp/cl_voice.cpp	Client_SendVoiceData (CL_VoiceTransmit inlined)
+iw5mp_ship	1400CA440	matches	src/client_mp/cl_input.cpp	IN_IsTalkKeyHeld

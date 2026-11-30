@@ -182,3 +182,11 @@ bool CL_MouseEvent(int x, int y, int dx, int dy)
 	cl->mouseDy[cl->mouseIndex] += dy;
 	return true;
 }
+
+// Store 1400CA440
+// Whether the first local client holds +talk: Record_QueueAudioDataForEncoding (14020BC80) encodes and sends the
+// microphone only then, and the local talking icon shows.
+bool IN_IsTalkKeyHeld()
+{
+	return playersKb[0][KB_TALK].active;
+}

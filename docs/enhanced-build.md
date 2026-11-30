@@ -83,6 +83,13 @@ to `iw5mp_ship.exe` however the game is started (the original used the working d
 (`players\` saves, `players2\demonware\`, `iw5_enhanced.log`), nothing is written to AppData or anywhere else
 outside the game's folder.
 
+**P0021, the microphone left alone.** The original sets every Windows recording device to 100% (and mutes or
+unmutes it with `winvoice_mic_mute`) when voice chat starts, and only puts them back on a clean exit, so a crash left
+the system microphone at 100% for every other program. The enhanced build never touches the devices.
+`winvoice_mic_mute 1` mutes the game's own microphone instead: nothing is sent to the other players, even with the
+talk key held. `winvoice_mic_reclevel` no longer does anything; the game's own gain is `winvoice_mic_scaler`. As
+black-ops-2-decomp's P0001.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

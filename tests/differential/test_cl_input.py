@@ -173,3 +173,18 @@ CASES += [
                "UI_MouseEvent": lambda mu: None},
      "observe": {"sub_1400C42A0": "i", "UI_GetActiveMenu": "i", "UI_MouseEvent": "iii"}},
 ]
+
+
+def talk_inputs():
+    """IN_IsTalkKeyHeld: playersKb[0][KB_TALK].active, whatever the rest of that button and its neighbours hold."""
+    out = []
+    for active in (0, 1):
+        for noise in (0x00, 0xFF):
+            def run(w, active=active, noise=noise):
+                w.write(PLAYERS_KB + 28 * 0x14, bytes([noise]) * 0x14)        # the button before
+                w.write(PLAYERS_KB + 29 * 0x14, bytes([noise]) * 0x10 + bytes([active, noise, noise, noise]))
+            out.append({"args": [], "setup": run})
+    return out
+
+
+CASES += [{"name": "IN_IsTalkKeyHeld", "ret": "bool", "builds": ["iw5mp_ship"], "inputs": talk_inputs()}]
