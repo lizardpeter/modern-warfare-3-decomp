@@ -15,7 +15,8 @@ fileSysCheck.cfg to be found; "IWD modified." only compares an archive with the 
 loaded in the same run. Nothing checks which archives exist, their sizes or their checksums against a list. The
 original archives' entries are copied byte for byte (still compressed, same CRC), never re-encoded.
 
-What is kept: every file whose path a loaded fast file names (images\\<image>.iwi for each image name, sound\\<path>
+What is kept: every file whose path a loaded fast file names (as a printable run or the tail of one: the image "xp"
+failed the first version, which skipped names under three letters) (images\\<image>.iwi for each image name, sound\\<path>
 for each streamed sound path, with or without its extension) and every file that is neither a texture nor a sound
 (fileSysCheck.cfg). A name built at run time and never written in a fast file would be missed: a missing texture or
 a silent sound, which the smoke run would show.
@@ -94,8 +95,15 @@ def fastfile_data(raw):
 
 
 def names_in(data):
-    """Every printable run in the zone data, lower case: asset names, paths."""
-    return {s.decode("latin1").lower() for s in re.findall(rb"[\x20-\x7e]{3,}", data)}
+    """Every printable run in the zone data, lower case, and its tails up to 8 bytes in: asset names and paths are
+    written null-terminated, sometimes right after a field whose bytes happen to be printable. Names can be one or two
+    letters long (the image 'xp')."""
+    names = set()
+    for run in re.findall(rb"[\x20-\x7e]+", data):
+        run = run.decode("latin1").lower()
+        for i in range(min(len(run), 9)):
+            names.add(run[i:])
+    return names
 
 
 def central_directory(src, rel):
