@@ -12,6 +12,7 @@ on:
       - include/**
       - tools/gdk/**
       - tools/build_runtime.py
+      - tools/trim_install.py
       - runtime/loader/**
 
 permissions:
@@ -61,20 +62,10 @@ jobs:
           for file in XCurl.dll bink2w64.dll localization.txt MicrosoftGame.Config; do
             download "$file"
           done
-          for zone in code_pre_gfx_mp localized_code_pre_gfx_mp code_post_gfx_mp localized_code_post_gfx_mp ui_mp localized_ui_mp common_mp localized_common_mp patch_mp; do
-            download "zone/english/$zone.ff"
-          done
-          # mp_seatown: the private match lobby's default map
-          for zone in mp_alpha mp_alpha_load mp_dome mp_dome_load patch_mp_dome mp_seatown mp_seatown_load; do
-            download "zone/english/$zone.ff"
-          done
-          # The executable requires main/*.iwd even when its startup fastfiles are present.
-          export game asset_base
-          export -f download
-          {
-            printf 'main/iw_%s.iwd\n' {00..19}
-            printf 'main/localized_english_iw%s.iwd\n' {00..03}
-          } | xargs -P 6 -I '{}' bash -c 'download "$1"' _ '{}'
+          # The trimmed install (tools/trim_install.py, docs/install.md): the startup fast files and Seatown's (the
+          # private match lobby's default map), and one iw_00.iwd with only the textures and sounds they name, read
+          # from the full install's archives with range requests (about 0.9 GB instead of 9.1)
+          python3 tools/trim_install.py --source "$asset_base" --out "$game" --map mp_seatown
           mkdir -p "$game/players2/profiles/Local"
           printf 'Local\n' >"$game/players2/profiles/active.txt"
           printf 'seta intro "0"\n' >"$game/players2/profiles/Local/config_mp.cfg"
