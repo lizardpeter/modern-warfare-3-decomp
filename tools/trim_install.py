@@ -199,6 +199,8 @@ def main():
     ap.add_argument("--out", required=True, help="the trimmed install (main\\ and zone\\)")
     ap.add_argument("--map", action="append", default=[], help="a map to keep (default mp_seatown); repeatable")
     ap.add_argument("--language", default="english")
+    ap.add_argument("--max-archive-mb", type=int, default=0,
+                    help="split main\\iw_00.iwd into iw_00, iw_01, ... of at most this size (0: one archive)")
     args = ap.parse_args()
     src, out = Source(args.source), Path(args.out)
     maps = args.map or ["mp_seatown"]
@@ -235,14 +237,26 @@ def main():
         sys.exit("no fileSysCheck.cfg in the source's iw_NN.iwd archives: the game won't start without it")
 
     report = {}
-    for group, target in (("main", "main/iw_00.iwd"), ("localized", f"main/localized_{args.language}_iw00.iwd")):
-        entries = list(kept[group].values())
+    for group, pattern in (("main", "main/iw_{:02d}.iwd"), ("localized", f"main/localized_{args.language}_iw{{:02d}}.iwd")):
+        entries = sorted(kept[group].values(), key=lambda e: e["name"].lower())
         if not entries:
             continue
-        print(f"{target}: {len(entries)} files from {len({e['iwd'] for e in entries})} archives", flush=True)
+        print(f"{pattern.format(0)}: {len(entries)} files from {len({e['iwd'] for e in entries})} archives", flush=True)
         fetch_data(src, entries)
-        write_iwd(out / target, entries)
-        report[target] = sorted(e["name"].decode("latin1") for e in entries)
+        # each path is in one archive only, so the order the game searches them in doesn't matter
+        parts, cur, size = [], [], 0
+        limit = args.max_archive_mb << 20
+        for e in entries:
+            if limit and cur and size + e["csize"] > limit:
+                parts.append(cur)
+                cur, size = [], 0
+            cur.append(e)
+            size += e["csize"] + 76 + 2 * len(e["name"])
+        parts.append(cur)
+        for n, part in enumerate(parts):
+            target = pattern.format(n)
+            write_iwd(out / target, part)
+            report[target] = [e["name"].decode("latin1") for e in part]
     (out / "trim_install.json").write_text(json.dumps({"maps": maps, "zones": zones, "archives": report}, indent=1))
     kept_bytes = sum(e["csize"] for g in kept.values() for e in g.values())
     print(f"kept {kept_bytes / 1e9:.2f} GB of the archives' {total / 1e9:.2f} GB")

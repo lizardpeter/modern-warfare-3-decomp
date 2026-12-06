@@ -6,7 +6,10 @@ streamed sounds in `iw_11`-`iw_19` (4.2 GB), English voice (mostly battle chatte
 with only that part:
 
     python3 tools/trim_install.py --source <full install folder, or https://r2.houseofkublai.com/mw3/DUMP> \
-        --out <folder> [--map mp_seatown --map mp_dome ...]
+        --out <folder> [--map mp_seatown --map mp_dome ...] [--max-archive-mb 400]
+
+With `--max-archive-mb` the textures and sounds are split over `iw_00.iwd`, `iw_01.iwd` and so on, each at most that
+size (every file is in one archive only, so their order doesn't matter).
 
 It writes `zone\english\` (the nine startup fast files and each map's own, with its `_load` and `patch_` zones when
 they exist) and two archives, `main\iw_00.iwd` and `main\localized_english_iw00.iwd`, holding every texture and
