@@ -65,7 +65,7 @@ jobs:
           # The trimmed install (tools/trim_install.py, docs/install.md): the startup fast files and Seatown's (the
           # private match lobby's default map), and one iw_00.iwd with only the textures and sounds they name, read
           # from the full install's archives with range requests (about 0.9 GB instead of 9.1)
-          python3 tools/trim_install.py --source "$asset_base" --out "$game" --map mp_seatown
+          python3 tools/trim_install.py --source "$asset_base" --out "$game" --map mp_seatown --max-archive-mb 400
           mkdir -p "$game/players2/profiles/Local"
           printf 'Local\n' >"$game/players2/profiles/active.txt"
           printf 'seta intro "0"\n' >"$game/players2/profiles/Local/config_mp.cfg"
