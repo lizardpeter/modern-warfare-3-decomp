@@ -12,12 +12,14 @@ It writes `zone\english\` (the nine startup fast files and each map's own, with 
 they exist) and two archives, `main\iw_00.iwd` and `main\localized_english_iw00.iwd`, holding every texture and
 streamed sound those fast files name, copied byte for byte from the original archives (`trim_install.json` lists
 them). From a URL it reads only those bytes. For Seatown that is about 0.9 GB: 260 MB of fast files and 630 MB of
-archives (4,437 files from 15 of the 24 archives).
+archives (about 4,500 files from 15 of the 24 archives).
 
 Add the exe, `XCurl.dll`, `bink2w64.dll`, `localization.txt`, `MicrosoftGame.Config`, the two enhanced build DLLs
 (docs/enhanced-build.md) and `players2\profiles\active.txt` (`Local`) with
 `players2\profiles\Local\config_mp.cfg` (`seta intro "0"`: the intro video isn't there). The CI smoke run
-(`.github/workflows/startup-smoke.yml`) starts the game from exactly this and plays a private match on Seatown.
+(`.github/workflows/startup-smoke.yml`) starts the game from exactly this and plays a private match on Seatown (reaching team selection with the map
+drawn). Its first run stopped at "Couldn't load image 'xp'": a texture the game can't find is fatal, so the
+name matching has to be complete.
 
 ## Why the game accepts it
 
