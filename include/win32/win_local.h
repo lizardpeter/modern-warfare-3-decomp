@@ -15,9 +15,12 @@ struct WinVars_t
 	int activeApp;
 	int isMinimized;
 	int recenterMouse;  // the last CL_MouseEvent wanted the cursor centred (gameplay, not a menu)
+	HHOOK lowLevelKeyboardHook;
+	unsigned int sysMsgTime;  // the time Win_GetEvent gives the events the window procedure queues (MSG.time)
 };
 static_assert(__builtin_offsetof(WinVars_t, hWnd) == 0x10, "WinVars_t::hWnd (Store g_wv 148A8D6D0: hWnd at 148A8D6E0)");
 static_assert(__builtin_offsetof(WinVars_t, recenterMouse) == 0x28, "WinVars_t::recenterMouse (148A8D6F8)");
+static_assert(__builtin_offsetof(WinVars_t, sysMsgTime) == 0x38, "WinVars_t::sysMsgTime (Win_GetEvent 14033AE00 sets 148A8D708)");
 extern WinVars_t g_wv;
 
 struct WinMouseVars_t

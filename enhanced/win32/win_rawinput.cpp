@@ -45,8 +45,13 @@ LRESULT WINAPI IN_RawInputWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPa
 		RAWINPUT raw;
 		UINT size = sizeof(raw);
 		if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
-		    raw.header.dwType == RIM_TYPEMOUSE && g_wv.hWnd && GetForegroundWindow() == g_wv.hWnd)
-			IN_RawInputAdd(&raw.data.mouse);
+		    g_wv.hWnd && GetForegroundWindow() == g_wv.hWnd)
+		{
+			if (raw.header.dwType == RIM_TYPEMOUSE)
+				IN_RawInputAdd(&raw.data.mouse);
+			else if (raw.header.dwType == RIM_TYPEKEYBOARD)
+				IN_RawKeyAdd(&raw.data.keyboard);  // its time only: the key itself still reaches the game's window
+		}
 	}
 	return DefWindowProcA(hWnd, msg, wParam, lParam);  // also frees the WM_INPUT data
 }
@@ -68,6 +73,10 @@ static DWORD WINAPI IN_RawInputThread(void *)
 	s_rawInputActive = hWnd && RegisterRawInputDevices(&device, 1, sizeof(device));
 	if (!s_rawInputActive)
 		s_rawInputError = GetLastError();
+	// the keyboard too, for its changes' times (P0024); without it keys keep the messages' times, on the game's clock
+	device.usUsage = HID_USAGE_GENERIC_KEYBOARD;
+	if (s_rawInputActive)
+		RegisterRawInputDevices(&device, 1, sizeof(device));
 	SetEvent(s_rawInputReady);
 	if (!s_rawInputActive)
 		return 1;

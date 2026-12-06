@@ -31,11 +31,11 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | View angles in double precision, yaw kept within a turn | P0001 | BO3 P0012 |
 | Voice chat leaves the Windows recording devices alone; mute in the game | P0021 | BO2 P0001 |
 | `com_maxfps` up to 1000 (archived); the cap to the microsecond; no `Sleep(1)` a frame | P0022 | BO2 P0006, Ghosts P0013 |
+| `cg_fov`/`cg_fovScale` without the cheat flag, archived; `r_vsync` off and `cg_fovScale` 1.6 by default | P0023 | BO2 P0018, P0020 |
+| Key events on the game's clock, to the millisecond | P0024 | BO2 P0004 |
 
 ## Input
 
-- **Key events on the game's clock, to the millisecond** (BO2 P0004): not started. Needs the window procedure and
-  `Sys_QueEvent` timing.
 - **Keys and buttons read after the frame wait**, so presses during the wait reach this frame (Ghosts P0009, BO3
   P0020): not started; comes with the frame-latency wait below.
 - **Raw input and window threads wait instead of polling** (`MsgWaitForMultipleObjectsEx`, BO3 P0013, P0014): not
@@ -45,7 +45,6 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 - **Wider FOV range** (BO3 P0015: 60-120 in MW2019's horizontal 16:9 degrees): not started. MW3's `cg_fov` is
   65-80, default 65. Needs `CG_CalcFov` and the Hor+ behaviour on wide and ultrawide screens.
-- **`cg_fovScale` without the cheat flag** (BO2 P0018): check its flags (MW3 registers it 0.2-2, default 1).
 - **Hip fire shows exactly the set FOV** (BO3 P0016): check whether MW3 has the same lens offset.
 
 ## Frame rate

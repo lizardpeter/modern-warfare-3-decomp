@@ -46,3 +46,5 @@ iw5mp_ship	1400D7350	matches	src/client_mp/cl_voice.cpp	Client_SendVoiceData (CL
 iw5mp_ship	1400CA440	matches	src/client_mp/cl_input.cpp	IN_IsTalkKeyHeld
 iw5mp_ship	14026CCB0	matches	src/qcommon/common.cpp	Com_InitDvars
 iw5mp_ship	1401E0220	matches	src/gfx_d3d/r_init.cpp	R_SyncGpu
+iw5mp_ship	140313FB0	matches	src/universal/dvar.cpp	Dvar_RegisterBool
+iw5mp_ship	140314390	matches	src/universal/dvar.cpp	Dvar_RegisterFloat

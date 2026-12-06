@@ -96,6 +96,14 @@ counter: 144 is 144 (the original's whole-millisecond cap ran 144 at 166 and 240
 microseconds of its deadline on a high-resolution timer. The original's `Sleep(1)` at the start of every frame, a
 millisecond or more of latency and a cap of a few hundred frames per second, is gone.
 
+**P0023, field of view and defaults.** `cg_fov` and `cg_fovScale` are no longer cheat-protected and are saved in
+`players2\config_mp.cfg` (`seta cg_fovScale 1.6`); the original put a config file's value back to the default.
+`r_vsync` defaults to off and `cg_fovScale` to 1.6. A value already set is kept.
+
+**P0024, key timing.** Key presses and releases are timed on the game's own clock to the millisecond, from the raw
+input thread, instead of the Windows message's time (another clock, in 15.6 ms steps). A movement key's first and
+last frames now count the part of the frame it was held, as BO2's P0004.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

@@ -498,7 +498,8 @@ class Machine:
         if spec is not None:
             # one letter per argument: b = bool/char (low byte), w = unsigned short (low 16 bits: an argument narrower
             # than its slot leaves the rest undefined), i = 32-bit integer, q = pointer-sized, f = float
-            # (its 32-bit pattern), s = C string pointer, x = not compared (e.g. a pointer into the caller's stack)
+            # (its 32-bit pattern), s = C string pointer, x = not compared (e.g. a pointer into the caller's stack),
+            # d / e = a pointer compared by the 4 / 8 bytes it points to (a value passed by address on the stack)
             got = []
             for i, kind in enumerate(spec):
                 raw = self._arg(mu, i, kind)
@@ -506,6 +507,8 @@ class Machine:
                     got.append(None)
                 elif kind == "s":
                     got.append(self.read_cstr(raw))
+                elif kind in "de":
+                    got.append(bytes(mu.mem_read(raw & (MASK64 if self.x64 else 0xFFFFFFFF), 4 if kind == "d" else 8)))
                 else:
                     got.append(raw & {"q": MASK64 if self.x64 else 0xFFFFFFFF, "b": 0xFF, "w": 0xFFFF}.get(kind, 0xFFFFFFFF))
             self.observed.append((address, *got))

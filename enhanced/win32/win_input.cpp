@@ -31,6 +31,7 @@ void IN_Frame()
 		                     "without it.",
 		          IN_RawInputError());
 	IN_TakeRawMouse(&rawDx, &rawDy);  // always: counts never wait for a later frame
+	IN_TimeWindowMessages();          // P0024: key events on the game's clock, once the window exists
 
 	if (Dvar_GetBool("ClickToContinue"))
 		PostMessageA(g_wv.hWnd, WM_LBUTTONDOWN, MK_LBUTTON, 0);

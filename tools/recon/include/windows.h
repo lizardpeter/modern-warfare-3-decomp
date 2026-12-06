@@ -262,7 +262,7 @@ WINBASEAPI DWORD WINAPI WaitForMultipleObjects(DWORD nCount, const HANDLE *lpHan
                                                DWORD dwMilliseconds);
 WINBASEAPI BOOL WINAPI CloseHandle(HANDLE hObject);
 WINBASEAPI BOOL WINAPI SetThreadPriority(HANDLE hThread, int nPriority);
-// key timing (enhanced/win32/win_keytime.cpp): SetWindowLongPtrA, GetMessageTime and SetProcessInformation are real
+// key timing (enhanced/win32/win_keytime.cpp): GetMessageTime, GetTickCount and SetProcessInformation are real
 // imports of the enhanced DLL (tools/recon/lib/user32.def, kernel32.def)
 WINUSERAPI __INTPTR_TYPE__ WINAPI SetWindowLongPtrA(HWND hWnd, int nIndex, __INTPTR_TYPE__ dwNewLong);
 WINUSERAPI LRESULT WINAPI CallWindowProcA(WNDPROC lpPrevWndFunc, HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);

@@ -5,3 +5,4 @@ LIBRARY user32.dll
 EXPORTS
 RegisterRawInputDevices
 GetRawInputData
+GetMessageTime

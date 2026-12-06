@@ -1,4 +1,5 @@
-// enhanced/raw_input.h: raw mouse input (enhanced/win32/win_rawinput.cpp, P0001).
+// enhanced/raw_input.h: raw mouse input (enhanced/win32/win_rawinput.cpp, P0001) and key times
+// (enhanced/win32/win_keytime.cpp, P0024).
 #pragma once
 
 #include <windows.h>
@@ -20,3 +21,13 @@ LRESULT WINAPI IN_RawInputWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPa
 
 // The movement since the last call, in device counts; the counters restart at zero.
 void IN_TakeRawMouse(int *dx, int *dy);
+
+// P0024: records a raw keyboard report's key change with the game's time, for the key message that follows.
+void IN_RawKeyAdd(const RAWKEYBOARD *key);
+
+// P0024: subclasses the game's window procedure once its window exists, so its messages' events carry times on the
+// game's clock. IN_Frame calls it each frame; it does nothing once the window is subclassed.
+void IN_TimeWindowMessages();
+
+// P0024: the game's window procedure, subclassed (tests/enhanced/test_keytime.py drives it).
+LRESULT WINAPI IN_KeyTimeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);

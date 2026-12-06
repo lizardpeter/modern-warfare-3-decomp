@@ -32,8 +32,7 @@ REGISTER = ["Dvar_RegisterInt", "Dvar_RegisterBool", "Dvar_RegisterFloat", "Dvar
 CASES = [
     {"name": "Com_InitDvars", "ret": "void", "builds": ["iw5mp_ship"],
      "fakes": dict({name: next_dvar for name in REGISTER}, Sys_GetCpuCount=cpus, PartyHost_InitDvars=lambda mu: 0),
-     # flags are unsigned short (w)
-     "observe": {"Dvar_RegisterInt": "siiiws", "Dvar_RegisterBool": "sbws", "Dvar_RegisterFloat": "sfffws",
-                 "Dvar_RegisterString": "ssws", "Dvar_RegisterEnum": "sqiws", "PartyHost_InitDvars": ""},
+     "observe": {"Dvar_RegisterInt": "siiiis", "Dvar_RegisterBool": "sbis", "Dvar_RegisterFloat": "sfffis",
+                 "Dvar_RegisterString": "ssis", "Dvar_RegisterEnum": "sqiis", "PartyHost_InitDvars": ""},
      "inputs": [with_cpus(1), with_cpus(2), with_cpus(16)]},
 ]
