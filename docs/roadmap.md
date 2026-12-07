@@ -30,7 +30,7 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | No build number in the menus | P0019 | BO2 P0017 |
 | View angles in double precision, yaw kept within a turn | P0001 | BO3 P0012 |
 | Voice chat leaves the Windows recording devices alone; mute in the game | P0021 | BO2 P0001 |
-| `com_maxfps` up to 1000 (archived); the cap to the microsecond; no `Sleep(1)` a frame | P0022 | BO2 P0006, Ghosts P0013 |
+| `com_maxfps` up to 1000 (archived, default 333); the cap to the microsecond; no `Sleep(1)` a frame | P0022 | BO2 P0006, Ghosts P0013 |
 | `cg_fov`/`cg_fovScale` without the cheat flag, archived; `r_vsync` off and `cg_fovScale` 1.6 by default | P0023 | BO2 P0018, P0020 |
 | Key events on the game's clock, to the millisecond | P0024 | BO2 P0004 |
 | An in-game console (the Store build has none) | P0025 | new |

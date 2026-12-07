@@ -20,7 +20,7 @@ FREQ = 10_000_000  # performance counter ticks per second in the model
 
 
 def check_com_maxfps_goes_to_1000(ctx):
-    """The same registrations in the same order, except com_maxfps: 0 to 1000, archived, default 85."""
+    """The same registrations in the same order, except com_maxfps: 0 to 1000, archived, default 333."""
     from test_online import installed_redirect
     entry = ctx.original("Com_InitDvars")
     case = tc.CASES[0]
@@ -34,7 +34,7 @@ def check_com_maxfps_goes_to_1000(ctx):
     with installed_redirect(ctx, entry):
         got_writes, got = run()
     assert want[0] == ("Dvar_RegisterInt", b"com_maxfps", 85, 0, 100, 0, b"Cap frames per second"), want[0]
-    assert got[0] == ("Dvar_RegisterInt", b"com_maxfps", 85, 0, 1000, 1, b"Cap frames per second"), got[0]
+    assert got[0] == ("Dvar_RegisterInt", b"com_maxfps", 333, 0, 1000, 1, b"Cap frames per second"), got[0]
     assert got[1:] == want[1:], "another registration changed"
     globals_ = lambda w: {a: v for a, v in w.items() if 0x144AC5000 <= a < 0x144AC6000}  # noqa: E731
     assert globals_(got_writes) == globals_(want_writes), "a dvar went to another global"

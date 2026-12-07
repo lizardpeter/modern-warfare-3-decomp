@@ -91,7 +91,7 @@ talk key held. `winvoice_mic_reclevel` no longer does anything; the game's own g
 black-ops-2-decomp's P0001.
 
 **P0022, the frame rate.** `com_maxfps` goes up to 1000 (0 is uncapped) and is kept in `players2\config_mp.cfg`
-(`seta com_maxfps 240`); the default is still 85. Frames start exactly 1 / `com_maxfps` apart on the performance
+(`seta com_maxfps 240`); the default is 333 instead of 85 (a value already in the config is kept). Frames start exactly 1 / `com_maxfps` apart on the performance
 counter: 144 is 144 (the original's whole-millisecond cap ran 144 at 166 and 240 at 250), and the wait ends within
 microseconds of its deadline on a high-resolution timer. The original's `Sleep(1)` at the start of every frame, a
 millisecond or more of latency and a cap of a few hundred frames per second, is gone.
@@ -109,7 +109,7 @@ of what printed to it is gone too). The enhanced build adds its own:
 - **Open and close** with the key below Escape (`` ` `` / `~` on a US keyboard; the same key on any layout).
   Escape also closes it.
 - **Enter runs the line.** A setting's name alone shows its value and its default (`com_maxfps` →
-  `com_maxfps is "165"  (default "85")`); a name and a value sets it (`com_maxfps 240`, sent as `set ...`) and shows
+  `com_maxfps is "165"  (default "333")`); a name and a value sets it (`com_maxfps 240`, sent as `set ...`) and shows
   the result; anything else goes to the game's command buffer as typed (`map mp_seatown`, `disconnect`), with a note
   when the name isn't one of the game's commands. A leading `/` is fine.
 - **Tab** completes a command or setting name, or lists what matches. `cmdlist` lists the commands and

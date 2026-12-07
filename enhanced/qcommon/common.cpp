@@ -1,14 +1,15 @@
 // enhanced/qcommon/common.cpp: com_maxfps up to 1000, kept in the config (P0022; B0008).
 //
 // The original caps com_maxfps at 100 and doesn't archive it, so config_mp.cfg (rewritten from the archived dvars)
-// never keeps a value. Here it goes from 0 (uncapped) to 1000 and is archived; the default stays 85. The frame cap
+// never keeps a value. Here it goes from 0 (uncapped) to 1000 and is archived; the default is 333
+// instead of 85. The frame cap
 // itself is waited for precisely in enhanced/gfx_d3d/r_init.cpp. Every other registration is the original's.
 #include "qcommon/common.h"
 
 // Store 14026CCB0
 void Com_InitDvars()
 {
-	com_maxfps = Dvar_RegisterInt("com_maxfps", 85, 0, 1000, DVAR_ARCHIVE, "Cap frames per second");
+	com_maxfps = Dvar_RegisterInt("com_maxfps", 333, 0, 1000, DVAR_ARCHIVE, "Cap frames per second");
 	sys_lockThreads = Dvar_RegisterEnum("sys_lockThreads", s_lockThreadsNames, 0, 0,
 	                                    "Prevents specified threads from changing CPUs; improves profiling and may fix "
 	                                    "some bugs, but can hurt performance");
