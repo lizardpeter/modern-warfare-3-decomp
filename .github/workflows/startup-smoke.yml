@@ -209,6 +209,25 @@ jobs:
               sample_client
             done
             import -window root "$capture/match.png"
+            # P0025: open the console in the match, show a setting, set one, list completions, and read it back
+            xdotool keydown grave sleep 0.1 keyup grave
+            sleep 1
+            xdotool type --delay 40 'com_maxfps'
+            xdotool key Return
+            xdotool type --delay 40 'cg_fov 80'
+            xdotool key Return
+            sleep 1
+            xdotool type --delay 40 'cg_fov'
+            xdotool key Return
+            xdotool type --delay 40 'r_v'
+            xdotool key Tab
+            sleep 2
+            import -window root "$capture/console.png"
+            tesseract "$capture/console.png" stdout --psm 6 2>/dev/null > "$capture/console-ocr.txt" || true
+            cat "$capture/console-ocr.txt"
+            xdotool key Escape
+            sleep 1
+            import -window root "$capture/console-closed.png"
           fi
           if kill -0 "$game_pid" 2>/dev/null; then
             printf 'Game still running after PLAY observation\n' >> "$capture/play-status.txt"

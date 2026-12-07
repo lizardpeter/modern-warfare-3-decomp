@@ -3,7 +3,10 @@ import struct
 
 from unicorn.x86_const import UC_X86_REG_RSP
 
-from runtime_link import ENGINE_INIT_CALL_RVA, ENGINE_INIT_HOOK, ENGINE_INIT_RVA
+from runtime_link import CALL_HOOK_SIZE, CALL_HOOKS
+
+ENGINE_INIT = CALL_HOOKS[0]
+ENGINE_INIT_CALL_RVA, ENGINE_INIT_RVA, ENGINE_INIT_HOOK = ENGINE_INIT.site, ENGINE_INIT.callee, ENGINE_INIT.hook
 
 BUILDS = ("iw5mp_ship",)
 PATCH = "P0014"
@@ -11,8 +14,9 @@ PATCH = "P0014"
 
 def check_engine_ready_follows_successful_com_init(ctx):
     m = ctx.m
-    hook = ctx.recon.exports["iw5_engine_init_hook"]
-    rva, target, original = struct.unpack("<QQ5s3x", m.mu.mem_read(hook, 24))
+    hooks = ctx.recon.exports["iw5_call_hooks"]
+    assert struct.unpack("<Q", m.mu.mem_read(hooks, 8))[0] == len(CALL_HOOKS)
+    rva, target, original = struct.unpack("<QQ5s3x", m.mu.mem_read(hooks + 8, CALL_HOOK_SIZE))
     base = ctx.original("Com_Init") - ENGINE_INIT_RVA
     call = base + rva
     com_init = base + ENGINE_INIT_RVA

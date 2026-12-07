@@ -20,9 +20,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PATCH_SIZE = 14  # jmp qword ptr [rip+0]; dq target
 PROLOGUE = 16    # bytes the loader checks
-ENGINE_INIT_CALL_RVA = 0x33BD9E  # WinMain's only call to Com_Init, before readStats and the frame loop
-ENGINE_INIT_RVA = 0x26CC20
-ENGINE_INIT_HOOK = "Enhanced_ComInit"
+
+
+class CallHook:
+    """A call in the exe the loader points at a function of the DLL instead (the five-byte call kept, its target
+    changed): `site` is the call's RVA, `callee` the exe function it calls (RVA and hybrid symbol, which the hook calls
+    on), `hook` the DLL function's exported name and `source` the file that defines it (built with unwind tables, so
+    a Com_Error longjmp can unwind through it)."""
+
+    def __init__(self, site, callee, callee_symbol, hook, source):
+        self.site, self.callee, self.callee_symbol, self.hook, self.source = site, callee, callee_symbol, hook, source
+
+
+CALL_HOOKS = [
+    # P0014: WinMain's only call to Com_Init, before readStats and the frame loop
+    CallHook(0x33BD9E, 0x26CC20, "?Com_Init@@YAXPEAD@Z", "Enhanced_ComInit", "enhanced/qcommon/com_init_hook.cpp"),
+    # P0025: SCR_UpdateFrame's call to UI_RefreshFullscreen in its inlined CL_DrawScreen, where the reference draws
+    # Con_DrawConsole next
+    CallHook(0xD489A, 0x2FC8A0, "?UI_RefreshFullscreen@@YAXH@Z", "Enhanced_UI_RefreshFullscreen",
+             "enhanced/client_mp/cl_scrn_hook.cpp"),
+]
+CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 
 
 def redirect_asm(pe, redirects):
@@ -37,14 +55,17 @@ def redirect_asm(pe, redirects):
     return asm
 
 
-def engine_init_hook_asm(pe):
-    original = pe.get_data(ENGINE_INIT_CALL_RVA, 5)
-    expected = struct.pack("<Bi", 0xE8, ENGINE_INIT_RVA - (ENGINE_INIT_CALL_RVA + 5))
-    if original != expected:
-        sys.exit("WinMain's engine initialization call does not target the verified Store Com_Init")
-    return ["\t.p2align 3", "\t.globl iw5_engine_init_hook", "iw5_engine_init_hook:",
-            f"\t.quad {ENGINE_INIT_CALL_RVA:#x}", f"\t.quad {ENGINE_INIT_HOOK}",
-            "\t.byte " + ", ".join(f"{b:#x}" for b in original), "\t.zero 3"]
+def call_hooks_asm(pe):
+    """The exported call hook table (`iw5_call_hooks`): count, then per hook the call's RVA, the hook and the call's
+    original five bytes, which must be a direct call to the verified callee."""
+    asm = ["\t.p2align 3", "\t.globl iw5_call_hooks", "iw5_call_hooks:", f"\t.quad {len(CALL_HOOKS)}"]
+    for h in CALL_HOOKS:
+        original = pe.get_data(h.site, 5)
+        if original != struct.pack("<Bi", 0xE8, h.callee - (h.site + 5)):
+            sys.exit(f"the call at RVA {h.site:#x} does not target the verified {h.callee_symbol}")
+        asm += [f"\t.quad {h.site:#x}", f"\t.quad {h.hook}",
+                "\t.byte " + ", ".join(f"{b:#x}" for b in original), "\t.zero 3"]
+    return asm
 
 
 def check_targets(build, exe_path, pe, redirects):

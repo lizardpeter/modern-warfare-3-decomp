@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from runtime_link import ENGINE_INIT_CALL_RVA, ENGINE_INIT_HOOK, ENGINE_INIT_RVA
+from runtime_link import CALL_HOOK_SIZE, CALL_HOOKS
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -79,15 +79,18 @@ def check(exe, out, dll_name):
         names_ = by_address.get(target)
         assert names_, f"redirect {i}: target {target:#x} is not an export"
         lines.append(f"{base + rva:X} -> {scoped_name(names_[0])}")
-    hook = exports["iw5_engine_init_hook"] - dbase
-    rva, target, original = struct.unpack("<QQ5s3x", dll.get_data(hook, 24))
-    assert rva == ENGINE_INIT_CALL_RVA and target == exports[ENGINE_INIT_HOOK], f"{dll_name}: invalid initialization hook"
-    expected = struct.pack("<Bi", 0xE8, ENGINE_INIT_RVA - (rva + 5))
-    assert original == exe.get_data(rva, 5) == expected, f"{dll_name}: initialization call differs from the exe"
+    hooks = exports["iw5_call_hooks"] - dbase
+    count = struct.unpack("<Q", dll.get_data(hooks, 8))[0]
+    assert count == len(CALL_HOOKS), f"{dll_name}: {count} call hooks, expected {len(CALL_HOOKS)}"
     dll.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXCEPTION"]])
-    assert any(entry.struct.BeginAddress == target - dbase for entry in dll.DIRECTORY_ENTRY_EXCEPTION), (
-        f"{dll_name}: missing engine initialization hook unwind entry")
-    lines.append(f"{base + rva:X} -> {ENGINE_INIT_HOOK}")
+    unwind = {entry.struct.BeginAddress for entry in dll.DIRECTORY_ENTRY_EXCEPTION}
+    for i, h in enumerate(CALL_HOOKS):
+        rva, target, original = struct.unpack("<QQ5s3x", dll.get_data(hooks + 8 + CALL_HOOK_SIZE * i, CALL_HOOK_SIZE))
+        assert rva == h.site and target == exports[h.hook], f"{dll_name}: invalid call hook {i}"
+        expected = struct.pack("<Bi", 0xE8, h.callee - (rva + 5))
+        assert original == exe.get_data(rva, 5) == expected, f"{dll_name}: call hook {i}'s call differs from the exe"
+        assert target - dbase in unwind, f"{dll_name}: call hook {h.hook} has no unwind entry"
+        lines.append(f"{base + rva:X} -> {h.hook}")
     return lines
 
 

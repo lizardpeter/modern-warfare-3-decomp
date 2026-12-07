@@ -104,6 +104,25 @@ millisecond or more of latency and a cap of a few hundred frames per second, is 
 input thread, instead of the Windows message's time (another clock, in 15.6 ms steps). A movement key's first and
 last frames now count the part of the frame it was held, as BO2's P0004.
 
+**P0025, a console.** The Store build was linked without one (no `toggleconsole`, no input line, no drawing; most
+of what printed to it is gone too). The enhanced build adds its own:
+- **Open and close** with the key below Escape (`` ` `` / `~` on a US keyboard; the same key on any layout).
+  Escape also closes it.
+- **Enter runs the line.** A setting's name alone shows its value and its default (`com_maxfps` →
+  `com_maxfps is "165"  (default "85")`); a name and a value sets it (`com_maxfps 240`, sent as `set ...`) and shows
+  the result; anything else goes to the game's command buffer as typed (`map mp_seatown`, `disconnect`), with a note
+  when the name isn't one of the game's commands. A leading `/` is fine.
+- **Tab** completes a command or setting name, or lists what matches. `cmdlist` lists the commands and
+  `dvarlist [prefix]` the settings with their values; `clear` (or Ctrl+L) clears the output.
+- **Up/Down** recall the last 32 lines, **Page Up/Down** and the mouse wheel scroll the output, **Ctrl+V** pastes.
+- While it's open, typing, clicks and mouse look don't reach the game; releasing a key you were holding still does,
+  so you don't keep walking. Alt+Enter and Alt+Tab work as usual.
+
+It's drawn over everything on the top half of the screen with the game's console font, right after the full-screen
+menus, where the reference draws `Con_DrawConsole`. The loader reaches that spot by pointing one call in
+`SCR_UpdateFrame` (to `UI_RefreshFullscreen`) at the DLL, the same mechanism as P0014's `Com_Init` hook: the loader
+checks both calls' bytes before changing anything.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

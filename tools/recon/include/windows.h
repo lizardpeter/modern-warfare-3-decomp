@@ -467,3 +467,39 @@ WINBASEAPI HANDLE WINAPI CreateWaitableTimerExW(void *lpTimerAttributes, const w
                                                DWORD dwDesiredAccess);
 WINBASEAPI BOOL WINAPI SetWaitableTimer(HANDLE hTimer, const LARGE_INTEGER *lpDueTime, LONG lPeriod,
                                         void *pfnCompletionRoutine, void *lpArgToCompletionRoutine, BOOL fResume);
+
+// The console (enhanced/client_mp/cl_console.cpp, P0025): its window messages, keys and the clipboard. GetKeyState is a
+// real import of the enhanced DLL (tools/recon/lib/user32.def); the clipboard and GlobalLock go through the exe's.
+#define WM_CHAR 0x0102
+#define WM_DEADCHAR 0x0103
+#define WM_LBUTTONDBLCLK 0x0203
+#define WM_RBUTTONDOWN 0x0204
+#define WM_RBUTTONDBLCLK 0x0206
+#define WM_MBUTTONDOWN 0x0207
+#define WM_MBUTTONDBLCLK 0x0209
+#define WM_MOUSEWHEEL 0x020A
+#define WM_XBUTTONDOWN 0x020B
+#define WM_XBUTTONDBLCLK 0x020D
+#define WHEEL_DELTA 120
+#define HIWORD(l) ((WORD)((((__UINTPTR_TYPE__)(l)) >> 16) & 0xFFFF))
+#define VK_BACK 0x08
+#define VK_TAB 0x09
+#define VK_RETURN 0x0D
+#define VK_CONTROL 0x11
+#define VK_ESCAPE 0x1B
+#define VK_PRIOR 0x21
+#define VK_NEXT 0x22
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define VK_LEFT 0x25
+#define VK_UP 0x26
+#define VK_RIGHT 0x27
+#define VK_DOWN 0x28
+#define VK_DELETE 0x2E
+#define CF_TEXT 1
+WINUSERAPI short WINAPI GetKeyState(int nVirtKey);
+WINUSERAPI BOOL WINAPI OpenClipboard(HWND hWndNewOwner);
+WINUSERAPI BOOL WINAPI CloseClipboard(void);
+WINUSERAPI HANDLE WINAPI GetClipboardData(UINT uFormat);
+WINBASEAPI void *WINAPI GlobalLock(HANDLE hMem);
+WINBASEAPI BOOL WINAPI GlobalUnlock(HANDLE hMem);

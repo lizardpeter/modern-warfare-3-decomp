@@ -254,7 +254,9 @@ def frame_hooks(ctx, raw_ok=True):
     ctx.imports(tw.DESKTOP.models())
     fakes = {"Dvar_GetBool": lambda mu: tw.STATE["click"], "CL_MouseEvent": lambda mu: tw.STATE["recenter"],
              "sub_1400C7DA0": lambda mu: None, "IN_StartRawInput": lambda mu: int(raw_ok),
-             "IN_TakeRawMouse": take_raw, "Com_Error": lambda mu: ctx.m.end_call()}
+             "IN_TakeRawMouse": take_raw, "Com_Error": lambda mu: ctx.m.end_call(),
+             # P0024's subclassing has its own checks (test_keytime.py); here it would need the window imports
+             "IN_TimeWindowMessages": lambda mu: None}
     observe = {"Dvar_GetBool": "s", "CL_MouseEvent": "iiii", "sub_1400C7DA0": "i"}
     return ctx.hooks(fakes), ctx.hooks(observe)
 

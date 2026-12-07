@@ -99,12 +99,21 @@ inline clientActive_t *CL_GetLocalClientGlobals(LocalClientNum_t localClientNum)
 // vidConfig: IN_Frame scales the cursor's client position by displayWidth / displayHeight (+0x188/+0x18C, the
 // reference vidConfig_t's offsets +8/+0xC from +0x180) over two fields the reference's vidConfig_t doesn't have at
 // +0x1C/+0x20 (isFullscreen, aspectRatioWindow there): the PC layout differs, and their names are inferred.
+struct Font_s;
+struct Material;
+
 struct clientStatic_t
 {
-	char unknown0[0x114];
+	char unknown0[0x108];
+	int rendererStarted;  // SCR_UpdateFrame's inlined CL_DrawScreen tests it (141128E18), as the reference's +0x108
+	char unknown10C[0x114 - 0x10C];
 	int uiStarted;
 	int frametime;
-	char unknown11C[0x188 - 0x11C];
+	char unknown11C[0x168 - 0x11C];
+	Material *whiteMaterial;    // CL_InitRenderer (1400CE4F0): Material_RegisterHandle("white", 3)
+	Material *consoleMaterial;  // "console"
+	Font_s *consoleFont;        // R_RegisterFont("fonts/consoleFont", 3)
+	char unknown180[0x188 - 0x180];
 	int displayWidth;    // vidConfig.displayWidth (signed here: IN_Frame scales with imul / idiv)
 	int displayHeight;   // vidConfig.displayHeight
 	char unknown190[0x19C - 0x190];
@@ -114,6 +123,8 @@ struct clientStatic_t
 static_assert(__builtin_offsetof(clientStatic_t, displayWidth) == 0x188, "clientStatic_t::vidConfig (Store layout)");
 static_assert(__builtin_offsetof(clientStatic_t, windowWidth) == 0x19C, "clientStatic_t::vidConfig (Store layout)");
 static_assert(__builtin_offsetof(clientStatic_t, frametime) == 0x118, "clientStatic_t::frametime (Store layout)");
+static_assert(__builtin_offsetof(clientStatic_t, rendererStarted) == 0x108, "clientStatic_t::rendererStarted (Store)");
+static_assert(__builtin_offsetof(clientStatic_t, consoleFont) == 0x178, "clientStatic_t::consoleFont (Store layout)");
 extern clientStatic_t cls;
 
 extern unsigned int frame_msec;  // client_mp/cl_main_mp.cpp

@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "client_mp/client_mp.h"
+#include "enhanced/console.h"
 #include "enhanced/raw_input.h"
 #include "universal/q_shared.h"
 #include "win32/win_local.h"
@@ -31,6 +32,8 @@ void IN_Frame()
 		                     "without it.",
 		          IN_RawInputError());
 	IN_TakeRawMouse(&rawDx, &rawDy);  // always: counts never wait for a later frame
+	if (Con_IsOpen())
+		rawDx = rawDy = 0;  // P0025: the view doesn't turn while the console is open
 	IN_TimeWindowMessages();          // P0024: key events on the game's clock, once the window exists
 
 	if (Dvar_GetBool("ClickToContinue"))

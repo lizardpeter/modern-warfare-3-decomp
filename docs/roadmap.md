@@ -33,6 +33,7 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | `com_maxfps` up to 1000 (archived); the cap to the microsecond; no `Sleep(1)` a frame | P0022 | BO2 P0006, Ghosts P0013 |
 | `cg_fov`/`cg_fovScale` without the cheat flag, archived; `r_vsync` off and `cg_fovScale` 1.6 by default | P0023 | BO2 P0018, P0020 |
 | Key events on the game's clock, to the millisecond | P0024 | BO2 P0004 |
+| An in-game console (the Store build has none) | P0025 | new |
 
 ## Input
 
@@ -103,6 +104,5 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Later
 
-From the BO2 roadmap, not started anywhere: the developer console (check whether the Store build compiled it out
-as BO2's did), threading after profiling, raised engine limits (`limit` rows), mod support (GSC and maps from the
+From the BO2 roadmap, not started anywhere: threading after profiling, raised engine limits (`limit` rows), mod support (GSC and maps from the
 game folder), configurable server tick and snapshot rates, and a Rust rewrite from the verified C++.

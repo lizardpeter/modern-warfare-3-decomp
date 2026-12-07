@@ -6,8 +6,9 @@
 // KnownDLLs, so Windows looks in the game's folder first. This DLL forwards both to the system's X3DAudio1_7.dll, so
 // audio works as before. When the process is the supported multiplayer executable (checked by PE timestamp and image
 // size), it loads iw5_enhanced.dll from the same folder and points each exe function the enhanced build replaces at
-// its replacement (the DLL's iw5_redirects table, tools/runtime_link.py): a 14-byte jump at the function's entry,
-// and redirects WinMain's call to Com_Init. All sites are checked before anything is written. Multiplayer stops if its
+// its replacement (the DLL's iw5_redirects table, tools/runtime_link.py): a 14-byte jump at the function's entry;
+// and retargets the calls in its iw5_call_hooks table (WinMain's call to Com_Init, SCR_UpdateFrame's call to
+// UI_RefreshFullscreen) at the DLL. All sites are checked before anything is written. Multiplayer stops if its
 // enhanced build cannot be installed; other executables (single player) only get forwarding.
 // Nothing on disk is changed; deleting the two DLLs restores the game.
 //
@@ -127,11 +128,18 @@ struct RedirectIdentity
 	DWORD imageSize;
 };
 
-struct EngineInitHook
+struct CallHook
 {
-	ULONG_PTR rva;
-	ULONG_PTR target;
-	BYTE original[5];
+	ULONG_PTR rva;     // a direct call (E8 rel32) in the exe
+	ULONG_PTR target;  // the function in iw5_enhanced.dll it calls instead
+	BYTE original[5];  // the call's bytes when the build was made
+	BYTE padding[3];
+};
+
+struct CallHooks
+{
+	unsigned long long count;
+	struct CallHook entries[1];
 };
 
 static void WriteAbsoluteJump(BYTE *code, ULONG_PTR target)
@@ -168,7 +176,7 @@ static void *AllocateCallRelay(ULONG_PTR start, ULONG_PTR last)
 	return 0;
 }
 
-static BOOL InstallEngineInitHook(BYTE *exe, DWORD imageSize, const struct EngineInitHook *hook)
+static BOOL InstallCallHook(BYTE *exe, DWORD imageSize, const struct CallHook *hook)
 {
 	BYTE *call = exe + hook->rva;
 	const ULONG_PTR next = (ULONG_PTR)(call + sizeof(hook->original));
@@ -179,7 +187,7 @@ static BOOL InstallEngineInitHook(BYTE *exe, DWORD imageSize, const struct Engin
 		BYTE *relay = AllocateCallRelay((ULONG_PTR)exe + imageSize, next + 0x7FFFFFFFULL);
 		if (!relay)
 			return 0;
-		// This leaf jump keeps WinMain's return address and leaves the entire stack untouched.
+		// This leaf jump keeps the caller's return address and leaves the entire stack untouched.
 		WriteAbsoluteJump(relay, target);
 		if (!VirtualProtect(relay, 14, PAGE_EXECUTE_READ, &old) ||
 		    !FlushInstructionCache(GetCurrentProcess(), relay, 14))
@@ -187,7 +195,7 @@ static BOOL InstallEngineInitHook(BYTE *exe, DWORD imageSize, const struct Engin
 		target = (ULONG_PTR)relay;
 	}
 	const DWORD displacement = (DWORD)(target - next);
-	// Preserve the call opcode and instruction length in WinMain.
+	// Preserve the call opcode and instruction length in the caller.
 	if (!VirtualProtect(call, sizeof(hook->original), PAGE_EXECUTE_READWRITE, &old))
 		return 0;
 	for (int b = 0; b < 4; ++b)
@@ -276,9 +284,8 @@ static BOOL Install(HMODULE self)
 	const struct Redirects *table = (const struct Redirects *)GetProcAddress(enhanced, "iw5_redirects");
 	const struct RedirectIdentity *identity =
 		(const struct RedirectIdentity *)GetProcAddress(enhanced, "iw5_redirects_identity");
-	const struct EngineInitHook *engineInit =
-		(const struct EngineInitHook *)GetProcAddress(enhanced, "iw5_engine_init_hook");
-	if (!table || !identity || !engineInit)
+	const struct CallHooks *hooks = (const struct CallHooks *)GetProcAddress(enhanced, "iw5_call_hooks");
+	if (!table || !identity || !hooks)
 		return Fail("IW5 loader: the enhanced DLL has no compatible redirect table.\r\n");
 
 	const BYTE *dll = (const BYTE *)enhanced;
@@ -295,14 +302,19 @@ static BOOL Install(HMODULE self)
 		return Fail("IW5 loader: invalid enhanced DLL redirect table.\r\n");
 	if (identity->timestamp != timestamp || identity->imageSize != imageSize)
 		return Fail("IW5 loader: the enhanced DLL does not match this executable.\r\n");
-	if (dllSize < sizeof(*engineInit) ||
-	    (ULONG_PTR)engineInit - (ULONG_PTR)dll > dllSize - sizeof(*engineInit) ||
-	    engineInit->rva > imageSize - sizeof(engineInit->original) ||
-	    engineInit->target - (ULONG_PTR)dll >= dllSize || engineInit->original[0] != 0xE8)
-		return Fail("IW5 loader: invalid engine initialization hook.\r\n");
-	for (int b = 0; b < sizeof(engineInit->original); ++b)
-		if (exe[engineInit->rva + b] != engineInit->original[b])
-			return Fail("IW5 loader: the engine initialization call does not match.\r\n");
+	ULONG_PTR hooksOffset = (ULONG_PTR)hooks - (ULONG_PTR)dll;
+	if (dllSize < sizeof(hooks->count) || hooksOffset > dllSize - sizeof(hooks->count) || !hooks->count ||
+	    hooks->count > (dllSize - hooksOffset - sizeof(hooks->count)) / sizeof(struct CallHook))
+		return Fail("IW5 loader: invalid call hook table.\r\n");
+	for (unsigned long long i = 0; i < hooks->count; ++i)
+	{
+		const struct CallHook *h = &hooks->entries[i];
+		if (h->rva > imageSize - sizeof(h->original) || h->target - (ULONG_PTR)dll >= dllSize || h->original[0] != 0xE8)
+			return Fail("IW5 loader: invalid call hook.\r\n");
+		for (int b = 0; b < sizeof(h->original); ++b)
+			if (exe[h->rva + b] != h->original[b])
+				return Fail("IW5 loader: a hooked call does not match this executable.\r\n");
+	}
 
 	// Check every entry before writing any jumps.
 	for (unsigned long long i = 0; i < table->count; ++i)
@@ -330,8 +342,14 @@ static BOOL Install(HMODULE self)
 		LogHex((unsigned long long)(ULONG_PTR)code);
 		Log("\r\n");
 	}
-	if (!InstallEngineInitHook(exe, imageSize, engineInit))
-		return Fail("IW5 loader: could not install the engine initialization hook.\r\n");
+	for (unsigned long long i = 0; i < hooks->count; ++i)
+	{
+		if (!InstallCallHook(exe, imageSize, &hooks->entries[i]))
+			return Fail("IW5 loader: could not install a call hook.\r\n");
+		Log("hooked call ");
+		LogHex((unsigned long long)(ULONG_PTR)(exe + hooks->entries[i].rva));
+		Log("\r\n");
+	}
 	Log("enhanced build active\r\n");
 	if (s_log != INVALID_HANDLE_VALUE)
 		CloseHandle(s_log);

@@ -12,6 +12,7 @@
 // key change, read from the game's own clock (timeGetTime, 1 ms: Sys_Init sets timeBeginPeriod(1)); for anything
 // else, or a key the raw input thread didn't see, the message's time moved onto the game's clock (to about 16 ms).
 // Everything else (bindings, text, menus) still comes from the window's messages as before.
+#include "enhanced/console.h"
 #include "enhanced/raw_input.h"
 
 #include "win32/win_local.h"
@@ -95,6 +96,8 @@ LRESULT WINAPI IN_KeyTimeWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPar
 			time = IN_KeyMessageTime(msg, wParam, time);
 		g_wv.sysMsgTime = time;
 	}
+	if (Con_WndProc(hWnd, msg, wParam, lParam))
+		return 0;  // P0025: the console took it (key presses, characters and clicks while it's open)
 	return CallWindowProcA(s_gameWndProc, hWnd, msg, wParam, lParam);
 }
 
