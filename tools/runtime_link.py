@@ -39,6 +39,12 @@ CALL_HOOKS = [
     # Con_DrawConsole next
     CallHook(0xD489A, 0x2FC8A0, "?UI_RefreshFullscreen@@YAXH@Z", "Enhanced_UI_RefreshFullscreen",
              "enhanced/client_mp/cl_scrn_hook.cpp"),
+    # P0026: Com_ExecStartupConfigs' "exec default_mp.cfg", followed by the enhanced defaults
+    CallHook(0x26C11D, 0x25E800, "?Cbuf_AddText@@YAXHPEBD@Z", "Enhanced_ExecDefaultConfigs",
+             "enhanced/universal/dvar_hooks.cpp"),
+    # P0026: the server command's Dvar_SetFromStringByName (CG_SetClientDvarFromServer inlined), the field of view kept
+    CallHook(0xA6639, 0x3158D0, "?Dvar_SetFromStringByName@@YAXPEBD0@Z", "Enhanced_SetClientDvarFromServer",
+             "enhanced/universal/dvar_hooks.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

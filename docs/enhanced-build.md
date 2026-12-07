@@ -123,6 +123,17 @@ menus, where the reference draws `Con_DrawConsole`. The loader reaches that spot
 `SCR_UpdateFrame` (to `UI_RefreshFullscreen`) at the DLL, the same mechanism as P0014's `Com_Init` hook: the loader
 checks both calls' bytes before changing anything.
 
+**P0026, defaults that stay.** Two things in the game put the old values back. `default_mp.cfg` sets
+`cg_fovscale 1` (the original default, written out) every time your profile loads, before your own config; the
+enhanced defaults are now set again right after it, so your config still wins and a fresh install starts at 1.6. And
+the end of every match sent each player `cg_fovScale` from the server, which the client accepted; the client now keeps
+`cg_fov` and `cg_fovScale` to itself. Values already saved in `config_mp.cfg` stay as they are.
+
+**P0027, `cg_drawFPS`.** The setting existed but its drawing code was left out. `cg_drawFPS 1` shows the frame rate
+over the last half second in the top right corner; `2` adds the lowest and highest frame rate of the last second; `3`
+adds the average and longest frame in milliseconds (where a hitch shows). `cg_drawFPSLabels 0` drops the labels. It
+isn't saved in the config; `seta cg_drawFPS 1` saves it.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

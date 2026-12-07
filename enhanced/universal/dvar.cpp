@@ -10,6 +10,16 @@
 //   (a wider view; the original's is 1, range 0.2 to 2). A default is the dvar's reset value and its value until the
 //   player or a config file sets it; a value already set is kept.
 // A rule applies only to its own name (compared without case, as the game's lookup is) and type.
+//
+// Two things in the game set these dvars after registration, and are kept from undoing the rules (P0026;
+// enhanced/universal/dvar_hooks.cpp):
+// - default_mp.cfg runs default_mp_gamesettings.cfg, whose "set cg_fovscale 1" is the original default written out:
+//   Com_ExecStartupConfigs runs it at startup and at every profile load, before the player's config_mp.cfg. Right
+//   after it, the enhanced defaults are set again (Dvar_EnhancedDefaultCommands), so the player's config still wins
+//   and a player without one gets the enhanced defaults (B0016).
+// - The server may set cg_fov and cg_fovScale on the client (both are on the client's list of dvars a server can set):
+//   the match's end sets cg_fovScale for every player (maps/mp/gametypes/_gamelogic's end of game). They're the
+//   player's own settings here, so the client keeps them (Dvar_IsPlayerOnlySetting; B0017).
 #include "qcommon/dvar.h"
 
 extern "C" unsigned int _tls_index;
@@ -22,11 +32,12 @@ struct EnhancedDefault
 {
 	const char *name;
 	dvarType_t type;
-	float value;  // DVAR_TYPE_BOOL: zero for false
+	float value;       // DVAR_TYPE_BOOL: zero for false
+	const char *text;  // the same value, as a "set" command gives it
 };
 const EnhancedDefault s_enhancedDefaults[] = {
-	{"r_vsync", DVAR_TYPE_BOOL, 0.0f},
-	{"cg_fovScale", DVAR_TYPE_FLOAT, 1.6f},
+	{"r_vsync", DVAR_TYPE_BOOL, 0.0f, "0"},
+	{"cg_fovScale", DVAR_TYPE_FLOAT, 1.6f, "1.6"},
 };
 
 bool SameDvarName(const char *a, const char *b)
@@ -65,6 +76,40 @@ void Dvar_EnhancedRegistration(const char *dvarName, dvarType_t type, unsigned i
 	}
 }
 
+}  // namespace
+
+// "set <name> <value>\n" for each enhanced default.
+const char *Dvar_EnhancedDefaultCommands()
+{
+	static char commands[256];
+	if (!commands[0])
+	{
+		int n = 0;
+		for (const EnhancedDefault &d : s_enhancedDefaults)
+		{
+			const char *parts[] = {"set ", d.name, " ", d.text, "\n"};
+			for (const char *part : parts)
+				for (; *part && n < (int)sizeof(commands) - 1; ++part)
+					commands[n++] = *part;
+		}
+		commands[n] = 0;
+	}
+	return commands;
+}
+
+// The field of view: the player's own (P0023), not the server's to set.
+bool Dvar_IsPlayerOnlySetting(const char *dvarName)
+{
+	if (!dvarName)
+		return false;
+	for (const char *name : s_unlockedFovDvars)
+		if (SameDvarName(dvarName, name))
+			return true;
+	return false;
+}
+
+namespace
+{
 unsigned int *Dvar_ModifiedFlags()
 {
 	unsigned char **tlsArray;

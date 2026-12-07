@@ -219,6 +219,8 @@ jobs:
             sleep 1
             xdotool type --delay 40 'cg_fov'
             xdotool key Return
+            xdotool type --delay 40 'cg_drawfps 3'
+            xdotool key Return
             xdotool type --delay 40 'r_v'
             xdotool key Tab
             sleep 10  # Wine's software rendering is slow: let the frames with the typed lines through

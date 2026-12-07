@@ -9,7 +9,7 @@
   matches.
 - Drawn only while open, with the game's console font and white material, the line being typed included.
 - The loader's second call hook points SCR_UpdateFrame's call to UI_RefreshFullscreen at a function that makes that
-  call and then draws the console.
+  call, then draws cg_drawFPS's counter (P0027) and the console.
 - While it's open, IN_Frame gives the game no mouse movement.
 """
 import struct
@@ -268,17 +268,18 @@ def check_screen_hook(ctx):
     window_imports(ctx)
     hooks = ctx.recon.exports["iw5_call_hooks"]
     count = struct.unpack("<Q", bytes(ctx.m.mu.mem_read(hooks, 8)))[0]
-    assert count == len(CALL_HOOKS) == 2
+    assert count == len(CALL_HOOKS)
     rva, target, original = struct.unpack("<QQ5s3x", bytes(ctx.m.mu.mem_read(hooks + 8 + CALL_HOOK_SIZE,
                                                                              CALL_HOOK_SIZE)))
     site = ctx.original("UI_RefreshFullscreen") - 0x2FC8A0 + 0xD489A
     assert rva == CALL_HOOKS[1].site and target == ctx.enhanced("Enhanced_UI_RefreshFullscreen")
     assert struct.unpack("<Bi", original) == (0xE8, ctx.original("UI_RefreshFullscreen") - (site + 5))
-    observe = dict(DRAW_OBSERVE, UI_RefreshFullscreen="i")
+    observe = dict(DRAW_OBSERVE, UI_RefreshFullscreen="i", CG_DrawFPS="")
     r, _ = run(ctx, target, [0], Console(open=True, text="x"), extra=draw_setup,
-               fakes=dict(DRAW_FAKES, UI_RefreshFullscreen=lambda mu: 0), observe=observe, ret="void")
+               fakes=dict(DRAW_FAKES, UI_RefreshFullscreen=lambda mu: 0, CG_DrawFPS=lambda mu: 0), observe=observe,
+               ret="void")
     names = [c[0] for c in test_mouse.by_name(ctx, r[3], observe)]
-    assert names and names[0] == "UI_RefreshFullscreen" and names.count("UI_RefreshFullscreen") == 1, names
+    assert names[:2] == ["UI_RefreshFullscreen", "CG_DrawFPS"] and names.count("UI_RefreshFullscreen") == 1, names
     assert "R_AddCmdDrawText" in names[1:], "the console isn't drawn after the menus"
 
 

@@ -34,6 +34,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | `cg_fov`/`cg_fovScale` without the cheat flag, archived; `r_vsync` off and `cg_fovScale` 1.6 by default | P0023 | BO2 P0018, P0020 |
 | Key events on the game's clock, to the millisecond | P0024 | BO2 P0004 |
 | An in-game console (the Store build has none) | P0025 | new |
+| Enhanced defaults kept from the default configs; the server can't set the field of view | P0026 | new |
+| `cg_drawFPS` draws again (with frame-time ranges) | P0027 | new |
 
 ## Input
 
