@@ -221,12 +221,12 @@ jobs:
             xdotool key Return
             xdotool type --delay 40 'r_v'
             xdotool key Tab
-            sleep 2
+            sleep 10  # Wine's software rendering is slow: let the frames with the typed lines through
             import -window root "$capture/console.png"
             tesseract "$capture/console.png" stdout --psm 6 2>/dev/null > "$capture/console-ocr.txt" || true
             cat "$capture/console-ocr.txt"
             xdotool key Escape
-            sleep 1
+            sleep 10
             import -window root "$capture/console-closed.png"
           fi
           if kill -0 "$game_pid" 2>/dev/null; then
