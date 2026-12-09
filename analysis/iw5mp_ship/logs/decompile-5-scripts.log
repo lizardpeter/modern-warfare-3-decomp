@@ -1,3 +1,5 @@
-2026-11-27 17:50:18 INFO  Decompile.java> shard 5: 1000 ok, 0 failed, 10s  
-2026-11-27 17:50:25 INFO  Decompile.java> shard 5: 2000 ok, 0 failed, 17s  
-2026-11-27 17:50:27 INFO  Decompile.java> shard 5 done: 2370 ok, 0 failed  
+2026-12-09 21:54:05 INFO  CommitSignatures.java> CommitSignatures pass 1: 478 committed, 0 failed  
+2026-12-09 21:54:08 INFO  CommitSignatures.java> CommitSignatures pass 2: 478 committed, 0 failed  
+2026-12-09 21:54:21 INFO  Decompile.java> shard 5: 1000 ok, 0 failed, 12s  
+2026-12-09 21:54:30 INFO  Decompile.java> shard 5: 2000 ok, 0 failed, 21s  
+2026-12-09 21:54:32 INFO  Decompile.java> shard 5 done: 2370 ok, 0 failed  
