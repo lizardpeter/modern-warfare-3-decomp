@@ -281,7 +281,65 @@ def sound_file(v, a, depth):
     return out
 
 
-SPECIAL = {'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
+def _ints(v, a, n, width, signed=False):
+    fmt = {1: 'b', 2: 'h', 4: 'i'}[width]
+    fmt = fmt if signed else fmt.upper()
+    return list(struct.unpack(f'<{n}{fmt}', v.rd(a, n * width))) if a and n else []
+
+
+def _anim_track(v, a, numframes, frame_bytes, frame_width, small=None):
+    """One delta track (140101720's three kinds, 140101860, 140101900, 140101C80). Header 8 bytes: size (u16) at +0
+    (for translations smallTrans, u8, at +2). size 0: one frame inline at +8. Otherwise the data at +8: for
+    translations mins[3] and size[3] first (+8, +0x14); then the frame pointer, then size + 1 indices (bytes when the
+    animation has fewer than 256 frames, else u16) right after it; the frames, size + 1 of them, where the pointer
+    points."""
+    if not a:
+        return None
+    size = struct.unpack('<H', v.rd(a, 2))[0]
+    out = {'size': size}
+    u = a + 8
+    width = 1 if numframes < 0x100 else 2
+    if small is not None:
+        small_trans = v.rd(a + 2, 1)[0]
+        out['smallTrans'] = small_trans
+        if size == 0:
+            out['frame0'] = list(struct.unpack('<3f', v.rd(u, 12)))
+            return out
+        out['mins'] = list(struct.unpack('<3f', v.rd(u, 12)))
+        out['size3'] = list(struct.unpack('<3f', v.rd(u + 12, 12)))
+        ptr_at = u + 0x18
+        fw = 1 if small_trans else 2
+        out['frames'] = _ints(v, v.u64(ptr_at), 3 * (size + 1), fw)
+    else:
+        if size == 0:
+            out['frame0'] = _ints(v, u, frame_bytes // frame_width, frame_width, True)
+            return out
+        ptr_at = u
+        out['frames'] = _ints(v, v.u64(ptr_at), (size + 1) * frame_bytes // frame_width, frame_width, True)
+    out['indices'] = _ints(v, ptr_at + 8, size + 1, width)
+    return out
+
+
+def xanim_parts(v, a, depth):
+    """XAnimParts: indices are bytes when numframes < 256, else u16 (140101BE0); the delta part's tracks
+    (140101720) are variable-length (_anim_track)."""
+    out = v.plain_struct('XAnimParts', a, depth, skip={'indices', 'deltaPart'})
+    n = out['numframes']
+    p = v.u64(a + 0x70)
+    out['indices'] = _ints(v, p, out['indexCount'], 1 if n < 0x100 else 2) if p else None
+    d = v.u64(a + 0x80)
+    if d:
+        out['deltaPart'] = {
+            'trans': _anim_track(v, v.u64(d), n, 12, 4, small=True),
+            'quat2': _anim_track(v, v.u64(d + 8), n, 4, 2),
+            'quat': _anim_track(v, v.u64(d + 0x10), n, 8, 2),
+        }
+    else:
+        out['deltaPart'] = None
+    return out
+
+
+SPECIAL = {'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
            'MaterialTextureDef': texture_def, 'SoundFile': sound_file}
 
 
