@@ -70,14 +70,21 @@ class Source:
         return self._fetch(rel, start, end)
 
     def _fetch(self, rel, start, end):
-        # curl, not urllib: Cloudflare refuses Python's default client
-        cmd = ["curl", "-fsS", "--retry", "3", "--max-time", "600"]
+        # curl, not urllib: Cloudflare refuses Python's default client. --retry-all-errors: a stream the CDN resets
+        # mid-transfer (curl 92, HTTP/2 INTERNAL_ERROR) is retried like a timeout; a short ranged read is retried too.
+        cmd = ["curl", "-fsS", "--retry", "5", "--retry-all-errors", "--retry-delay", "2", "--max-time", "600"]
         if start or end is not None:
             cmd += ["-r", f"{start}-{'' if end is None else end}"]
-        out = subprocess.run(cmd + [f"{self.url}/{rel}"], capture_output=True)
-        if out.returncode:
-            raise RuntimeError(f"{rel}: {out.stderr.decode(errors='replace').strip()}")
-        return out.stdout
+        want = None if end is None else end - start + 1
+        for attempt in range(3):
+            out = subprocess.run(cmd + [f"{self.url}/{rel}"], capture_output=True)
+            if out.returncode:
+                error = out.stderr.decode(errors='replace').strip()
+            elif want is not None and len(out.stdout) != want:
+                error = f"{len(out.stdout)} bytes of {want}"
+            else:
+                return out.stdout
+        raise RuntimeError(f"{rel}: {error}")
 
 
 def fastfile_data(raw):
