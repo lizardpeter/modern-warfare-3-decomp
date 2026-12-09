@@ -109,9 +109,9 @@ public class CommitSignatures extends GhidraScript {
 				}
 				Address target = effect.getInput(0).getAddress();
 				Function callee = getFunctionAt(target);
-				if (callee == null || returns.contains(callee)
-						|| !currentProgram.getLanguage().getRegister(vn.getAddress(), vn.getSize()).getName()
-							.matches("[RE]AX|AX|AL")) {
+				// the return register only (the symbol is named for the register it was left in; a partial access of
+				// a wider register may have no register of its own size, so the name is what is checked)
+				if (callee == null || returns.contains(callee) || !sym.getName().matches("extraout_([RE]AX|AX|AL)(_\\d+)?")) {
 					continue;
 				}
 				int tx = currentProgram.startTransaction("extraout return");
