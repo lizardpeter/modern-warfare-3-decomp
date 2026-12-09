@@ -241,8 +241,48 @@ class View:
         return [self.value(t, p + i * es, depth - 1, owner=owner) for i in range(n)]
 
 
-# Structs with a union whose member another field chooses, read the way their Store loaders choose it.
-SPECIAL = {}
+# Structs with a union whose member another field chooses, or a variable-length tail, read the way their Store
+# loaders read them.
+def material_technique(v, a, depth):
+    """MaterialTechnique: the header, then passCount passes of MaterialPass right after it (1400FB340)."""
+    out = v.plain_struct('MaterialTechnique', a, depth, skip={'passArray'})
+    es = v.L.sizeof(('struct', 'MaterialPass'))
+    out['passArray'] = [v.struct('MaterialPass', a + 0x10 + i * es, depth) for i in range(out['passCount'])]
+    return out
+
+
+def shader_argument(v, a, depth):
+    """MaterialShaderArgument: type 1 or 8 points at a 16-byte literal (1400FAFF0); any other type keeps a value in
+    the union, read as its first 4 bytes."""
+    out = v.plain_struct('MaterialShaderArgument', a, depth, skip={'u'})
+    if out['type'] in (1, 8):
+        p = v.u64(a + 8)
+        out['u'] = {'literalConst': list(struct.unpack('<4f', v.rd(p, 16))) if p else None}
+    else:
+        out['u'] = {'value': struct.unpack('<I', v.rd(a + 8, 4))[0]}
+    return out
+
+
+def texture_def(v, a, depth):
+    """MaterialTextureDef: semantic 11 is a water map (Load_water_t 140105D30), anything else an image (1400FAB90)."""
+    out = v.plain_struct('MaterialTextureDef', a, depth, skip={'u'})
+    t = ('struct', 'water_t') if out['semantic'] == 11 else ('struct', 'GfxImage')
+    out['u'] = v.pointer(t, v.u64(a + 8), depth, ('MaterialTextureDef', 'u'), a + 8)
+    return out
+
+
+def sound_file(v, a, depth):
+    """SoundFile: type 1 is a loaded sound, anything else a streamed one (1400FCD40)."""
+    out = v.plain_struct('SoundFile', a, depth, skip={'u'})
+    if out['type'] == 1:
+        out['u'] = {'loadSnd': v.pointer(('struct', 'LoadedSound'), v.u64(a + 8), depth, ('SoundFile', 'u'), a + 8)}
+    else:
+        out['u'] = {'streamSnd': v.struct('StreamedSound', a + 8, depth)}
+    return out
+
+
+SPECIAL = {'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
+           'MaterialTextureDef': texture_def, 'SoundFile': sound_file}
 
 
 def load_zone(exe, path, emu=False):

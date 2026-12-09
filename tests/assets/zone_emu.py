@@ -317,11 +317,14 @@ class ZoneEmu:
         def load_stream(mu, a, size, ud):
             start, ptr, n = (mu.reg_read(UC_X86_REG_RCX) & 0xFF, mu.reg_read(UC_X86_REG_RDX),
                              mu.reg_read(UC_X86_REG_R8) & 0xFFFFFFFF)
-            if start and n and n < 0x80000000:
-                self.allocations[ptr] = (n, self.d(G_STREAM_BLOCK))
-                field = self.last_store.get(ptr)
+            if start and n < 0x80000000:
+                # an empty array's pointer is only where the stream was: the next allocation there is not its
+                # (so the store is used up either way)
+                field = self.last_store.pop(ptr, None)
                 if field is not None:
                     self.field_sizes[field] = n
+                if n:
+                    self.allocations[ptr] = (n, self.d(G_STREAM_BLOCK))
         self.mu.hook_add(UC_HOOK_MEM_WRITE, store, begin=BLOCKS, end=HEAP + HEAP_SIZE)
         self.mu.hook_add(UC_HOOK_CODE, load_stream, begin=LOAD_STREAM, end=LOAD_STREAM)
 

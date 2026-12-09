@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PDB = ROOT / 'analysis' / 'iw5mp_xenon' / 'pdb'
+STORE_TYPES = Path(__file__).resolve().parent / 'store_types.h'
 
 # Header and element sizes where the Store differs from the prediction, each from the Store loader that loads it.
 STORE_SIZES = {}
@@ -83,14 +84,25 @@ class Layouts:
         for k, (_, offsets) in STORE_OFFSETS.items():
             self.x64.setdefault(k, {}).update(offsets)
         self.sizes.update({k: v[0] for k, v in STORE_ELEMENT_SIZES.items()})
+        # the Store's own layouts (store_types.h): offsets there are already x64
+        store = {}
+        self._parse(STORE_TYPES, store)
+        for name, (kind, size, members) in store.items():
+            self.raw[name] = (kind, size, members)
+            self.x64[name] = {}
+            for off, text, _ in members:
+                self.x64[name].setdefault(self.decl(text)[0], off)
+            self.sizes[name] = size
+        self.store_types = set(store)
         self._cache = {}
 
-    def _parse(self, path):
+    def _parse(self, path, into=None):
+        into = self.raw if into is None else into
         cur = None
         for line in path.read_text(errors='replace').splitlines():
             m = HEAD.match(line)
             if m:
-                cur = self.raw.setdefault(m.group(2), (m.group(1), int(m.group(3), 16), []))
+                cur = into.setdefault(m.group(2), (m.group(1), int(m.group(3), 16), []))
                 if cur[2]:          # a second definition of the same name (pdb/type-variants.txt): keep the first
                     cur = None
                 continue

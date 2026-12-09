@@ -161,11 +161,13 @@ class ZoneLoad:
 
     def _load_stream(self, M, args):
         start, ptr, size = args[0] & 0xFF, args[1], args[2] & 0xFFFFFFFF
-        if start and size and size < 0x80000000:
-            self.allocations[ptr] = (size, self._r(S.G_STREAM_BLOCK, '<I')[0])
-            field = self.mem.last_store.get(ptr)
+        if start and size < 0x80000000:
+            # an empty array's pointer is only where the stream was: the store is used up either way
+            field = self.mem.last_store.pop(ptr, None)
             if field is not None:
                 self.field_sizes[field] = size
+            if size:
+                self.allocations[ptr] = (size, self._r(S.G_STREAM_BLOCK, '<I')[0])
         return M.func(S.LOAD_STREAM).run(args)
 
     def _link(self, M, args):
