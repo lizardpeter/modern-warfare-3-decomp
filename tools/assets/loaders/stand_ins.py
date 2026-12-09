@@ -1,0 +1,140 @@
+"""Addresses and Python stand-ins shared by tests/assets/zone_emu.py (the Store exe's loaders in Unicorn) and the
+translated loaders. Every address is iw5mp_ship (Store 2.0.3.0); docs/assets/loader-translation.md says how each
+was identified.
+
+Only the functions below are not the game's own code when a zone is loaded:
+
+- READ, DB_LoadXFileData (1400F54F0): copies the next bytes of the inflated zone (the file layer: ReadFileEx through
+  a 256 KB double buffer, the signed-block check and inflate; tools/assets/fastfile.py does that part).
+- LINK_ASSET, DB_LinkXAssetEntry (14010CF50): the game's asset database. The stand-in copies the header (the
+  game's own DB_GetXAssetTypeSize decides the size) into a pool and returns an entry whose +8 is the copy, as the
+  game's does for a new asset. Its per-type post-load callbacks (table at 1418FDBC0, empty until the renderer and
+  sound systems register them) are not run.
+- SL_GET_STRING, SL_GetStringOfSize (140295990): the script string table; returns 1-based indices in the order the
+  strings are added.
+- FIND_ASSET, DB_FindXAssetHeader (14010BEF0): the asset database's lookup by name, for references a zone makes by
+  name (sound aliases: 14030E870). The stand-in returns the header of the asset of that type and name linked
+  earlier in the same load, else null, and records the name as missing (another zone holds it).
+- SKIPPED: functions that only change the calling thread's priority around the asset database lock
+  (Sys_TempPriorityAtLeastNormalBegin/End: GetCurrentThread, GetThreadPriority, SetThreadPriority).
+
+Two dvars are given values. One because the renderer-creation functions the loaders call read it before anything else:
+r_loadForRenderer (registered at 1401D7B1F, default true; "Set to false to disable dx allocations (for dedicated
+server mode)"). With it false each takes its no-renderer path and writes null handles, as a dedicated server does;
+the zone data they are given is the same. r_picmip_water (registered at 1401D77A0, "Picmip level of water maps.")
+is read while a material's water map is loaded (140209180 shrinks it by that many levels); it is given its default,
+0, so water maps stay as the zone stores them.
+"""
+
+IMAGE = 0x140000000
+
+# stream and asset-list globals and functions (DB_LoadXFile 1400F4F30)
+READ = 0x1400F54F0                     # DB_LoadXFileData(void *dst, int size, int)
+LINK_ASSET = 0x14010CF50               # DB_LinkXAssetEntry(XAssetType, XAssetHeader *) -> XAssetEntry *
+SL_GET_STRING = 0x140295990            # SL_GetStringOfSize(const char *, int user, int len, int type) -> index
+INIT_STREAMS = 0x1401110A0             # DB_InitStreams(XZoneMemory *)
+PUSH_STREAM = 0x1401111F0              # DB_PushStreamPos(int block)
+POP_STREAM = 0x1401111B0               # DB_PopStreamPos()
+LOAD_STREAM = 0x140111350              # Load_Stream(bool atStreamStart, void *ptr, int size)
+ALLOC_STREAM_POS_8 = 0x1400F5890       # DB_LoadXFile's position for the asset array (a DB_AllocStreamPos wrapper)
+LOAD_SCRIPT_STRING_LIST = 0x1400FCA10  # Load_ScriptStringList(bool)
+LOAD_XASSET = 0x140102120              # Load_XAsset(bool)
+FIND_ASSET = 0x14010BEF0               # DB_FindXAssetHeader(XAssetType, const char *name, int) -> XAssetHeader
+GET_ASSET_NAME = 0x1400F4750           # DB_GetXAssetName(const XAsset *)
+GET_ASSET_SIZE = 0x1400F4770           # DB_GetXAssetTypeSize(XAssetType)
+G_ASSET_LIST = 0x141287158             # XAssetList * (DB_LoadXFile reads the list into 141206D70)
+G_SCRIPT_STRING_LIST = 0x1412880A0     # varScriptStringList
+G_VAR_XASSET = 0x1412870A8             # varXAsset
+G_BLOCK_POS = 0x1418FDD30              # the nine blocks' stream positions (DB_InitStreams)
+G_STREAM_POS = 0x1418FDD88             # the current stream position
+G_STREAM_BLOCK = 0x1418FDD78           # the current block
+ASSET_LIST = 0x141206D70               # where DB_LoadXFile keeps the XAssetList
+XASSETLIST_SIZE = 0x20
+
+# What the translation runs as decompiled C (tools/assets/loaders/load.py): the generated loaders and the stream and
+# asset-list code around them (1400F4000-140112000), and the functions outside that range the emulated loaders were
+# measured to run (zone_emu.py --coverage on every MP zone; the C runtime thunks are called by name instead).
+TRANSLATED_RANGES = [(0x1400F4000, 0x140112000)]
+TRANSLATED_OUTSIDE = {
+    0x14001DC20,   # an empty function
+    0x1401C1EE0,   # Load_VertexBuffer's buffer creation: no-renderer path (r_loadForRenderer)
+    0x1401DB500,   # the texture creation for an image's loaded data: no-renderer path
+    0x1401E6210,   # pixel shader creation: no-renderer path
+    0x1401E6320,   # vertex shader creation: no-renderer path
+    0x140202610,   # vertex declaration creation: no-renderer path
+    0x140209180,   # a material's water map, shrunk by r_picmip_water (0: unchanged)
+    0x140260250,   # stores a pointer (*p = v)
+    0x140295320,   # SL_GetString: strlen, then SL_GetStringOfSize (a stand-in)
+    0x14030D4E0,   # the sound system's allocation: malloc, then memset
+    0x14030E340,   # memset wrapper
+    0x14030E3D0,   # memcpy wrapper
+    0x14030E870,   # a sound alias by name: Load_XString, then DB_FindXAssetHeader (a stand-in)
+    0x1403597E0,   # loaded sound data copied to the sound system's own buffer
+}
+
+SKIPPED = {
+    0x1402898D0: "Sys_TempPriorityAtLeastNormalBegin: thread priority only",
+    0x140289910: "Sys_TempPriorityEnd: thread priority only",
+}
+# dvar_t *: the current value is at +0x10
+DVARS = {
+    0x14442ECA0: ("r_loadForRenderer", False),
+    0x14442EC00: ("r_picmip_water", 0),     # its default (registered at 1401D77A0): water maps kept at full size
+}
+
+# emulator memory (outside the image)
+STUB = 0x10000000          # import stubs, 16 bytes each
+STACK = 0x20000000
+TEB = 0x21000000
+TLS = 0x21100000
+RET = 0x1000               # return address of an outer call (unmapped page: emu_start stops there first)
+BLOCKS = 0x200000000       # the zone's nine blocks, each at its own 64 KB-aligned address
+POOL = 0x300000000         # asset headers copied by LINK_ASSET, and scratch
+POOL_SIZE = 0x10000000
+HEAP = 0x400000000         # the emulated CRT heap (malloc)
+HEAP_SIZE = 0x40000000
+
+
+SIZE_HANDLERS = 0x1405527D0   # DB_GetXAssetTypeSize's table: one `mov eax, size; ret` per type
+NAME_HANDLERS = 0x1405524F0   # DB_GetXAssetName's table
+# Types with no handler in iw5mp_ship (null in both tables): the Store MP exe cannot load them.
+UNSUPPORTED = {23: "ui_map", 30: "snddriverglobals", 34: "aitype", 35: "mptype", 36: "character",
+               37: "xmodelalias"}
+
+
+def asset_size(emu, typ):
+    """DB_GetXAssetTypeSize, the game's own (1400F4770); None for a type the exe has no handler for."""
+    if emu.q(SIZE_HANDLERS + 8 * typ) == 0:
+        return None
+    return emu.call(GET_ASSET_SIZE, typ) & 0xFFFFFFFF
+
+
+def name_offsets(emu):
+    """Where each type's header keeps its name pointer, read from DB_GetXAssetName's handlers: each is
+    `mov rax, [rcx]; mov rax, [rax + off]; ret` (48 8B 01 48 8B 00 C3 for off 0, 48 8B 01 48 8B 40 off C3)."""
+    out = []
+    for t in range(46):
+        h = emu.q(NAME_HANDLERS + 8 * t)
+        if h == 0:
+            out.append(None)
+            continue
+        code = bytes(emu.mu.mem_read(h, 8))
+        if code[:6] == bytes.fromhex("488b01488b00") and code[6] == 0xC3:
+            out.append(0)
+        elif code[:6] == bytes.fromhex("488b01488b40") and code[7] == 0xC3:
+            out.append(code[6])
+        elif code[:6] == bytes.fromhex("488b01488910"):
+            out.append(None)  # 46's slot: the setter of the table's next entry, not a type
+        else:
+            raise ValueError(f"type {t}: name handler {h:#x} is not a plain field read: {code.hex()}")
+    return out
+
+
+def asset_name(emu, typ, header):
+    """DB_GetXAssetName, the game's own (1400F4750), on an XAsset built in scratch memory."""
+    import struct
+    if emu.q(NAME_HANDLERS + 8 * typ) == 0:
+        return None
+    scratch = POOL
+    emu.mu.mem_write(scratch, struct.pack("<QQ", typ, header))
+    return emu.cstr(emu.call(GET_ASSET_NAME, scratch))

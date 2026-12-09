@@ -69,6 +69,23 @@ jobs:
           git status --porcelain STATUS.md analysis/graph
           git diff --exit-code STATUS.md analysis/graph
 
+  zones:
+    # the Store exe's own loaders, in Unicorn, read MP zones to their end and fill every block (docs/assets/zones.md);
+    # the C compiler the loader translation uses keeps C's switch rules (docs/assets/loader-translation.md)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q pefile unicorn pycparser
+      - name: Compiler switch semantics
+        run: python3 tests/assets/compiler_switch.py
+      - name: Zones load to their end with the Store's loaders
+        run: |
+          python3 tools/fetch_originals.py iw5mp_ship /tmp/originals --only exe
+          python3 tests/assets/test_zones.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+
   reconstruction:
     runs-on: ubuntu-24.04
     steps:

@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Named views of loaded Store assets: the memory the loaders filled, read through the Xbox 360 PDB's types at their
+x64 offsets (layout.py). The memory comes from the Store exe's own loaders in the emulator (tests/assets/zone_emu.py,
+--emu) or from the translated loaders (tools/assets/loaders/load.py).
+
+    python3 tools/assets/view.py <iw5mp_ship.exe> <zone.ff> [--emu] [--type weapon] [--name iw5_m4_mp] [--depth N]
+
+prints JSON, one object per asset. Pointers are followed as the loaders laid the data out:
+
+- how many elements a pointer points at comes from what the loaders loaded for that very field (ZoneLoad.
+  field_sizes: the size of the Load_Stream that followed the store of the field's new value), over the element
+  size; for a pointer the loaders did not load (an alias into earlier data), from the allocation holding it. The
+  layouts are checked against it: a size that is not a whole number of elements means the predicted layout is
+  wrong, and is reported (View.mismatches).
+- a pointer to another asset's header becomes {"asset": type, "name": name}; an asset the zone only names
+  (DB_FindXAssetHeader's placeholder) gets "missing": true.
+- data reached a second time becomes {"ref": "<hex address>"}; `void *` data becomes {"blob": address, "size": n}
+  (View.blob gives the bytes).
+"""
+import bisect
+import json
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'loaders'))
+from layout import Layouts  # noqa: E402
+from zone import ASSET_TYPES  # noqa: E402
+
+# The struct each asset type's header points at (XAssetHeader's members in the Xbox 360 PDB, XAssetType order)
+HEADER_STRUCTS = {
+    'physpreset': 'PhysPreset', 'phys_collmap': 'PhysCollmap', 'xanim': 'XAnimParts', 'xmodelsurfs': 'XModelSurfs',
+    'xmodel': 'XModel', 'material': 'Material', 'pixelshader': 'MaterialPixelShader',
+    'vertexshader': 'MaterialVertexShader', 'vertexdecl': 'MaterialVertexDeclaration',
+    'techset': 'MaterialTechniqueSet', 'image': 'GfxImage', 'sound': 'snd_alias_list_t', 'sndcurve': 'SndCurve',
+    'loaded_sound': 'LoadedSound', 'col_map_mp': 'clipMap_t', 'com_map': 'ComWorld', 'glass_map': 'GlassWorld',
+    'aipaths': 'PathData', 'vehicle_track': 'VehicleTrack', 'map_ents': 'MapEnts', 'fx_map': 'FxWorld',
+    'gfx_map': 'GfxWorld', 'lightdef': 'GfxLightDef', 'font': 'Font_s', 'menufile': 'MenuList', 'menu': 'menuDef_t',
+    'localize': 'LocalizeEntry', 'attachment': 'WeaponAttachment', 'weapon': 'WeaponCompleteDef', 'fx': 'FxEffectDef',
+    'impactfx': 'FxImpactTable', 'surfacefx': 'SurfaceFxTable', 'rawfile': 'RawFile', 'scriptfile': 'ScriptFile',
+    'stringtable': 'StringTable', 'leaderboarddef': 'LeaderboardDef', 'structureddatadef': 'StructuredDataDefSet',
+    'tracer': 'TracerDef', 'vehicle': 'VehicleDef', 'addon_map_ents': 'AddonMapEnts',
+}
+
+
+def type_name(t):
+    k = t[0]
+    if k == 'int':
+        return f"{'' if t[2] else 'u'}int{8 * t[1]}"
+    if k == 'float':
+        return 'float' if t[1] == 4 else 'double'
+    if k == 'ptr':
+        return type_name(t[1]) + '*'
+    if k == 'array':
+        return f'{type_name(t[1])}[{t[2]}]'
+    if k in ('struct', 'enum'):
+        return t[1]
+    return k
+
+
+class View:
+    def __init__(self, zone, layouts=None):
+        self.z, self.L = zone, layouts or Layouts()
+        self.mem = zone.mem
+        self.starts = sorted(zone.allocations)
+        self.headers = {}             # every header the loaders linked, nested ones included (their pool copies)
+        self.list_assets = getattr(zone, 'list_assets', None) or zone.assets
+        for t, h in zone.linked:
+            self.headers.setdefault(h, ASSET_TYPES[t])
+        self.placeholders = {h: (ASSET_TYPES[t], name if isinstance(name, str) else name.decode('latin-1'))
+                             for (t, name), h in zip(zone.missing, zone.missing_headers)}
+        self.mismatches = {}      # (struct, field) -> [allocation size, element size]
+        self.inline_limit = 1 << 16   # arrays larger than this many bytes are described, not read
+        self.seen = set()
+
+    # --- memory ---
+    def rd(self, a, n):
+        return self.mem.read(a, n)
+
+    def u64(self, a):
+        return struct.unpack('<Q', self.rd(a, 8))[0]
+
+    def cstr(self, a):
+        return self.z._cstr(a).decode('latin-1')
+
+    def blob(self, a, n):
+        return self.rd(a, n)
+
+    def allocation(self, p):
+        i = bisect.bisect_right(self.starts, p) - 1
+        if i < 0:
+            return None
+        s = self.starts[i]
+        size, _ = self.z.allocations[s]
+        return (s, size) if p < s + size else None
+
+    # --- assets ---
+    def assets(self, kind=None, name=None):
+        for t, h in self.list_assets:
+            k = ASSET_TYPES[t]
+            if kind and k != kind:
+                continue
+            st = HEADER_STRUCTS.get(k)
+            n = self.asset_name(k, h)
+            if name and n != name:
+                continue
+            yield k, n, h, st
+
+    def asset_name(self, kind, h):
+        """The asset's name where DB_GetXAssetName (1400F4750) reads it: each type's handler reads one pointer field
+        of the header (stand_ins.name_offsets)."""
+        if not h or kind not in HEADER_STRUCTS:
+            return None
+        if getattr(self.z, 'name_at', None) is not None:
+            off = self.z.name_at[ASSET_TYPES.index(kind)]
+            if off is None:
+                return None
+            p = self.u64(h + off)
+            return self.cstr(p) if p else None
+        name, a = HEADER_STRUCTS[kind], h
+        for _ in range(4):
+            s = self.L.struct(name)
+            if not s.fields:
+                return None
+            f = next((f for f in s.fields if f.type == ('ptr', ('int', 1, True))), None)
+            if f is not None:
+                p = self.u64(a + f.offset)
+                return self.cstr(p) if p else None
+            first = s.fields[0]
+            if first.type[0] != 'struct' or first.offset != 0:
+                return None
+            name = first.type[1]
+        return None
+
+    def asset(self, kind, h, depth=64):
+        self.seen = {(h, ('struct', HEADER_STRUCTS[kind]))}
+        return self.value(('struct', HEADER_STRUCTS[kind]), h, depth, root=True)
+
+    # --- values ---
+    def elements(self, t, p, n, depth=64):
+        """The n elements of type t at p (for an array the views describe instead of reading)."""
+        es = self.L.sizeof(t)
+        for i in range(n):
+            yield self.value(t, p + i * es, depth)
+
+    def value(self, t, a, depth, root=False, owner=None):
+        k = t[0]
+        if k == 'int':
+            return int.from_bytes(self.rd(a, t[1]), 'little', signed=t[2])
+        if k == 'enum':
+            return int.from_bytes(self.rd(a, t[2]), 'little', signed=True)
+        if k == 'bool':
+            return self.rd(a, 1)[0] != 0
+        if k == 'float':
+            return struct.unpack('<f' if t[1] == 4 else '<d', self.rd(a, t[1]))[0]
+        if k == 'array':
+            es = self.L.sizeof(t[1])
+            if t[1] == ('int', 1, True):           # char[n]: a string
+                raw = self.rd(a, t[2])
+                return raw.split(b'\0', 1)[0].decode('latin-1')
+            return [self.value(t[1], a + i * es, depth, owner=owner) for i in range(t[2])]
+        if k == 'struct':
+            return self.struct(t[1], a, depth)
+        if k == 'ptr':
+            return self.pointer(t[1], self.u64(a), depth, owner, a)
+        return None
+
+    def struct(self, name, a, depth):
+        special = SPECIAL.get(name)
+        if special is not None:
+            return special(self, a, depth)
+        if name not in self.L.raw:
+            return {'bytes': self.rd(a, self.L.sizeof(('struct', name))).hex()}
+        return self.plain_struct(name, a, depth)
+
+    def plain_struct(self, name, a, depth, skip=()):
+        s = self.L.struct(name)
+        if not s.fields:
+            return {'bytes': self.rd(a, s.size).hex(), 'layout': 'unknown'}
+        if s.kind == 'union':
+            whole = [f for f in s.fields if f.offset == 0 and self.L.sizeof(f.type) == s.size]
+            f = (whole or s.fields)[0]
+            return self.value(f.type, a + f.offset, depth, owner=(name, f.name))
+        out, done = {}, set()
+        for f in s.fields:
+            if f.name in skip:
+                continue
+            if f.bits:
+                word = int.from_bytes(self.rd(a + f.offset, 4), 'little')
+                out[f.name] = (word >> f.bits[0]) & ((1 << f.bits[1]) - 1)
+                continue
+            if f.offset in done and f.type[0] == 'ptr':
+                continue                            # an anonymous union's other name for the same pointer
+            done.add(f.offset)
+            out[f.name] = self.value(f.type, a + f.offset, depth, owner=(name, f.name))
+        return out
+
+    def pointer(self, t, p, depth, owner, at=None):
+        if p == 0:
+            return None
+        if t == ('int', 1, True):
+            return self.cstr(p)
+        if p in self.headers:
+            kind = self.headers[p]
+            return {'asset': kind, 'name': self.asset_name(kind, p)}
+        if p in self.placeholders:
+            kind, name = self.placeholders[p]
+            return {'asset': kind, 'name': name, 'missing': True}
+        # how much the loaders loaded for this field; else the allocation that starts or holds p
+        size = self.z.field_sizes.get(at)
+        if size is None:
+            al = self.allocation(p)
+            if al is None:
+                return {'unresolved': f'{p:X}'}
+            size = al[0] + al[1] - p
+            exact = False          # an alias: the count is a guess, so it checks nothing
+        else:
+            exact = True
+        if size == 0:
+            return []               # an empty array: its pointer is just where the stream was
+        es = self.L.sizeof(t)
+        # data reached a second time is a reference; keyed by type too, since a struct and its first field share
+        # an address
+        key = (p, t)
+        if key in self.seen:
+            return {'ref': f'{p:X}'}
+        self.seen.add(key)
+        if t[0] == 'void' or t == ('int', 1, False) and size > 4096:
+            return {'blob': f'{p:X}', 'size': size}
+        if es == 0:
+            return {'blob': f'{p:X}', 'size': size, 'type': str(t)}
+        n = size // es
+        if exact and size % es and owner:
+            self.mismatches.setdefault(owner, [size, es])
+        if depth <= 0 or n * es > self.inline_limit:
+            # large arrays (vertices, indices, lightmaps) stay in memory: View.elements(t, p, n) reads them
+            return {'at': f'{p:X}', 'count': n, 'type': type_name(t)}
+        if n == 1:
+            return self.value(t, p, depth - 1, owner=owner)
+        return [self.value(t, p + i * es, depth - 1, owner=owner) for i in range(n)]
+
+
+# Structs with a union whose member another field chooses, read the way their Store loaders choose it.
+SPECIAL = {}
+
+
+def load_zone(exe, path, emu=False):
+    import fastfile
+    _, data = fastfile.read_zone(Path(path).read_bytes())
+    if emu:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tests' / 'assets'))
+        import zone_emu
+        z = zone_emu.ZoneEmu(exe, data)
+        z.track_fields()
+        z.load()
+        return z
+    import load
+    return load.ZoneLoad(data, load.image(exe)).run()
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('exe')
+    ap.add_argument('zone')
+    ap.add_argument('--emu', action='store_true', help="the Store exe's own loaders in the emulator")
+    ap.add_argument('--type')
+    ap.add_argument('--name')
+    ap.add_argument('--depth', type=int, default=64)
+    a = ap.parse_args()
+    v = View(load_zone(a.exe, a.zone, a.emu))
+    for kind, name, h, st in v.assets(a.type, a.name):
+        if st is None:
+            continue
+        print(json.dumps({'type': kind, 'name': name, 'data': v.asset(kind, h, a.depth)}, default=str))
+    for (s, f), (size, es) in sorted(v.mismatches.items()):
+        print(f'layout mismatch: {s}.{f}: allocation of {size} bytes, element {es}', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    main()

@@ -10,6 +10,10 @@ on:
         description: "Space-separated build ids (empty: those with analyze = true in target.toml)"
         required: false
         default: ""
+      reuse_project:
+        description: "Decompile again from the committed Ghidra project (analysis/<build>/ghidra) instead of analysing anew"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -56,7 +60,7 @@ jobs:
     # PDB/MAP tables for builds that have them. Runs here rather than on a workstation: resymc needs more memory
     # than 8 GB for a full PDB. Xbox 360 builds are unpacked from their XEX by fetch_originals.py first. The analyze job applies locals.tsv; publish commits the tables.
     needs: setup
-    if: ${{ needs.setup.outputs.builds != '[]' }}
+    if: ${{ needs.setup.outputs.builds != '[]' && github.event.inputs.reuse_project != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -136,10 +140,23 @@ jobs:
           tools/ghidra/patch_ghidra.sh /opt/ghidra "$GHIDRA_TAG"
           # the Xbox 360 language (PowerPC:BE:64:Xenon-32addr: AltiVec + VMX128), tested by xenon-language.yml
           python3 tools/ghidra/xenon/build_language.py /opt/ghidra
+      - name: Restore the committed project
+        if: github.event.inputs.reuse_project == 'true'
+        # the analysis committed by an earlier run: its saved project and exports, as the analyze step leaves them
+        run: |
+          g=analysis/${{ matrix.build }}/ghidra
+          ls $g/project.tar.gz.part-* >/dev/null || { echo "::error::no committed project for ${{ matrix.build }}"; exit 1; }
+          mkdir -p /tmp/raw
+          cat $g/project.tar.gz.part-* > /tmp/raw/project.tar.gz
+          echo "$(cat $g/project.tar.gz.sha256)  /tmp/raw/project.tar.gz" | sha256sum -c
+          for f in functions.tsv callgraph.tsv symbols.tsv strings.tsv types.h; do [ -f $g/$f ] && cp $g/$f /tmp/raw/; done
+          ls -la /tmp/raw
       - uses: actions/download-artifact@v4
+        if: github.event.inputs.reuse_project != 'true'
         continue-on-error: true  # builds without a PDB have none
         with: { name: "symbols-${{ matrix.build }}", path: "analysis/${{ matrix.build }}" }
       - name: Fetch originals
+        if: github.event.inputs.reuse_project != 'true'
         # Xbox 360 builds: fetched as XEX, unpacked to the original PE and checked against unpacked_sha256
         # a blind build (ghidra_pdb = false) gets its exe only: Ghidra's PDB analyzer searches the import folder by
         # the CodeView name on its own, so a PDB fetched beside the exe would be loaded anyway
@@ -153,6 +170,7 @@ jobs:
           fi
           ls -l /tmp/in
       - name: Analyze (with the original PDB when the build has one) and export
+        if: github.event.inputs.reuse_project != 'true'
         timeout-minutes: 330  # a Ghidra that hit an error can hang instead of exiting; a full PDB takes hours of type rebuilding
         run: |
           mkdir -p /tmp/proj /tmp/raw
@@ -238,9 +256,14 @@ jobs:
           if [ ! -s /tmp/raw/project.tar.gz ]; then echo "::error::no analysed project for ${{ matrix.build }}"; exit 1; fi
           mkdir -p /tmp/proj /tmp/out
           tar -C /tmp/proj -xzf /tmp/raw/project.tar.gz
+          # functions whose signatures are committed first, so calls to them keep every argument (target.toml
+          # commit_signatures: the Store zone loaders, docs/assets/loader-translation.md)
+          sig=$(python3 -c "import tomllib; b=[b for b in tomllib.load(open('target.toml','rb'))['build'] if b['id']=='${{ matrix.build }}'][0]; print(' '.join(f\"{r['start']} {r['end']}\" for r in b.get('commit_signatures', [])))")
+          pre=(); [ -n "$sig" ] && pre=(-postScript CommitSignatures.java 2 $sig)
           /opt/ghidra/support/analyzeHeadless /tmp/proj iw5 \
             -process ${{ matrix.build }}.exe -noanalysis -readOnly \
             -scriptPath tools/ghidra \
+            "${pre[@]}" \
             -postScript Decompile.java /tmp/out/decomp-${{ matrix.shard }}.jsonl ${{ matrix.shard }} $SHARDS 90 \
             -log /tmp/out/decompile-${{ matrix.shard }}.log -scriptlog /tmp/out/decompile-${{ matrix.shard }}-scripts.log
       - uses: actions/upload-artifact@v4

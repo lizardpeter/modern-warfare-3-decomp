@@ -163,7 +163,12 @@ def main():
             head = f"// {va}  {g['name']}  ({where})\n"
             d = decomp.get(va)
             if d is not None:
-                c_parts.append(head + (d.get("c") or f"// decompile failed: {d.get('error', '')}\n"))
+                # the decompiler's type for each global the function uses, and the element size of each pointer
+                # addition on a global (Decompile.java "globals" / "ptradd"); the loader translation reads them
+                gl = "".join(f"// global {g_[0]} {g_[1] or '-'} {g_[2] or '-'} {g_[3] or '-'} ({g_[4]})\n"
+                             for g_ in d.get("globals", []))
+                gl += "".join(f"// ptradd {k} {a} {i} {es}\n" for k, a, i, es in d.get("ptradd", []))
+                c_parts.append(head + gl + (d.get("c") or f"// decompile failed: {d.get('error', '')}\n"))
             if va in disasm:
                 a_parts.append(f"; {va}  {g['name']}  ({where})\n" + disasm[va])
         for sub, parts, ext in (("pseudocode", c_parts, ".c"), ("disasm", a_parts, ".asm")):

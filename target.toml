@@ -42,6 +42,26 @@ pdb_path = 'C:\trees\iw5\game\pc\iw5mp_ship.pdb'
 pdb_guid = "87D8A969-D935-4594-85D8-FE14A51C3CFE"
 pdb_age = 72
 exe = { key = "mw3/DUMP/iw5mp_ship.exe", sha256 = "62ed2611dc422b9c0667d5ed390a79ee3d0e79fb88ee6a7ffa6bf638aa352a95" }
+# Signatures committed before decompiling (tools/ghidra/CommitSignatures.java): the zone loaders and the stream code
+# around them, and the functions outside that range they were measured to run (tools/assets/loaders/stand_ins.py
+# TRANSLATED_*), so every call in them keeps its arguments (docs/assets/loader-translation.md).
+commit_signatures = [
+  { start = "1400F4000", end = "140112000" },
+  { start = "14001DC20", end = "14001DC23" },
+  { start = "1401C1EE0", end = "1401C1F56" },
+  { start = "1401DB500", end = "1401DB87F" },
+  { start = "1401E6210", end = "1401E6316" },
+  { start = "1401E6320", end = "1401E6447" },
+  { start = "140202610", end = "140202847" },
+  { start = "140209180", end = "140209344" },
+  { start = "140260250", end = "140260254" },
+  { start = "140295320", end = "14029534A" },
+  { start = "14030D4E0", end = "14030D52E" },
+  { start = "14030E340", end = "14030E345" },
+  { start = "14030E3D0", end = "14030E3D5" },
+  { start = "14030E870", end = "14030E8B2" },
+  { start = "1403597E0", end = "140359815" },
+]
 
 [[build]]
 id = "iw5sp_ship"
