@@ -12,6 +12,7 @@
 // key change, read from the game's own clock (timeGetTime, 1 ms: Sys_Init sets timeBeginPeriod(1)); for anything
 // else, or a key the raw input thread didn't see, the message's time moved onto the game's clock (to about 16 ms).
 // Everything else (bindings, text, menus) still comes from the window's messages as before.
+#include "enhanced/clock.h"
 #include "enhanced/console.h"
 #include "enhanced/raw_input.h"
 
@@ -20,9 +21,6 @@
 #define IW5_SOURCE "win32/win_shared.cpp"
 #include "iw5_static.h"
 
-// win32/win_shared.cpp: Sys_Milliseconds' base, and whether it's set (records/names.tsv)
-extern int sys_timeBase;
-IW5_STATIC int sys_timeInitialized IW5_AT("Sys_Milliseconds", "initialized");
 
 // A raw key change: per virtual key, a ring the raw input thread fills and the window procedure empties in order.
 struct KeyTransition
@@ -38,13 +36,11 @@ static unsigned char s_keyTail[256];  // written by the game's window thread
 static HWND s_timedWindow;
 static WNDPROC s_gameWndProc;
 
-// The game's clock (Sys_Milliseconds) without its side effect: false until the game has set it up.
+// The game's clock (Sys_Milliseconds) without its side effect: false until the game has set it up. P0032's clock: the
+// performance counter's milliseconds, the same as the game's.
 static bool IN_GameMilliseconds(int *ms)
 {
-	if (!sys_timeInitialized)
-		return false;
-	*ms = (int)(timeGetTime() - (DWORD)sys_timeBase);
-	return true;
+	return Sys_MillisecondsIfStarted(ms);
 }
 
 void IN_RawKeyAdd(const RAWKEYBOARD *key)

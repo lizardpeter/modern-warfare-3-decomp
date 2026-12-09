@@ -105,11 +105,11 @@ def inputs():
 
 CASES = [
     {"name": "R_SyncGpu", "ret": "void", "builds": ["iw5mp_ship"],
-     "fakes": {"R_CheckLostDevice": lambda mu: mu.mem_read(ANSWERS, 1)[0], "sub_14033CFE0": clock,
+     "fakes": {"R_CheckLostDevice": lambda mu: mu.mem_read(ANSWERS, 1)[0], "Sys_Milliseconds": clock,
                "sub_1401E04D0": advance_gpu, "Sys_IsRendererReady2": lambda mu: mu.mem_read(ANSWERS + 1, 1)[0],
                "CL_UpdateSound": lambda mu: 0, "R_ProcessWorkerCmdsWithTimeout": lambda mu: 0,
                "R_FinishGpuSync": callback},
-     "observe": {"R_CheckLostDevice": "", "sub_14033CFE0": "", "sub_1401E04D0": "", "Sys_IsRendererReady2": "",
+     "observe": {"R_CheckLostDevice": "", "Sys_Milliseconds": "", "sub_1401E04D0": "", "Sys_IsRendererReady2": "",
                  "CL_UpdateSound": "", "R_ProcessWorkerCmdsWithTimeout": "qi", "R_FinishGpuSync": "q"},
      "imports": {"kernel32.dll!Sleep": (lambda m, mu: None, 0)},
      "inputs": inputs()},

@@ -143,6 +143,15 @@ rates (often the monitor's own) were missing from the resolution and refresh-rat
 below 640x480 take no room, and if more than 256 are left the monitor's own size is kept first, then the highest
 rates. There's no cap at 240 Hz: any rate the driver lists is offered.
 
+**P0032, a microsecond clock and fractional render time.** The game counted time in whole milliseconds, so at 333
+fps a frame lasts 3 ms one time and 2 or 4 the next while the screen shows it for 3.003 ms: other players and the
+world moved in uneven steps, the judder that grows with the frame rate. `Sys_Milliseconds` now reads the performance
+counter (whole milliseconds as before, from one base, so nothing that counts in them changes), and each frame the
+client also keeps the time in microseconds. Other players, vehicles and moving objects are drawn at that exact time
+between snapshots, so each frame moves them by the frame's real length. When the server nudges the client's clock by
+a millisecond or two, the difference is spread over the next snapshot interval instead of showing as a hop; larger
+resets still jump. Your own view is the next step (B0027).
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

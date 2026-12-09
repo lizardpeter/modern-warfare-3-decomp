@@ -846,6 +846,7 @@
 {"path": "client_demo/cl_demo_ui.cpp", "subsystem": "client_demo"}
 {"path": "client_demo/cl_demo_version.cpp", "subsystem": "client_demo"}
 {"path": "client_mp/cl_cgame_mp.cpp", "subsystem": "client_mp"}
+{"path": "client_mp/cl_demo.cpp", "subsystem": "client_mp"}
 {"path": "client_mp/cl_input.cpp", "subsystem": "client_mp"}
 {"path": "client_mp/cl_main_mp.cpp", "subsystem": "client_mp"}
 {"path": "client_mp/cl_main_xenon_mp.cpp", "subsystem": "client_mp"}

@@ -1,7 +1,8 @@
 """P0024 (B0013, B0014): key events on the game's clock, timed by the raw input thread; from
 black-ops-2-decomp's tests/enhanced/test_keytime.py (P0004).
 
-- IN_RawKeyAdd records a key's change with the game's time (timeGetTime - sys_timeBase) in the key's ring; no key,
+- IN_RawKeyAdd records a key's change with the game's time (P0032's clock: the performance counter since its base) in
+  the key's ring; no key,
   the escape-sequence prefix key, a full ring and a game clock not yet set up record nothing.
 - The subclassed window procedure sets g_wv.sysMsgTime on the game's clock before calling the game's: a key message
   takes the first raw change of that key in the same direction within 250 ms of its own time, dropping changes
@@ -58,7 +59,12 @@ def clock_imports(ctx):
             x86.UC_X86_REG_RCX, x86.UC_X86_REG_RDX, x86.UC_X86_REG_R8)]))
         ret(mu, STATE.get("previous", 0x1111))
 
+    def qpc(m, mu):
+        mu.mem_write(mu.reg_read(x86.UC_X86_REG_RCX), struct.pack("<q", STATE["timeGetTime"]))
+        ret(mu, 1)
+
     ctx.imports({"winmm.dll!timeGetTime": (lambda m, mu: ret(mu, STATE["timeGetTime"]), 0),
+                 "kernel32.dll!QueryPerformanceCounter": (qpc, 0),
                  "kernel32.dll!GetTickCount": (lambda m, mu: ret(mu, STATE["tick"]), 0),
                  "user32.dll!GetMessageTime": (lambda m, mu: ret(mu, STATE["msgTime"]), 0),
                  "user32.dll!CallWindowProcA": (call_window_proc, 0),
@@ -71,8 +77,13 @@ def ring_layout(ctx):
 
 
 def clock(w, base=1000, init=1):
+    """The game's clock started at `base`: the original's base and flag, and P0032's counter clock (a 1 kHz counter
+    read as STATE["timeGetTime"], so the game's time is that minus base in both)."""
     w.write(SYS_TIME_BASE, struct.pack("<i", base))
     w.write(SYS_TIME_INIT, struct.pack("<i", init))
+    w.write(dll_static("s_clockState"), struct.pack("<q", 2))
+    w.write(dll_static("s_clockFrequency"), struct.pack("<q", 1000))
+    w.write(dll_static("s_clockBase"), struct.pack("<q", base))
 
 
 def ring_setup(ctx, vk, entries, tail=0, base=1000, init=1, extra=None):

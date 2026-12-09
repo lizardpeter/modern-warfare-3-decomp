@@ -16,7 +16,7 @@ extern double msecPerRawTimerTick;
 
 typedef int (*WorkCallback)(unsigned long long deadlineTsc);
 
-extern unsigned int sub_14033CFE0();  // Sys_Milliseconds
+extern unsigned int Sys_Milliseconds();
 bool R_CheckLostDevice();
 void sub_1401E04D0();                 // advances g_gpuSwapFrame past the frames whose event queries have signalled
 int Sys_IsRendererReady2();

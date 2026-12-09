@@ -27,7 +27,7 @@ void R_SyncGpu(WorkCallback workCallback)
 	Sleep(1);
 	if (!R_CheckLostDevice())
 		return;
-	int beginTime = (int)sub_14033CFE0();
+	int beginTime = (int)Sys_Milliseconds();
 	if (g_sceneUpdateSound)
 	{
 		sub_1401E04D0();
@@ -47,7 +47,7 @@ void R_SyncGpu(WorkCallback workCallback)
 		} while (workCallback(R_TscDeadline()));
 	}
 	R_ProcessWorkerCmdsWithTimeout(R_FinishGpuSync, 1);
-	int now = (int)sub_14033CFE0();
+	int now = (int)Sys_Milliseconds();
 	int wait = g_maxFpsWaitTime - now + beginTime;
 	g_maxFpsWaitTime = 0;
 	if (wait < 0)
@@ -71,7 +71,7 @@ void R_SyncGpu(WorkCallback workCallback)
 	g_waitRendererTime = wait + now;
 	if (workCallback)
 	{
-		while ((int)(sub_14033CFE0() - g_waitRendererTime) < 0)
+		while ((int)(Sys_Milliseconds() - g_waitRendererTime) < 0)
 		{
 			if (!workCallback(R_TscDeadline()))
 				break;

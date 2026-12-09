@@ -11,7 +11,7 @@ DVAR = OBJECTS + 0x100
 FIX = OBJECTS + 0x600
 SPECS = [
     ("sub_1400B4EF0", ""), ("sub_14026D800", ""), ("sub_1400D75F0", ""),
-    ("sub_14033CFE0", ""), ("sub_140338740", "i"), ("sub_14027D960", ""),
+    ("Sys_Milliseconds", ""), ("sub_140338740", "i"), ("sub_14027D960", ""),
     ("dwGetLogOnStatus", "i"), ("sub_14011B110", "i"), ("sub_1400D7440", ""),
     ("sub_14011AE30", "i"), ("sub_140054890", ""), ("sub_1400D74F0", ""),
 ]

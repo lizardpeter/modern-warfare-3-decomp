@@ -68,7 +68,13 @@ struct clientActive_t
 	bool usingAds;
 	int timeoutcount;
 	playerState_s ps;  // snap.ps
-	char unknown18[0x3420 - 0x18];
+	char unknown18[0x331C - 0x18];
+	int snapServerTime;   // snap.serverTime: the newest snapshot's (CL_SetCGameTime reads 140E2208C)
+	char unknown3320[0x3358 - 0x3320];
+	int serverTime;       // the client's game time: the usercmds' and cg.time's (CL_SetCGameTime sets 140E220C8)
+	int unknown335C;
+	int serverTimeDelta;  // serverTime - cls.realtime as CL_SetCGameTime keeps it (140E220D0)
+	char unknown3364[0x3420 - 0x3364];
 	int mouseDx[2];
 	int mouseDy[2];
 	int mouseIndex;
@@ -80,6 +86,7 @@ struct clientActive_t
 	float clViewangles[3];
 };
 static_assert(__builtin_offsetof(clientActive_t, ps) == 0x8, "clientActive_t::snap.ps (Store layout)");
+static_assert(__builtin_offsetof(clientActive_t, serverTime) == 0x3358, "clientActive_t::serverTime (Store 140E220C8)");
 static_assert(__builtin_offsetof(clientActive_t, mouseDx) == 0x3420, "clientActive_t::mouseDx (Store layout)");
 static_assert(__builtin_offsetof(clientActive_t, mouseIndex) == 0x3430, "clientActive_t::mouseIndex (Store layout)");
 static_assert(__builtin_offsetof(clientActive_t, cgameFOVSensitivityScale) == 0x3450,
@@ -109,7 +116,11 @@ struct clientStatic_t
 	char unknown10C[0x114 - 0x10C];
 	int uiStarted;
 	int frametime;
-	char unknown11C[0x168 - 0x11C];
+	float frametime_base;
+	int realtime;
+	bool gpuSyncedPrevFrame;     // R_SyncGpu already ran this frame (CL_RunOncePerClientFrame skips it once)
+	bool inputUpdatedPrevFrame;  // IN_Frame already ran this frame
+	char unknown126[0x168 - 0x126];
 	Material *whiteMaterial;    // CL_InitRenderer (1400CE4F0): Material_RegisterHandle("white", 3)
 	Material *consoleMaterial;  // "console"
 	Font_s *consoleFont;        // R_RegisterFont("fonts/consoleFont", 3)
@@ -123,6 +134,8 @@ struct clientStatic_t
 static_assert(__builtin_offsetof(clientStatic_t, displayWidth) == 0x188, "clientStatic_t::vidConfig (Store layout)");
 static_assert(__builtin_offsetof(clientStatic_t, windowWidth) == 0x19C, "clientStatic_t::vidConfig (Store layout)");
 static_assert(__builtin_offsetof(clientStatic_t, frametime) == 0x118, "clientStatic_t::frametime (Store layout)");
+static_assert(__builtin_offsetof(clientStatic_t, realtime) == 0x120, "clientStatic_t::realtime (Store 141128E30)");
+static_assert(__builtin_offsetof(clientStatic_t, gpuSyncedPrevFrame) == 0x124, "clientStatic_t::gpuSyncedPrevFrame");
 static_assert(__builtin_offsetof(clientStatic_t, rendererStarted) == 0x108, "clientStatic_t::rendererStarted (Store)");
 static_assert(__builtin_offsetof(clientStatic_t, consoleFont) == 0x178, "clientStatic_t::consoleFont (Store layout)");
 extern clientStatic_t cls;

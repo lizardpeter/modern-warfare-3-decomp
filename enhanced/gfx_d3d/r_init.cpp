@@ -89,7 +89,7 @@ static long long s_deadline;  // this frame's start on the counter, for R_Finish
 
 static bool R_MillisecondWaitDone()
 {
-	return (int)(sub_14033CFE0() - g_waitRendererTime) >= 0;
+	return (int)(Sys_Milliseconds() - g_waitRendererTime) >= 0;
 }
 
 // R_ProcessWorkerCmdsWithTimeout's test while the frame waits: done once both the millisecond wait and the cadence
@@ -97,7 +97,7 @@ static bool R_MillisecondWaitDone()
 static int R_FinishCoarseWait()
 {
 	long long twoMs = s_qpcFrequency / 500;
-	if ((int)(sub_14033CFE0() - g_waitRendererTime) < -2)
+	if ((int)(Sys_Milliseconds() - g_waitRendererTime) < -2)
 		return 0;
 	return s_deadline - R_Qpc() <= twoMs;
 }
@@ -114,7 +114,7 @@ void R_SyncGpu(WorkCallback workCallback)
 		s_qpcFrequency = frequency.QuadPart;
 		s_frameTimer = CreateWaitableTimerExW(0, 0, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
 	}
-	int beginTime = (int)sub_14033CFE0();
+	int beginTime = (int)Sys_Milliseconds();
 	if (g_sceneUpdateSound)
 	{
 		sub_1401E04D0();
@@ -134,7 +134,7 @@ void R_SyncGpu(WorkCallback workCallback)
 		} while (workCallback(R_TscDeadline()));
 	}
 	R_ProcessWorkerCmdsWithTimeout(R_FinishGpuSync, 1);
-	int now = (int)sub_14033CFE0();
+	int now = (int)Sys_Milliseconds();
 	int wait = g_maxFpsWaitTime - now + beginTime;
 	g_maxFpsWaitTime = 0;
 	if (wait < 0)
@@ -158,7 +158,7 @@ void R_SyncGpu(WorkCallback workCallback)
 	g_waitRendererTime = wait + now;
 	if (workCallback)
 	{
-		while ((int)(sub_14033CFE0() - g_waitRendererTime) < 0)
+		while ((int)(Sys_Milliseconds() - g_waitRendererTime) < 0)
 		{
 			if (!workCallback(R_TscDeadline()))
 				break;

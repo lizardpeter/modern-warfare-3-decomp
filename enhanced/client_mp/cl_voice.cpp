@@ -9,7 +9,7 @@
 #include "qcommon/dvar.h"
 #include "win32/win_voice.h"
 
-extern unsigned int sub_14033CFE0();  // Sys_Milliseconds
+extern unsigned int Sys_Milliseconds();
 void CL_WriteVoicePacket(int localClientNum);
 
 // Store 1400D7350
@@ -23,12 +23,12 @@ int Client_SendVoiceData(int dataLen, const unsigned char *data)
 		memcpy(vc->voicePackets[vc->voicePacketCount].data, data, dataLen);
 		vc->voicePackets[vc->voicePacketCount].dataSize = dataLen;
 		++vc->voicePacketCount;
-		if (((int)(sub_14033CFE0() - vc->voicePacketLastTransmit) > 199 || vc->voicePacketCount > 9)
+		if (((int)(Sys_Milliseconds() - vc->voicePacketLastTransmit) > 199 || vc->voicePacketCount > 9)
 		    && vc->voicePacketCount > 0)
 		{
 			CL_WriteVoicePacket(0);
 			vc->voicePacketCount = 0;
-			vc->voicePacketLastTransmit = sub_14033CFE0();
+			vc->voicePacketLastTransmit = Sys_Milliseconds();
 		}
 	}
 	return dataLen;

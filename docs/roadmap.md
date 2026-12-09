@@ -59,7 +59,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 ## Frame rate
 
 - **A high-resolution game clock** (Ghosts P0026: `Sys_Milliseconds` from the performance counter, fractional render
-  time): not started. The cap is precise (P0022), but the game still counts whole milliseconds.
+  time): P0032 for the clock and other entities. The own view (`CG_CalcViewValues`' predicted origin, stepped forward
+  by its velocity times the render offset) is next; then B0027 is fixed.
 - **Frame-rate-independent simulation**: fixed 5 ms usercmds and a 5 ms cgame tick loop with a presentation pass
   (Ghosts P0014-P0017, P0027, P0028): not started. File each frame-time dependency in `records/bugs.tsv`
   (`precision`/`limit`) as found.

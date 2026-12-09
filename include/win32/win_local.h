@@ -40,3 +40,8 @@ bool Dvar_GetBool(const char *dvarName);
 
 void IN_ShowSystemCursor(int show);
 void IN_Frame();
+
+// The game's clock (win32/win_shared.cpp): milliseconds since its first read
+extern int sys_timeBase;                       // timeGetTime() at the first read
+extern unsigned long long sys_counterBase;     // the time-stamp counter at the first read
+unsigned int Sys_Milliseconds();  // its "initialized" flag is a static of its own (148A8CD5C)

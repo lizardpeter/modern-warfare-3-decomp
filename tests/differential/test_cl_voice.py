@@ -40,5 +40,5 @@ def inputs():
 
 CASES = [
     {"name": "Client_SendVoiceData", "ret": "int", "builds": ["iw5mp_ship"], "inputs": inputs(),
-     "fakes": {"sub_14033CFE0": clock, "CL_WriteVoicePacket": lambda mu: 0}, "observe": {"CL_WriteVoicePacket": "i"}},
+     "fakes": {"Sys_Milliseconds": clock, "CL_WriteVoicePacket": lambda mu: 0}, "observe": {"CL_WriteVoicePacket": "i"}},
 ]

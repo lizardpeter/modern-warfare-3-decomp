@@ -18,7 +18,7 @@ extern unsigned char s_connectionErrorSelector;
 extern unsigned char sub_1400B4EF0();
 extern unsigned char sub_14026D800();
 extern int sub_1400D75F0();
-extern unsigned int sub_14033CFE0();
+extern unsigned int Sys_Milliseconds();
 extern void sub_140315DE0(void *, const char *);
 extern void sub_140114650(unsigned char);
 extern void sub_14011C0A0(int);
@@ -74,7 +74,7 @@ int sub_1402202B0()
     if (state == 1)
     {
         s_connectionState = 2;
-        s_connectionStartTime = sub_14033CFE0();
+        s_connectionStartTime = Sys_Milliseconds();
         sub_140315DE0((void *)com_errorResolveCommand, "");
         sub_140114650(0);
         sub_14011C0A0(reason);
@@ -82,7 +82,7 @@ int sub_1402202B0()
     else if (state != 2)
         return 0;
 
-    const int elapsed = static_cast<int>(sub_14033CFE0() - s_connectionStartTime);
+    const int elapsed = static_cast<int>(Sys_Milliseconds() - s_connectionStartTime);
     if (elapsed > 1500 && !sub_140338740(0))
     {
         if (sub_14027D960())

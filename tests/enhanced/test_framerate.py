@@ -114,7 +114,7 @@ def frame(ctx, entry, clock, max_fps, work=0.0):
         w.write(tr.G["g_maxFpsWaitTime"], struct.pack("<i", 0 if max_fps else 1))
         w.write(tr.G["g_sceneUpdateSound"], struct.pack("<i", 0))
         w.write(tr.G["msecPerRawTimerTick"], struct.pack("<d", 0.0003))
-    fakes = ctx.hooks({"R_CheckLostDevice": lambda mu: 1, "sub_14033CFE0": lambda mu: clock.ms() & 0xFFFFFFFF,
+    fakes = ctx.hooks({"R_CheckLostDevice": lambda mu: 1, "Sys_Milliseconds": lambda mu: clock.ms() & 0xFFFFFFFF,
                        "sub_1401E04D0": lambda mu: 0, "Sys_IsRendererReady2": lambda mu: 1,
                        "CL_UpdateSound": lambda mu: 0, "R_ProcessWorkerCmdsWithTimeout": lambda mu: 0,
                        "mjpeg_is_encoding": lambda mu: 0})
@@ -184,7 +184,7 @@ def check_everything_else_is_the_original(ctx):
             # a function's address the DLL passes is its thunk into the exe: compared as the exe's
             calls = [(names[c[0]], *(ctx.canon.code(x) if isinstance(x, int) else x for x in c[1:])) for c in r[3]]
             # the enhanced wait reads the clock as often as it needs to: compare the rest
-            calls = [c for c in calls if c[0] != "sub_14033CFE0"]
+            calls = [c for c in calls if c[0] != "Sys_Milliseconds"]
             runs.append((calls, {a: v for a, v in r[2].items() if 0x144400000 <= a < 0x148000000}, clock.sleeps))
         (want, want_w, want_sleeps), (got, got_w, got_sleeps) = runs
         if want and want[-1][0] == "R_ProcessWorkerCmdsWithTimeout":
