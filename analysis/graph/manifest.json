@@ -22,7 +22,7 @@
     },
     {
       "file": "iw5/functions-iw5mp_ship.jsonl",
-      "sha256": "aac05e27f3792d55fe07e424c5c896c1d920e95c2ca0f4997673ad7c74b1e528",
+      "sha256": "895533bc308beb6b994b0019f20868091b7426cdf666e6d4f5460737a65fa993",
       "rows": 14462,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },

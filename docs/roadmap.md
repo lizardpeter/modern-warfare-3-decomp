@@ -81,7 +81,20 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   waitable swap chain; MW3's `R_SyncGpu` already waits, before input is read, until the GPU is at most one frame
   behind (event queries). What's left is the driver's own present queue, which only the Vulkan renderer controls.
 - **Render thread blocks instead of spinning, one frame on the CPU at a time, present from the thread that
-  finished the frame** (BO2 P0008, P0009, BO3 P0019): not started. Needs the render thread and `R_IssueRenderCommands`.
+  finished the frame** (BO2 P0008, P0009, BO3 P0019): mostly already so in MW3, nothing to change on D3D9:
+  - The render thread (1401ACA80, spawned by `Sys_SpawnRenderThread` 140289590) blocks on its backend event
+    (140289A00: a 10 ms timeout only re-checks the quit flag) and takes the frame (`Sys_RendererSleep`).
+  - The main thread hands over in `R_IssueRenderCommandsBegin` (1401F4EC0, `R_WakeRenderer` inlined): it waits with
+    `R_ProcessWorkerCmdsWithTimeout` (14020AD60), running queued worker jobs and then blocking on an event, until
+    the render thread has taken the previous frame (`smpData` 144B91420 empty). Then `Sys_WakeRenderer` (140289CE0)
+    passes it on. At most two frames are in flight (`g_renderWaitCount` 144B913F8).
+  - Input is read late already: `CL_Input` makes the commands in `CG_DrawActiveFrame` just before prediction
+    (docs/cgame-frame.md).
+  - What remains is pipelining. When the render thread is slower than the main thread, the frame built from the
+    newest input waits at the hand-off for up to one render-thread frame. Under a `com_maxfps` cap the game reaches,
+    neither thread waits on the other and that time is zero. Starting the main thread's frame later by the measured
+    hand-off wait (the CPU half of Reflex) would remove it when uncapped and render-bound. That needs the wait timed
+    in `R_IssueRenderCommandsBegin` first: measure on a real PC before building it.
 - **Late latch** of the view rotation on the render thread (BO3 P0021): not started.
 - **NVIDIA Reflex**: planned in all three, built in none.
 - (BO2 P0011, the D3D11 fallback without NVAPI, has no D3D9 counterpart.)
