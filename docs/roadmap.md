@@ -43,10 +43,11 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Input
 
-- **Keys and buttons read after the frame wait**, so presses during the wait reach this frame (Ghosts P0009, BO3
-  P0020): not started; comes with the frame-latency wait below.
-- **Raw input and window threads wait instead of polling** (`MsgWaitForMultipleObjectsEx`, BO3 P0013, P0014): not
-  started. MW3's P0001 thread can take P0013 directly.
+- **Keys and buttons read after the frame wait** (Ghosts P0009, BO3 P0020): already so in MW3. The client frame
+  (`1400CF880`) runs `R_SyncGpu` (the GPU sync and the frame cap) first, then `IN_Frame`; `Com_Frame` then runs
+  `Com_EventLoop` (keys and buttons) and `CL_Frame`, which makes the command. Nothing to change.
+- **Raw input and window threads wait instead of polling** (BO3 P0013, P0014): already so. P0001's raw input thread
+  blocks in `GetMessageA`, and MW3 has no window thread (the main thread pumps messages in `Com_EventLoop`).
 
 ## View
 
@@ -61,8 +62,10 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 - **Frame-rate-independent simulation**: fixed 5 ms usercmds and a 5 ms cgame tick loop with a presentation pass
   (Ghosts P0014-P0017, P0027, P0028): not started. File each frame-time dependency in `records/bugs.tsv`
   (`precision`/`limit`) as found.
-- **"Connection interrupted" counted in commands, not time** (BO2's B0001, `CG_DrawDisconnect`): check whether MW3
-  has the same 127-command window.
+- **Prediction window counted in commands** (B0026): prediction replays at most the last 127 commands, one a
+  frame, so the time it covers shrinks with the frame rate (381 ms at 333 fps, 128 ms at 1000). Comes with the fixed
+  5 ms commands above. (BO2's B0001, "Connection interrupted" counted in commands, doesn't apply: the Store build
+  has no `CG_DrawDisconnect`; `net_disconnect` is registered and never drawn.)
 
 ## Latency and presentation
 
@@ -72,7 +75,9 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   model). On D3D9 either way to flip model needs a D3D9Ex device, which has no `D3DPOOL_MANAGED` (MW3 creates every
   static texture there, 14010xxxx CreateTexture callers); D3D9Ex's own FLIPEX has no tearing flag, and a DXGI
   ALLOW_TEARING swap chain fed from D3D9Ex would add a copy and cross-API synchronisation each frame.
-- **Frame-latency wait before input is read** (BO2 P0007, Ghosts P0004, BO3 P0018): not started.
+- **Frame-latency wait before input is read** (BO2 P0007, Ghosts P0004, BO3 P0018): the D3D11 games wait on a
+  waitable swap chain; MW3's `R_SyncGpu` already waits, before input is read, until the GPU is at most one frame
+  behind (event queries). What's left is the driver's own present queue, which only the Vulkan renderer controls.
 - **Render thread blocks instead of spinning, one frame on the CPU at a time, present from the thread that
   finished the frame** (BO2 P0008, P0009, BO3 P0019): not started. Needs the render thread and `R_IssueRenderCommands`.
 - **Late latch** of the view rotation on the render thread (BO3 P0021): not started.
