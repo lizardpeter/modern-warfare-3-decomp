@@ -7,12 +7,23 @@
 // from, 459 of 8,393 loader calls). The loader translation runs the decompiled C, so those calls must be complete
 // (docs/assets/loader-translation.md). Runs inside the -readOnly decompile session: the changes only affect that
 // session's decompilation, for every function, not just the ones in the ranges.
+//
+// Returns the callee's own body hides (IW5's Store build): DB_AllocStreamPos (140111070) ends `mov [pos], rax; ret`,
+// so its decompiler prototype is void, and the 1,277 loader calls that use the new position read it as
+// `extraout_RAX`, which the translation cannot follow. After each pass, every `extraout_<reg>` a function in the
+// ranges reads after a call is traced to that call (its INDIRECT's effect op); the callee gets a return of the
+// register's size, kept from then on (later passes commit its parameters only), and the next pass's callers see it.
 //@category IW5
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
 import ghidra.program.model.address.AddressSet;
+import ghidra.program.model.data.Undefined;
+import ghidra.program.model.pcode.HighSymbol;
+import ghidra.program.model.pcode.PcodeOp;
+import ghidra.program.model.pcode.Varnode;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.pcode.HighFunction;
@@ -47,8 +58,9 @@ public class CommitSignatures extends GhidraScript {
 		while (all.hasNext()) {
 			postOrder(all.next(), set, seen, order);
 		}
+		Set<Function> returns = new HashSet<>();   // callees given a return from their callers' extraout reads
 		for (int pass = 1; pass <= passes; pass++) {
-			int done = 0, failed = 0;
+			int done = 0, failed = 0, newReturns = 0;
 			for (Function f : order) {
 				if (monitor.isCancelled()) {
 					break;
@@ -61,17 +73,60 @@ public class CommitSignatures extends GhidraScript {
 				}
 				int tx = currentProgram.startTransaction("commit signature");
 				try {
-					HighFunctionDBUtil.commitParamsToDatabase(h, true, ReturnCommitOption.COMMIT, SourceType.ANALYSIS);
+					ReturnCommitOption ret = returns.contains(f) ? ReturnCommitOption.NO_COMMIT : ReturnCommitOption.COMMIT;
+					HighFunctionDBUtil.commitParamsToDatabase(h, true, ret, SourceType.ANALYSIS);
 					done++;
 				} catch (Exception e) {
 					failed++;
 				} finally {
 					currentProgram.endTransaction(tx, true);
 				}
+				newReturns += extraoutReturns(h, returns);
 			}
-			println(String.format("CommitSignatures pass %d: %d committed, %d failed", pass, done, failed));
+			println(String.format("CommitSignatures pass %d: %d committed, %d failed, %d returns from extraout reads",
+				pass, done, failed, newReturns));
 		}
 		ifc.dispose();
+	}
+
+	/** Give a return to each callee whose value this function reads after the call as `extraout_<reg>`. */
+	private int extraoutReturns(HighFunction h, Set<Function> returns) {
+		int added = 0;
+		java.util.Iterator<HighSymbol> it = h.getLocalSymbolMap().getSymbols();
+		while (it.hasNext()) {
+			HighSymbol sym = it.next();
+			if (!sym.getName().startsWith("extraout_") || sym.getHighVariable() == null) {
+				continue;
+			}
+			for (Varnode vn : sym.getHighVariable().getInstances()) {
+				PcodeOp def = vn.getDef();
+				if (def == null || def.getOpcode() != PcodeOp.INDIRECT || !vn.isRegister()) {
+					continue;
+				}
+				PcodeOp effect = h.getOpRef((int) def.getInput(1).getOffset());
+				if (effect == null || effect.getOpcode() != PcodeOp.CALL) {
+					continue;
+				}
+				Address target = effect.getInput(0).getAddress();
+				Function callee = getFunctionAt(target);
+				if (callee == null || returns.contains(callee)
+						|| !currentProgram.getLanguage().getRegister(vn.getAddress(), vn.getSize()).getName()
+							.matches("[RE]AX|AX|AL")) {
+					continue;
+				}
+				int tx = currentProgram.startTransaction("extraout return");
+				try {
+					callee.setReturnType(Undefined.getUndefinedDataType(vn.getSize()), SourceType.ANALYSIS);
+					returns.add(callee);
+					added++;
+				} catch (Exception e) {
+					println("extraout return for " + callee.getEntryPoint() + " failed: " + e);
+				} finally {
+					currentProgram.endTransaction(tx, true);
+				}
+			}
+		}
+		return added;
 	}
 
 	/** Callees (inside the ranges) before the function itself; iterative, as call chains can be deep. */

@@ -259,7 +259,7 @@ jobs:
           # functions whose signatures are committed first, so calls to them keep every argument (target.toml
           # commit_signatures: the Store zone loaders, docs/assets/loader-translation.md)
           sig=$(python3 -c "import tomllib; b=[b for b in tomllib.load(open('target.toml','rb'))['build'] if b['id']=='${{ matrix.build }}'][0]; print(' '.join(f\"{r['start']} {r['end']}\" for r in b.get('commit_signatures', [])))")
-          pre=(); [ -n "$sig" ] && pre=(-postScript CommitSignatures.java 2 $sig)
+          pre=(); [ -n "$sig" ] && pre=(-postScript CommitSignatures.java 3 $sig)
           /opt/ghidra/support/analyzeHeadless /tmp/proj iw5 \
             -process ${{ matrix.build }}.exe -noanalysis -readOnly \
             -scriptPath tools/ghidra \
