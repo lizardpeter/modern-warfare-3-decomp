@@ -17752,7 +17752,7 @@ LAB_1404165fd:
                               ,"bdSocketRouter::registerInterceptor",0x395,
                               "Cannot register interceptors until this class is initialized");
               }
-              FUN_140260250(param_1 + 0x50,param_1 + 8);
+              FUN_140260250((undefined8 *)(param_1 + 0x50),param_1 + 8);
               *(undefined8 *)(param_1 + 0x2c) = *param_4;
               *(undefined4 *)(param_1 + 0x34) = *(undefined4 *)(param_4 + 1);
               FUN_14041e1a0();
