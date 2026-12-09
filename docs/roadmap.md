@@ -94,8 +94,9 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   UDP transport with a local player identity (Ghosts P0012, P0019, P0020, P0029; BO3 P0022), keyed SipHash-2-4
   packets (Ghosts P0042, BO3 P0025), loopback-only binding without a key (Ghosts P0043, BO3 P0027) and a replay
   fix (Ghosts P0044, BO3 P0028). Open: which way MW3 goes. Today the local service only serves this machine.
-- **Crash reporting and debug servers off** (BO3 P0003, P0008): check whether MW3's Store build reports crashes
-  anywhere; it has no Havok Visual Debugger.
+- **Crash reporting and debug servers off** (BO3 P0003, P0008): nothing to turn off. The Store build writes no
+  minidumps and sends no reports (no dbghelp, WER or upload code; its only exception filters are the CRT startup's),
+  and it has no Havok Visual Debugger. Its one `https://www.xboxlive.com` is the Xbox token audience P0006 cuts.
 - **Native Vulkan renderer** replacing D3D9, no translation layers: mapped in docs/vulkan.md (the D3D9 boundary,
   shaders, the stages).
 - **WASAPI low-latency audio** (BO2 roadmap): MW3 mixes through DirectSound and WINMM.
