@@ -118,7 +118,14 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   and it has no Havok Visual Debugger. Its one `https://www.xboxlive.com` is the Xbox token audience P0006 cuts.
 - **Native Vulkan renderer** replacing D3D9, no translation layers: mapped in docs/vulkan.md (the D3D9 boundary,
   shaders, the stages).
-- **WASAPI low-latency audio** (BO2 roadmap): MW3 mixes through DirectSound and WINMM.
+- **WASAPI low-latency audio** (BO2 roadmap): the premise doesn't hold for the Store build. Its game audio runs on
+  XAudio2 2.7 (the June 2010 DirectX SDK's, `XAudio2_7.DLL` created through COM; `IXAudio2VoiceCallback` and
+  `XAudio2StreamingVoiceContext` in its RTTI), which already outputs through WASAPI in shared mode. DirectSound
+  (`DirectSoundCreate8`, ordinal 11; 14020B6A0) carries only voice chat's mono 16-bit streams, and WINMM only the
+  microphone mixer (P0021) and timers. What's left for latency: XAudio2 mixes in 10 ms quanta over Windows' shared
+  engine. Going lower means either XAudio2 2.9 (in Windows) with a smaller processing quantum, or our own mixer on
+  `IAudioClient3` low-latency shared mode (2.5-3 ms periods) in place of XAudio2's voices, submixes and reverb. A
+  decision for the user before starting: a large change for a few milliseconds.
 
 ## Security
 
@@ -131,7 +138,13 @@ from the sister repos, each to confirm in MW3:
 - The remote code execution and crash bugs community clients patch for IW5, confirmed against the reconstruction:
   the HUD text directive copy (Ghosts S7, `UI_ReplaceDirective`): done, P0036 (B0030, a server-to-client stack
   overflow). Server dvars at connect (codinfo): done, P0037 (B0031), which also keeps `fs_game` (S12) from being set by a
-  server. Next to check: the party join request (S2).
+  server.
+- The party join request (Ghosts S2, MW2's `PartyHost_HandleJoinPartyRequest`, CVE-2019-20893): MW2's function
+  isn't in MW3. MW3 joins through the "PartyAtomic" protocol (client_mp/partyjoining.cpp, partyhost.cpp in the
+  reference: `PartyAtomic_ReadAndVerifyJoinIdentifier`, `PartyAtomicHost_AddAnonymousMember`,
+  `PartyHost_AddPartyMemberToLobby`), a challenge and response with members added from session data. Its message
+  reads are the next audit: every `MSG_Read*` into a fixed buffer on the host's side of a join, against the
+  Store build's versions.
 
 ## Later
 
