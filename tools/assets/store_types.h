@@ -484,3 +484,156 @@ struct FxGlassPieceDynamics { /* Size=0x30 */
   /* 0x0018 */ float vel[3];
   /* 0x0024 */ float avel[3];
 };
+
+// ---- menus -------------------------------------------------------------------------------------------------------
+
+// Load_menuDef_t 140105220: 200 bytes; data at +0 (140104BA0), the window (0xB0, 140105E40) at +8, itemCount (+0xB8)
+// item pointers at +0xC0 (140104280 each).
+struct menuDef_t { /* Size=0xc8 */
+  /* 0x0000 */ menuData_t* data;
+  /* 0x0008 */ windowDef_t window;
+  /* 0x00b8 */ int32_t itemCount;
+  /* 0x00c0 */ itemDef_t** items;
+};
+
+// 140105E40: 0xB0 bytes, the name at +0, group at +0x30, background at +0xA8 (Load_MaterialHandle). That leaves room
+// for one dynamicFlags word where the 360 has four; the rest in the 360's order.
+struct windowDef_t { /* Size=0xb0 */
+  /* 0x0000 */ const char* name;
+  /* 0x0008 */ rectDef_s rect;
+  /* 0x001c */ rectDef_s rectClient;
+  /* 0x0030 */ const char* group;
+  /* 0x0038 */ int32_t style;
+  /* 0x003c */ int32_t border;
+  /* 0x0040 */ int32_t ownerDraw;
+  /* 0x0044 */ int32_t ownerDrawFlags;
+  /* 0x0048 */ float borderSize;
+  /* 0x004c */ int32_t staticFlags;
+  /* 0x0050 */ int32_t dynamicFlags[1];
+  /* 0x0054 */ int32_t nextTime;
+  /* 0x0058 */ float foreColor[4];
+  /* 0x0068 */ float backColor[4];
+  /* 0x0078 */ float borderColor[4];
+  /* 0x0088 */ float outlineColor[4];
+  /* 0x0098 */ float disableColor[4];
+  /* 0x00a8 */ Material* background;
+};
+
+// 1400F9670: the world's surfaceCount x 0x18 bytes: the bounds only (the 360's adds mip radii; 0x20).
+struct GfxSurfaceBounds { /* Size=0x18 */
+  /* 0x0000 */ Bounds bounds;
+};
+
+// 140104BA0: 0x120 bytes. Event handler sets (1400FB970) at +0x18 to +0x38, onKey (1400FA250) at +0x40, visibleExp
+// (a Statement_s, 1400FCF50) at +0x48, two strings at +0x50 and +0x58, seven expressions from +0x70 to +0xA0, and the
+// expression data (1400F6AA0) at +0x110. That leaves one cursorItem and one of each transition where the 360 keeps
+// four (one per splitscreen player): the rest in the 360's order.
+struct menuData_t { /* Size=0x120 */
+  /* 0x0000 */ int32_t fullScreen;
+  /* 0x0004 */ int32_t fadeCycle;
+  /* 0x0008 */ float fadeClamp;
+  /* 0x000c */ float fadeAmount;
+  /* 0x0010 */ float fadeInAmount;
+  /* 0x0014 */ float blurRadius;
+  /* 0x0018 */ MenuEventHandlerSet* onOpen;
+  /* 0x0020 */ MenuEventHandlerSet* onCloseRequest;
+  /* 0x0028 */ MenuEventHandlerSet* onClose;
+  /* 0x0030 */ MenuEventHandlerSet* onESC;
+  /* 0x0038 */ MenuEventHandlerSet* onFocusDueToClose;
+  /* 0x0040 */ ItemKeyHandler* onKey;
+  /* 0x0048 */ Statement_s* visibleExp;
+  /* 0x0050 */ const char* allowedBinding;
+  /* 0x0058 */ const char* soundName;
+  /* 0x0060 */ float focusColor[4];
+  /* 0x0070 */ Statement_s* rectXExp;
+  /* 0x0078 */ Statement_s* rectYExp;
+  /* 0x0080 */ Statement_s* rectWExp;
+  /* 0x0088 */ Statement_s* rectHExp;
+  /* 0x0090 */ Statement_s* openSoundExp;
+  /* 0x0098 */ Statement_s* closeSoundExp;
+  /* 0x00a0 */ Statement_s* soundLoopExp;
+  /* 0x00a8 */ int32_t cursorItem[1];
+  /* 0x00ac */ menuTransition scaleTransition[1];
+  /* 0x00c4 */ menuTransition alphaTransition[1];
+  /* 0x00dc */ menuTransition xTransition[1];
+  /* 0x00f4 */ menuTransition yTransition[1];
+  /* 0x0110 */ ExpressionSupportingData* expressionData;
+  /* 0x0118 */ unsigned char priority;
+};
+
+// 140104280: 0x1F8 bytes. The window (140105E40) at +0, text at +0xF0, nine event handler sets from +0x108 to
+// +0x148, dvar and dvarTest at +0x150/+0x158, onKey (1400FA250) at +0x160, enableDvar and localVar at +0x168/+0x170,
+// focusSound (140105830) at +0x180, typeData (140104130, chosen by type at +0xC4) at +0x190, floatExpressionCount
+// (+0x198) expressions of 0x10 at +0x1A0, four expressions from +0x1A8 to +0x1C0 and textAlignYExp at +0x1F0. That
+// leaves one textRect and one cursorPos where the 360 keeps four: the rest in the 360's order.
+struct itemDef_t { /* Size=0x1f8 */
+  /* 0x0000 */ windowDef_t window;
+  /* 0x00b0 */ rectDef_s textRect[1];
+  /* 0x00c4 */ int32_t type;
+  /* 0x00c8 */ int32_t dataType;
+  /* 0x00cc */ int32_t alignment;
+  /* 0x00d0 */ int32_t fontEnum;
+  /* 0x00d4 */ int32_t textAlignMode;
+  /* 0x00d8 */ float textalignx;
+  /* 0x00dc */ float textaligny;
+  /* 0x00e0 */ float textscale;
+  /* 0x00e4 */ int32_t textStyle;
+  /* 0x00e8 */ int32_t gameMsgWindowIndex;
+  /* 0x00ec */ int32_t gameMsgWindowMode;
+  /* 0x00f0 */ const char* text;
+  /* 0x00f8 */ int32_t itemFlags;
+  /* 0x0100 */ menuDef_t* parent;
+  /* 0x0108 */ MenuEventHandlerSet* mouseEnterText;
+  /* 0x0110 */ MenuEventHandlerSet* mouseExitText;
+  /* 0x0118 */ MenuEventHandlerSet* mouseEnter;
+  /* 0x0120 */ MenuEventHandlerSet* mouseExit;
+  /* 0x0128 */ MenuEventHandlerSet* action;
+  /* 0x0130 */ MenuEventHandlerSet* accept;
+  /* 0x0138 */ MenuEventHandlerSet* onFocus;
+  /* 0x0140 */ MenuEventHandlerSet* hasFocus;
+  /* 0x0148 */ MenuEventHandlerSet* leaveFocus;
+  /* 0x0150 */ const char* dvar;
+  /* 0x0158 */ const char* dvarTest;
+  /* 0x0160 */ ItemKeyHandler* onKey;
+  /* 0x0168 */ const char* enableDvar;
+  /* 0x0170 */ const char* localVar;
+  /* 0x0178 */ int32_t dvarFlags;
+  /* 0x0180 */ snd_alias_list_t* focusSound;
+  /* 0x0188 */ float special;
+  /* 0x018c */ int32_t cursorPos[1];
+  /* 0x0190 */ itemDefData_t typeData;
+  /* 0x0198 */ int32_t floatExpressionCount;
+  /* 0x01a0 */ ItemFloatExpression* floatExpressions;
+  /* 0x01a8 */ Statement_s* visibleExp;
+  /* 0x01b0 */ Statement_s* disabledExp;
+  /* 0x01b8 */ Statement_s* textExp;
+  /* 0x01c0 */ Statement_s* materialExp;
+  /* 0x01c8 */ float glowColor[4];
+  /* 0x01d8 */ bool decayActive;
+  /* 0x01dc */ int32_t fxBirthTime;
+  /* 0x01e0 */ int32_t fxLetterTime;
+  /* 0x01e4 */ int32_t fxDecayStartTime;
+  /* 0x01e8 */ int32_t fxDecayDuration;
+  /* 0x01ec */ int32_t lastSoundPlayedTime;
+  /* 0x01f0 */ Statement_s* textAlignYExp;
+};
+
+// 140104AB0: 0x1D8 bytes; onDoubleClick (1400FB970) at +0x1A0, selectIcon (Load_MaterialHandle) at +0x1C8,
+// elementHeightExp (1400FCF50) at +0x1D0. One startPos and one endPos where the 360 keeps four; the rest in order.
+struct listBoxDef_s { /* Size=0x1d8 */
+  /* 0x0000 */ int32_t startPos[1];
+  /* 0x0004 */ int32_t endPos[1];
+  /* 0x0008 */ int32_t drawPadding;
+  /* 0x000c */ float elementWidth;
+  /* 0x0010 */ float elementHeight;
+  /* 0x0014 */ int32_t elementStyle;
+  /* 0x0018 */ int32_t numColumns;
+  /* 0x001c */ columnInfo_s columnInfo[16];
+  /* 0x01a0 */ MenuEventHandlerSet* onDoubleClick;
+  /* 0x01a8 */ int32_t notselectable;
+  /* 0x01ac */ int32_t noScrollBars;
+  /* 0x01b0 */ int32_t usePaging;
+  /* 0x01b4 */ float selectBorder[4];
+  /* 0x01c8 */ Material* selectIcon;
+  /* 0x01d0 */ Statement_s* elementHeightExp;
+};

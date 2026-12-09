@@ -375,7 +375,28 @@ def fx_elem_def(v, a, depth):
     return out
 
 
-SPECIAL = {'FxElemDef': fx_elem_def, 'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
+# item types whose typeData is an edit field (140104130's mask 0xC74E11 over types below 0x18)
+EDIT_FIELD_TYPES = {t for t in range(0x18) if 0xC74E11 >> t & 1}
+
+
+def item_def(v, a, depth):
+    """itemDef_t: typeData (+0x190) by type (+0xC4), as 140104130 loads it: 6 a list box, the edit field types (0x20
+    bytes), 12 a multi, 13 an enum dvar name, 20 a news ticker, 21 a text scroll."""
+    out = v.plain_struct('itemDef_t', a, depth, skip={'typeData'})
+    t, at = out['type'], a + 0x190
+    p = v.u64(at)
+    owner = ('itemDef_t', 'typeData')
+    if t == 13:
+        out['typeData'] = {'enumDvarName': v.cstr(p) if p else None}
+        return out
+    kind = {6: 'listBoxDef_s', 12: 'multiDef_s', 20: 'newsTickerDef_s', 21: 'textScrollDef_s'}.get(t)
+    if kind is None and t in EDIT_FIELD_TYPES:
+        kind = 'editFieldDef_s'
+    out['typeData'] = None if kind is None else {kind: v.pointer(('struct', kind), p, depth, owner, at)}
+    return out
+
+
+SPECIAL = {'itemDef_t': item_def, 'FxElemDef': fx_elem_def, 'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
            'MaterialTextureDef': texture_def, 'SoundFile': sound_file}
 
 

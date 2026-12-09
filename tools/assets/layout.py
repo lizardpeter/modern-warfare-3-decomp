@@ -12,7 +12,7 @@ A type is one of:
 
 The prediction lays out the Xbox 360 build's types with 8-byte pointers. It is checked, not assumed: the Store's
 own size table (DB_GetXAssetTypeSize, 1405527D0) and the size of everything the loaders load for each pointer field
-(the views' mismatch report, tests/assets/test_views.py). The Xbox 360 and PC builds differ in the platform types
+(the views' mismatch report, tests/assets/test_views.py: no mismatch on any of the 43 MP zones). The Xbox 360 and PC builds differ in the platform types
 (materials and techniques, images, sounds, the world's renderer data): those are corrected here from the Store
 loaders that read them (docs/assets/layouts.md).
 """
