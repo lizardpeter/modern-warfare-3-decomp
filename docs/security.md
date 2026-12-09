@@ -45,6 +45,23 @@ several stars and a string that doesn't match, the calls grow exponentially (6 s
 - **Fix (P0030):** the usual iterative glob with one backtrack point at the last star: the same matches, time at most
   the product of the two lengths, no recursion; `?` needs a character.
 
+## The server could change saved settings (B0029, fixed by P0035)
+
+The server command that sets client dvars (`CG_SetClientDvarFromServer`, inlined in the Store's server command
+parser 1400A58E0) set any dvar by name in the Xbox reference. The Store build added an allow-list: the lowercased
+name's CRC-32 must be one of 63 at 140550E70.
+
+- **Bug:** the list still holds dvars the player's config saves (`DVAR_ARCHIVE`), so a server change to them was
+  written into `config_mp.cfg` and outlived the match. Of the 63, 19 are named from the exe's strings; the archived
+  ones among them are the grenade indicator's sizes (`cg_hudGrenadeIconWidth/Height/Offset`,
+  `cg_hudGrenadePointerWidth/Height/Pivot`). The other 44 aren't strings in the exe (dvars that menus or scripts
+  create).
+- **Reach:** any server the player joins. Annoying rather than dangerous with this list, but it's the hole the
+  community clients close for Ghosts (iw6-mod, its S11).
+- **Fix (P0035):** an existing dvar with `DVAR_ARCHIVE` is left as it is. The cheat-flagged dvars scripts use (the
+  hardcore HUD, the dead-chat and voice dvars, third person) and the rest are set as before; `cg_fov` and
+  `cg_fovScale` were already the player's (P0026).
+
 ## Checked, not affected
 
 - **Display mode enumeration** (Ghosts' DXGI mode list, its P0040): MW3 enumerates through D3D9 and stops at 256

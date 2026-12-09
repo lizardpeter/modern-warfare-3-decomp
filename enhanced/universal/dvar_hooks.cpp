@@ -6,13 +6,17 @@
 //   default over the enhanced one. The enhanced defaults are set again right after it, before the player's config.
 // - The server command that sets client dvars (CG_SetClientDvarFromServer, inlined in the Store's server command
 //   parser 1400A58E0: the name checked against its list of 63 CRC-32s, then Dvar_SetFromStringByName at 1400A6639)
-//   no longer sets cg_fov or cg_fovScale: the end of every match sets cg_fovScale for each player.
+//   no longer sets cg_fov or cg_fovScale: the end of every match sets cg_fovScale for each player. Nor (P0035; B0029)
+//   any dvar the player's config saves (DVAR_ARCHIVE): the Store's allow-list (63 CRC-32s at 140550E70) still lets a
+//   server set archived ones, the grenade indicator's cg_hudGrenadeIcon*/cg_hudGrenadePointer* among them, and the
+//   change was then written into config_mp.cfg. The community clients' fix (iw6-mod's for Ghosts) refuses them.
 // Built with unwind tables (a Com_Error longjmp may unwind through either).
 
 void Cbuf_AddText(int localClientNum, const char *text);
 void Dvar_SetFromStringByName(const char *dvarName, const char *string);
 const char *Dvar_EnhancedDefaultCommands();
 bool Dvar_IsPlayerOnlySetting(const char *dvarName);
+#include "qcommon/dvar.h"
 
 extern "C" void Enhanced_ExecDefaultConfigs(int localClientNum, const char *text)
 {
@@ -24,5 +28,8 @@ extern "C" void Enhanced_SetClientDvarFromServer(const char *dvarName, const cha
 {
 	if (Dvar_IsPlayerOnlySetting(dvarName))
 		return;
+	const dvar_t *dvar = Dvar_FindMalleableVar(dvarName);
+	if (dvar && (dvar->flags & DVAR_ARCHIVE))
+		return;  // the player's saved setting
 	Dvar_SetFromStringByName(dvarName, string);
 }
