@@ -13,8 +13,9 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 ## Tooling
 
 - Differential harness: in place (docs/verification.md).
-- Packaged-build audit that fails if any service guard is missing from the shipped DLL (Ghosts P0023, P0032): not
-  started.
+- Packaged-build audit that fails if any service guard is missing from the shipped DLL (Ghosts P0023, P0032): done,
+  `tools/audit_guards.py`, run by `tools/build_runtime.py` on every build (each official-service path's replacement
+  at its address, no HTTP client imports) and tested by `tools/test_audit_guards.py`.
 
 ## Done
 

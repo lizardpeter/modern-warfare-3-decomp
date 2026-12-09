@@ -30,6 +30,8 @@ jobs:
           done
       - name: GDK module audit unit tests
         run: python3 tools/gdk/test_audit_isolation.py
+      - name: Service guard audit's own test
+        run: python3 tools/test_audit_guards.py
       - name: Map entry gate unit tests
         run: python3 tools/gdk/test_map_entry_gate.py
       - name: Task evidence tooling unit tests

@@ -110,8 +110,14 @@ def main():
     work.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "build" / build / "enhanced" / "recon.dll", out / dll_name)
     build_loader(work, out)
-    for line in check(exe, out, dll_name):
+    lines = check(exe, out, dll_name)
+    for line in lines:
         print("redirect", line)
+    import audit_guards
+    from gdk.audit_isolation import pe_modules
+    modules = pe_modules(pefile.PE(str(out / dll_name)))
+    assert "kernel32.dll" in modules, f"{dll_name}: imports not read"
+    print(audit_guards.check(lines, modules, dll_name))
     print(f"{out}: {LOADER_DLL}, {dll_name}")
 
 
