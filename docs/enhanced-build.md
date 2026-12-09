@@ -150,7 +150,9 @@ counter (whole milliseconds as before, from one base, so nothing that counts in 
 client also keeps the time in microseconds. Other players, vehicles and moving objects are drawn at that exact time
 between snapshots, so each frame moves them by the frame's real length. When the server nudges the client's clock by
 a millisecond or two, the difference is spread over the next snapshot interval instead of showing as a hop; larger
-resets still jump. Your own view is the next step (B0027).
+resets still jump. Your own view is drawn at the same time: it's carried forward from where prediction left you by
+how far you move in that fraction, so you no longer step in whole milliseconds against a smooth world. Spectating,
+demos, turrets and vehicles keep the original view.
 
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.

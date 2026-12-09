@@ -45,6 +45,8 @@ CALL_HOOKS = [
     # P0026: the server command's Dvar_SetFromStringByName (CG_SetClientDvarFromServer inlined), the field of view kept
     CallHook(0xA6639, 0x3158D0, "?Dvar_SetFromStringByName@@YAXPEBD0@Z", "Enhanced_SetClientDvarFromServer",
              "enhanced/universal/dvar_hooks.cpp"),
+    # P0032: CG_DrawActiveFrame's call to CalcViewValues, the finished view moved on to the render time
+    CallHook(0x70054, 0x74E60, "?CalcViewValues@@YAXH@Z", "Enhanced_CalcViewValues", "enhanced/cgame_mp/cg_view_hook.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

@@ -8,6 +8,9 @@
 - T_r over runs of frames at 2.5, 4.17, 6.94 and 16.67 ms: each frame it moves by the frame's real length (within
   2 us), monotonic, in [cl.serverTime, +1) when nothing is corrected. A +1, -1, -2 or +2 correction of cl.serverTime
   doesn't move it, and it is back on cl.serverTime + fraction within one snapshot interval; a 300 ms reset jumps.
+- The own view: CG_DrawActiveFrame's call to CalcViewValues reaches Enhanced_CalcViewValues, which makes the call and
+  then moves refdef.vieworg and its two copies by velocity * (T_r - cl.serverTime), only for this frame's prediction
+  (commandTime == cl.serverTime) of a normal, noclip or ufo player not riding a turret or vehicle.
 - Other entities: with no offset CG_SetFrameInterpolation is the original's bit for bit on its 94 inputs; with an
   offset the blend is (since + offset) / span.
 """
@@ -18,6 +21,7 @@ from unicorn import x86_const as X
 import test_cg_ents_mp as TE
 import test_cl_main_mp as TC
 from test_mouse import dll_static
+from runtime_link import CALL_HOOK_SIZE, CALL_HOOKS
 
 BUILDS = ["iw5mp_ship"]
 PATCH = "P0032"
@@ -223,6 +227,71 @@ def check_corrections_are_slewed(ctx):
     assert run[9][1] - run[8][1] > 290, "a reset doesn't jump"
 
 
+CG = 0x1405BD0B0
+VIEWS = (0x1406282F0, 0x14062D200, 0x14062D20C)  # refdef.vieworg, viewOrigin, viewOriginFinal
+
+
+def offset_fake(offset):
+    def give(mu):
+        mu.reg_write(X.UC_X86_REG_XMM0, struct.unpack("<Q", struct.pack("<d", offset))[0])
+        return None
+    return give
+
+
+def view_setup(command, server, pm_type=0, link=0, velocity=(190.0, -95.0, 12.5)):
+    def setup(w):
+        w.write(CG, struct.pack("<ii", command, pm_type))
+        w.write(CG + 0x1C, struct.pack("<3f3f", 100.0, 200.0, 30.0, *velocity))
+        w.write(CG + 0xF8, struct.pack("<i", link))
+        for i, v in enumerate(VIEWS):
+            w.write(v, struct.pack("<3f", 100.0 + i, 200.0 + i, 90.0 + i))
+        w.write(CL + 0x3358, struct.pack("<i", server))
+    return setup
+
+
+def views(writes):
+    return [struct.unpack("<3f", bytes(writes.get(v + k, b"\0")[0] for k in range(12))) for v in VIEWS]
+
+
+def check_view_hook_in_the_table(ctx):
+    h = next(h for h in CALL_HOOKS if h.hook == "Enhanced_CalcViewValues")
+    table = ctx.recon.exports["iw5_call_hooks"]
+    base = ctx.original("CalcViewValues") - h.callee
+    for i in range(struct.unpack("<Q", bytes(ctx.m.mu.mem_read(table, 8)))[0]):
+        rva, target, original = struct.unpack("<QQ5s3x", bytes(ctx.m.mu.mem_read(table + 8 + CALL_HOOK_SIZE * i,
+                                                                                   CALL_HOOK_SIZE)))
+        if rva == h.site:
+            assert target == ctx.enhanced("Enhanced_CalcViewValues")
+            assert struct.unpack("<Bi", original) == (0xE8, ctx.original("CalcViewValues") - (base + h.site + 5))
+            return
+    raise AssertionError("no call hook at CalcViewValues")
+
+
+def check_own_view_steps_to_the_render_time(ctx):
+    vel = (190.0, -95.0, 12.5)
+    for command, pm_type, link, offset, steps in (
+            (5000, 0, 0, 0.6, True), (5000, 2, 0, 0.25, True), (5000, 3, 0, -1.5, True), (5000, 0, 0x10, 0.9, True),
+            (4990, 0, 0, 0.6, False), (5000, 1, 0, 0.6, False), (5000, 6, 0, 0.6, False), (5000, 8, 0, 0.6, False),
+            (5000, 0, 0x800, 0.6, False), (5000, 0, 0x200000, 0.6, False), (5000, 0, 0, 0.0, False)):
+        calls = []
+        fakes = ctx.hooks({"CalcViewValues": lambda mu: calls.append(mu.reg_read(X.UC_X86_REG_RCX)) or 0,
+                           "CL_RenderTimeOffset": offset_fake(offset)})
+        r = ctx.m.call(ctx.enhanced("Enhanced_CalcViewValues"), [0], "void",
+                       view_setup(command, 5000, pm_type, link, vel), fakes, {})
+        assert not isinstance(r[0], str), r[0]
+        assert calls == [0], calls
+        moved = [a for a in r[2] if any(v <= a < v + 12 for v in VIEWS)]
+        if not steps:
+            assert not moved, (command, pm_type, link, offset)
+            continue
+        sec = struct.unpack("<f", struct.pack("<f", offset / 1000))[0]
+        for i, got in enumerate(views(r[2])):
+            want = tuple(struct.unpack("<f", struct.pack("<f", b + struct.unpack("<f", struct.pack("<f", v * sec))[0]))[0]
+                         for b, v in zip((100.0 + i, 200.0 + i, 90.0 + i), vel))
+            assert got == want, (pm_type, offset, i, got, want)
+        assert not any(CG + 0x1C <= a < CG + 0x34 for a in r[2]), "the predicted state was changed"
+
+
 def check_entities_blend_at_the_render_time(ctx):
     for i, inp in enumerate(TE.inputs()):
         fakes = ctx.hooks({"CL_Demo_GetJumpTimeFlag": TE.jump, "CL_RenderTimeOffset": lambda mu: 0})
@@ -246,4 +315,5 @@ def check_entities_blend_at_the_render_time(ctx):
 
 CHECKS = [check_clock, check_key_clock_waits_for_the_game, check_client_frame, check_time_past_the_frame_is_clamped,
           check_render_time_never_steps_back, check_render_time_is_smooth,
-          check_corrections_are_slewed, check_entities_blend_at_the_render_time]
+          check_corrections_are_slewed, check_view_hook_in_the_table, check_own_view_steps_to_the_render_time,
+          check_entities_blend_at_the_render_time]
