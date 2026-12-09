@@ -85,6 +85,8 @@ jobs:
         run: |
           python3 tools/fetch_originals.py iw5mp_ship /tmp/originals --only exe
           python3 tests/assets/test_zones.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+      - name: Every asset views with no layout mismatch (docs/assets/layouts.md)
+        run: python3 tests/assets/test_views.py /tmp/originals/iw5mp_ship.exe /tmp/zones
 
   reconstruction:
     runs-on: ubuntu-24.04
