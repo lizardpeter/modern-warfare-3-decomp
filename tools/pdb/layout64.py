@@ -106,13 +106,23 @@ def parse(path):
 
 def fix_array_pointers(a):
     """resymc prints a pointer to an array (`T (*p)[16]`) as an array of pointers (`T* p[16]`): where the next
-    member starts one x86 pointer later, it is the pointer (bgs_t.scriptmoveranim_trees)."""
+    member starts one x86 pointer later, it is the pointer (bgs_t.scriptmoveranim_trees). The same happens one level
+    in: an array of pointers to arrays (`T (*p[2])[2]`) prints as `T* p[2][2]`, and the next member starts two
+    pointers later (WeaponDef.originalAccuracyGraphKnots): the trailing dimensions are the pointee's."""
     if a.kind == "union":
         return
     ms = [m for m in a.members if isinstance(m, Member)]
     for m, n in zip(ms, ms[1:]):
-        if m.dims and "*" in m.type and n.x86 - m.x86 == 4:
-            m.dims = []
+        if not (m.dims and "*" in m.type):
+            continue
+        gap = n.x86 - m.x86
+        for k in range(len(m.dims)):        # keep the first k dimensions: an array of k-dims of pointers
+            count = 1
+            for d in m.dims[:k]:
+                count *= d
+            if gap == 4 * count:
+                m.dims = m.dims[:k]
+                break
 
 
 class Layout:

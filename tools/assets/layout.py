@@ -155,10 +155,13 @@ class Layouts:
             kind, _, members = self.raw[name]
             offs = self.x64.get(name, {})
             fields = []
-            for x86, text, bitpos in members:
+            nexts = [m[0] for m in members[1:]] + [None]
+            for (x86, text, bitpos), nxt in zip(members, nexts):
                 fname, t, bits = self.decl(text)
                 if fname not in offs:
                     continue
+                if name not in self.store_types and nxt is not None and nxt > x86:
+                    t = self.pointee_dims(t, nxt - x86)
                 if any(f.name == fname for f in fields):
                     continue
                 fields.append(Field(fname, offs[fname], t, (int(bitpos), bits) if bits else None))
@@ -168,6 +171,30 @@ class Layouts:
                 fields = []
             s = self._cache[name] = Struct(name, kind, self.sizes.get(name, 0), fields)
         return s
+
+    @staticmethod
+    def pointee_dims(t, gap):
+        """resymc prints `T (*p[2])[2]` as `T* p[2][2]` (tools/pdb/layout64.py fix_array_pointers): where the x86
+        gap to the next member holds fewer pointers than the dimensions say, the trailing dimensions belong to the
+        pointee."""
+        dims, inner = [], t
+        while inner[0] == 'array':
+            dims.append(inner[2])
+            inner = inner[1]
+        if not dims or inner[0] != 'ptr':
+            return t
+        for k in range(len(dims)):
+            count = 1
+            for d in dims[:k]:
+                count *= d
+            if gap == 4 * count:
+                out = inner
+                for d in reversed(dims[k:]):
+                    out = ('ptr', ('array', out[1], d)) if out[0] == 'ptr' else ('array', out, d)
+                for d in reversed(dims[:k]):
+                    out = ('array', out, d)
+                return out
+        return t
 
     def sizeof(self, t):
         k = t[0]

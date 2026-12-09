@@ -4156,8 +4156,8 @@ WaterWritable	struct	4	4	4	8	1	ok
 WaypointDrawArgs	struct	30	48	8	8	1	ok
 Weapon	union	4	4	4	8	1	ok
 WeaponAttachment	struct	A4	108	8	8	1	ok
-WeaponCompleteDef	struct	B8			8	1	x86 mismatch
-WeaponDef	struct	7A4			8	1	x86 mismatch
+WeaponCompleteDef	struct	B8	120	8	8	1	ok
+WeaponDef	struct	7A4	9C0	8	8	1	ok
 WeaponHand	struct	14	20	8	8	1	ok
 WeaponXAnim	struct	76C	978	8	8	1	ok
 WebmTranscode	class	68	88	8	8	1	ok
@@ -4403,8 +4403,8 @@ XAssetPool<VehicleDef,128>	struct	1FE0C	29C10	8	8	1	ok
 XAssetPool<VehicleDef,1>	struct	408	548	8	8	1	ok
 XAssetPool<WeaponAttachment,192>	struct	7B0C	C610	8	8	1	ok
 XAssetPool<WeaponAttachment,1>	struct	B0	118	8	8	1	ok
-XAssetPool<WeaponDef,1>	struct	7B0			8	1	x86 mismatch
-XAssetPool<WeaponDef,340>	struct	A25DC			8	1	x86 mismatch
+XAssetPool<WeaponDef,1>	struct	7B0	9D0	8	8	1	ok
+XAssetPool<WeaponDef,340>	struct	A25DC	CF310	8	8	1	ok
 XAssetPool<XAnimParts,1>	struct	64	98	8	8	1	ok
 XAssetPool<XAnimParts,5184>	struct	6F60C	AC210	8	8	1	ok
 XAssetPool<XModel,1>	struct	130	198	8	8	1	ok
@@ -4440,7 +4440,7 @@ XAssetPoolEntry<SurfaceFxTable>	union	8	10	8	8	1	ok
 XAssetPoolEntry<TracerDef>	union	70	78	8	8	1	ok
 XAssetPoolEntry<VehicleDef>	union	3FC	538	8	8	1	ok
 XAssetPoolEntry<WeaponAttachment>	union	A4	108	8	8	1	ok
-XAssetPoolEntry<WeaponDef>	union	7A4			8	1	x86 mismatch
+XAssetPoolEntry<WeaponDef>	union	7A4	9C0	8	8	1	ok
 XAssetPoolEntry<XAnimParts>	union	58	88	8	8	1	ok
 XAssetPoolEntry<XModel>	union	124	188	8	8	1	ok
 XAssetPoolEntry<XModelSurfs>	union	24	30	8	8	1	ok
@@ -9834,11 +9834,11 @@ mover_slidedata_t	struct	24	24	4	8	1	ok
 msg_t	struct	2C	38	8	8	1	ok
 multiDef_s	struct	188	288	8	8	1	ok
 mv_context	struct	13	13	1	8	1	ok
-my_coef_controller	struct	68			8	1	x86 mismatch
+my_coef_controller	struct	68	C0	8	8	1	ok
 my_color_converter	struct	C	18	8	8	1	ok
 my_color_deconverter	struct	18	30	8	8	1	ok
 my_comp_master	struct	20	30	8	8	1	ok
-my_cquantizer	struct	58			8	1	x86 mismatch
+my_cquantizer	struct	58	98	8	8	1	ok
 my_decomp_master	struct	1C	30	8	8	1	ok
 my_destination_mgr	struct	1C	38	8	8	1	ok
 my_downsampler	struct	34	68	8	8	1	ok
