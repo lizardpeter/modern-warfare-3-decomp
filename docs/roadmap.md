@@ -129,8 +129,8 @@ from the sister repos, each to confirm in MW3:
 - Server-pushed dvars (Ghosts S11): done, P0035 (B0029). The Store build already had an allow-list; archived dvars
   on it are now refused.
 - The remote code execution and crash bugs community clients patch for IW5, confirmed against the reconstruction:
-  next to check are the HUD text directive copy (Ghosts S7, `UI_ReplaceDirective`), `fs_game` from the server
-  (S12, path traversal) and the party join request (S2).
+  the HUD text directive copy (Ghosts S7, `UI_ReplaceDirective`): done, P0036 (B0030, a server-to-client stack
+  overflow). Next to check: `fs_game` from the server (S12, path traversal) and the party join request (S2).
 
 ## Later
 

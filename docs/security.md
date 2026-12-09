@@ -62,6 +62,23 @@ name's CRC-32 must be one of 63 at 140550E70.
   hardcore HUD, the dead-chat and voice dvars, third person) and the rest are set as before; `cg_fov` and
   `cg_fovScale` were already the player's (P0026).
 
+## A long [{directive}] overflows the stack: server to client (B0030, fixed by P0036)
+
+`UI_ReplaceDirective` (Store `1402F2B10`, `src/ui/ui_shared.cpp`) expands the `[{...}]` markers in a localized string
+(key bindings and the like). Between the markers each character goes into a 256-byte stack buffer with nothing
+stopping at its end.
+
+- **Bug:** a directive longer than 255 characters writes past the buffer, through the result buffer and the saved
+  registers, into the return address. One of exactly 256 has no terminator.
+- **Reach:** a server. HUD element text, which game scripts set with `setText` and the server sends as config
+  strings, goes through it (`CG_TranslateHudElemMessage`, Store callers 140063F20, 140064BF0, 140065C10), and so does
+  the objective text, `cg_objectiveText`, one of the dvars the server may set (14009C240). Joining a malicious server
+  is enough for it to take over the client. The community clients fix the same function (Ghosts' S7).
+- **Evidence:** `tests/enhanced/test_directives.py check_original_overflows`: the original returns to
+  0x4141414141414141 on a 1000-character directive.
+- **Fix (P0036):** a directive is at most 255 characters; a longer one is dropped whole, nothing written for it.
+  Everything else is the original's (the differential test's 240 inputs).
+
 ## Checked, not affected
 
 - **Display mode enumeration** (Ghosts' DXGI mode list, its P0040): MW3 enumerates through D3D9 and stops at 256
