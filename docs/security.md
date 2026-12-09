@@ -47,5 +47,8 @@ several stars and a string that doesn't match, the calls grow exponentially (6 s
 
 ## Checked, not affected
 
+- **Display mode enumeration** (Ghosts' DXGI mode list, its P0040): MW3 enumerates through D3D9 and stops at 256
+  modes, its table's size. What remains trusts the driver: unbounded mode names and one slot too few for a 256th
+  distinct refresh rate (B0024, `robustness`), fixed with the mode list itself (P0031, docs/enhanced-build.md).
 - **Unbounded string append** (BO3's `I_strcat`, its B0001): MW3 has no `I_strcat`; its `I_strncat` (`14031AC80`)
   stops with `Com_Error` when the destination is already full and copies with `I_strncpyz`.

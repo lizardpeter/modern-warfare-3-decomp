@@ -19,6 +19,8 @@ int _vsnprintf(char *buffer, size_t count, const char *format, va_list argptr);
 FILE *fopen(const char *filename, const char *mode);
 size_t fwrite(const void *buffer, size_t size, size_t count, FILE *stream);
 int fclose(FILE *stream);
+// The Store exe's own copy (14006B640: __stdio_common_vsprintf with no size limit), identified in records/names.tsv.
+int sprintf(char *buffer, const char *format, ...);
 
 #ifdef __cplusplus
 }

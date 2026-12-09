@@ -134,6 +134,15 @@ over the last half second in the top right corner; `2` adds the lowest and highe
 adds the average and longest frame in milliseconds (where a hitch shows). `cg_drawFPSLabels 0` drops the labels. It
 isn't saved in the config; `seta cg_drawFPS 1` saves it.
 
+**P0028-P0030, security fixes** (docs/security.md): SOCKS5 credentials bounded, key names from 0x80 up, wildcard
+matching without recursion.
+
+**P0031, every display mode.** The game kept only the first 256 modes the graphics driver lists, counting
+duplicates and sizes it never offers, so on a monitor with many sizes and rates the largest sizes and highest refresh
+rates (often the monitor's own) were missing from the resolution and refresh-rate options. Now duplicates and sizes
+below 640x480 take no room, and if more than 256 are left the monitor's own size is kept first, then the highest
+rates. There's no cap at 240 Hz: any rate the driver lists is offered.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

@@ -17,8 +17,14 @@
 // Everything else is the original's.
 #include <windows.h>
 
+#include <stdlib.h>
+
 #include "gfx_d3d/r_init.h"
 #include "qcommon/common.h"
+#include "qcommon/dvar.h"
+
+const char *va(const char *format, ...);
+void Sys_DirectXFatalError();
 
 static long long s_qpcFrequency;  // performance counter ticks per second (0 until the first frame)
 static long long s_frameStart;    // the counter when this frame may start (0: now)
@@ -177,4 +183,241 @@ void R_SyncGpu(WorkCallback workCallback)
 		// only the millisecond clock left: a quarter of a millisecond at a time
 		R_SleepTicks(cadenceDone ? s_qpcFrequency * 3 / 4000 : s_deadline - qpc);
 	}
+}
+
+// ---- display modes (P0031; B0024, B0025)
+//
+// The original R_EnumDisplayModes (src/gfx_d3d/r_init.cpp) keeps the first 256 modes the adapter reports, duplicates
+// and sizes below 640x480 included (B0025): a high-refresh monitor reports more (every size at every rate, often
+// twice), and the ones past 256 are the largest sizes and the highest rates, so the monitor's own 4K 240 Hz may not
+// be offered at all. Its names are written into dx.modeText unbounded and its refresh-rate list has one slot too few
+// for 256 rates (B0024). Here:
+// - up to 4096 modes are read; sizes below 640x480 (r_mode never offers them) and exact duplicates are skipped;
+// - when more than 256 remain, every mode of the monitor's own size is kept, then the highest rates first (ties: the
+//   larger size), and the table is sorted as before;
+// - names stop (the list ends there) rather than run past dx.modeText; the rates' list holds all 256;
+// - the rates offered are those of the kept modes (the original also lists rates only sizes below 640x480 have).
+// The rest, the defaults included, is the original's. R_SetD3DPresentParameters reads the same table.
+
+typedef unsigned int(__stdcall *GetAdapterModeCountFn)(IDirect3D9 *, unsigned int adapter, unsigned int format);
+typedef long(__stdcall *EnumAdapterModesFn)(IDirect3D9 *, unsigned int adapter, unsigned int format,
+                                            unsigned int mode, D3DDISPLAYMODE *out);
+typedef HMONITOR(__stdcall *GetAdapterMonitorFn)(IDirect3D9 *, unsigned int adapter);
+
+#define R_MODES_READ 4096
+
+static D3DDISPLAYMODE s_modesRead[R_MODES_READ];
+
+static void *const *R_D3D9Vtable(IDirect3D9 *d3d9)
+{
+	return *(void *const *const *)d3d9;
+}
+
+static int R_ModeOrder(const void *a, const void *b)
+{
+	const D3DDISPLAYMODE *modeA = (const D3DDISPLAYMODE *)a;
+	const D3DDISPLAYMODE *modeB = (const D3DDISPLAYMODE *)b;
+	if (modeA->Width != modeB->Width)
+		return modeA->Width < modeB->Width ? -1 : 1;
+	if (modeA->Height != modeB->Height)
+		return modeA->Height < modeB->Height ? -1 : 1;
+	if (modeA->RefreshRate != modeB->RefreshRate)
+		return modeA->RefreshRate < modeB->RefreshRate ? -1 : 1;
+	return 0;
+}
+
+// The modes to keep first: the monitor's own size, then the higher rate, then the larger size.
+static int R_ModeKeepOrder(const void *a, const void *b)
+{
+	const D3DDISPLAYMODE *modeA = (const D3DDISPLAYMODE *)a;
+	const D3DDISPLAYMODE *modeB = (const D3DDISPLAYMODE *)b;
+	bool nativeA = dx.adapterNativeIsValid && (int)modeA->Width == dx.adapterNativeWidth
+	               && (int)modeA->Height == dx.adapterNativeHeight;
+	bool nativeB = dx.adapterNativeIsValid && (int)modeB->Width == dx.adapterNativeWidth
+	               && (int)modeB->Height == dx.adapterNativeHeight;
+	if (nativeA != nativeB)
+		return nativeA ? -1 : 1;
+	if (modeA->RefreshRate != modeB->RefreshRate)
+		return modeA->RefreshRate > modeB->RefreshRate ? -1 : 1;
+	unsigned long long areaA = (unsigned long long)modeA->Width * modeA->Height;
+	unsigned long long areaB = (unsigned long long)modeB->Width * modeB->Height;
+	if (areaA != areaB)
+		return areaA > areaB ? -1 : 1;
+	return R_ModeOrder(a, b);
+}
+
+static int R_RateOrder(const void *a, const void *b)
+{
+	int rateA = *(const int *)a, rateB = *(const int *)b;
+	return rateA < rateB ? -1 : rateA > rateB ? 1 : 0;
+}
+
+// A heapsort: the order is the enhanced build's own, whatever qsort's comparator conventions.
+template <typename T>
+static void R_Sort(T *items, int count, int (*order)(const void *, const void *))
+{
+	auto sift = [&](int root, int end) {
+		for (;;)
+		{
+			int child = 2 * root + 1;
+			if (child >= end)
+				return;
+			if (child + 1 < end && order(&items[child], &items[child + 1]) < 0)
+				++child;
+			if (order(&items[root], &items[child]) >= 0)
+				return;
+			T swap = items[root];
+			items[root] = items[child];
+			items[child] = swap;
+			root = child;
+		}
+	};
+	for (int i = count / 2 - 1; i >= 0; --i)
+		sift(i, count);
+	for (int end = count - 1; end > 0; --end)
+	{
+		T swap = items[0];
+		items[0] = items[end];
+		items[end] = swap;
+		sift(0, end);
+	}
+}
+
+// Appends "<a>x<b>" (b >= 0) or "<a> Hz" (b < 0) to dx.modeText at *used: the name, or nullptr when it doesn't fit.
+static const char *R_ModeName(int *used, int a, int b)
+{
+	char text[32];
+	int n = 0;
+	int values[2] = {a, b};
+	for (int v = 0; v < (b >= 0 ? 2 : 1); ++v)
+	{
+		if (v)
+			text[n++] = 'x';
+		unsigned int u = values[v] < 0 ? 0u - (unsigned int)values[v] : (unsigned int)values[v];
+		char digits[12];
+		int d = 0;
+		do
+			digits[d++] = (char)('0' + u % 10);
+		while (u /= 10);
+		if (values[v] < 0)
+			text[n++] = '-';
+		while (d)
+			text[n++] = digits[--d];
+	}
+	if (b < 0)
+	{
+		const char *hz = " Hz";
+		for (; *hz; ++hz)
+			text[n++] = *hz;
+	}
+	text[n++] = 0;
+	if (*used + n > (int)sizeof(dx.modeText))
+		return nullptr;
+	char *name = &dx.modeText[*used];
+	for (int i = 0; i < n; ++i)
+		name[i] = text[i];
+	*used += n;
+	return name;
+}
+
+// Store 1401DE9B0
+void R_EnumDisplayModes(unsigned int adapterIndex)
+{
+	MONITORINFO info;
+	HMONITOR monitor = ((GetAdapterMonitorFn)R_D3D9Vtable(dx.d3d9)[15])(dx.d3d9, dx.adapterIndex);
+	info.cbSize = sizeof(info);
+	if (GetMonitorInfoA(monitor, &info))
+	{
+		dx.adapterNativeWidth = info.rcMonitor.right - info.rcMonitor.left;
+		dx.adapterNativeHeight = info.rcMonitor.bottom - info.rcMonitor.top;
+		dx.adapterNativeIsValid = true;
+	}
+	else
+	{
+		dx.adapterNativeWidth = GetSystemMetrics(SM_CXSCREEN);
+		dx.adapterNativeHeight = GetSystemMetrics(SM_CYSCREEN);
+		dx.adapterNativeIsValid = dx.adapterNativeWidth > 0 && dx.adapterNativeHeight > 0;
+	}
+
+	// every usable mode, once
+	unsigned int reported = ((GetAdapterModeCountFn)R_D3D9Vtable(dx.d3d9)[6])(dx.d3d9, adapterIndex, 0x16);
+	int count = 0;
+	for (unsigned int modeIndex = 0; modeIndex < reported && count < R_MODES_READ; ++modeIndex)
+	{
+		D3DDISPLAYMODE mode;
+		if (((EnumAdapterModesFn)R_D3D9Vtable(dx.d3d9)[7])(dx.d3d9, adapterIndex, 0x16, modeIndex, &mode) < 0)
+			continue;
+		if (!mode.RefreshRate)
+			mode.RefreshRate = 60;
+		if ((int)mode.Width < 640 || (int)mode.Height < 480)
+			continue;
+		s_modesRead[count++] = mode;
+	}
+	R_Sort(s_modesRead, count, R_ModeOrder);
+	int distinct = 0;
+	for (int i = 0; i < count; ++i)
+		if (!distinct || R_ModeOrder(&s_modesRead[i], &s_modesRead[distinct - 1]))
+			s_modesRead[distinct++] = s_modesRead[i];
+	if (distinct > 256)
+		R_Sort(s_modesRead, distinct, R_ModeKeepOrder);
+	dx.displayModeCount = distinct > 256 ? 256 : distinct;
+	for (unsigned int i = 0; i < dx.displayModeCount; ++i)
+		dx.displayModes[i] = s_modesRead[i];
+	R_Sort(dx.displayModes, (int)dx.displayModeCount, R_ModeOrder);
+
+	// the sizes, and the rates
+	int resolutionCount = 0;
+	int refreshRates[256];
+	int refreshRateCount = 0;
+	for (unsigned int i = 0; i < dx.displayModeCount; ++i)
+	{
+		const D3DDISPLAYMODE *mode = &dx.displayModes[i];
+		if (!i || mode->Width != dx.displayModes[i - 1].Width || mode->Height != dx.displayModes[i - 1].Height)
+			++resolutionCount;
+		bool known = false;
+		for (int r = 0; r < refreshRateCount; ++r)
+			known = known || refreshRates[r] == (int)mode->RefreshRate;
+		if (!known)
+			refreshRates[refreshRateCount++] = (int)mode->RefreshRate;
+	}
+	if (!resolutionCount)
+	{
+		va("No valid resolutions of %i x %i or above found", 640, 480);
+		Sys_DirectXFatalError();
+	}
+
+	int used = 0;
+	int defaultMode = 0;
+	int names = 0;
+	for (unsigned int i = 0; i < dx.displayModeCount; ++i)
+	{
+		const D3DDISPLAYMODE *mode = &dx.displayModes[i];
+		if (i && mode->Width == dx.displayModes[i - 1].Width && mode->Height == dx.displayModes[i - 1].Height)
+			continue;
+		const char *name = R_ModeName(&used, (int)mode->Width, (int)mode->Height);
+		if (!name)
+			break;
+		if (dx.adapterNativeIsValid && (int)mode->Width == dx.adapterNativeWidth
+		    && (int)mode->Height == dx.adapterNativeHeight)
+			defaultMode = names;
+		dx.resolutionNameTable[names++] = name;
+	}
+	dx.resolutionNameTable[names] = nullptr;
+	r_mode = Dvar_RegisterEnum("r_mode", dx.resolutionNameTable, defaultMode, 0x103, "Direct X resolution mode");
+
+	R_Sort(refreshRates, refreshRateCount, R_RateOrder);
+	int defaultRate = 0;
+	names = 0;
+	for (int i = 0; i < refreshRateCount; ++i)
+	{
+		const char *name = R_ModeName(&used, refreshRates[i], -1);
+		if (!name)
+			break;
+		if (refreshRates[defaultRate] < 60)
+			defaultRate = names;
+		dx.refreshRateNameTable[names++] = name;
+	}
+	dx.refreshRateNameTable[names] = nullptr;
+	r_displayRefresh = Dvar_RegisterEnum("r_displayRefresh", dx.refreshRateNameTable, defaultRate, 0x4103,
+	                                     "Refresh rate");
 }

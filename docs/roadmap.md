@@ -39,6 +39,7 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | SOCKS5 credentials bounded (stack overflow) | P0028 | Ghosts P0039 |
 | Key names from 0x80 up are no key (writes before the bindings) | P0029 | Ghosts P0041 |
 | Wildcard matching without recursion (exponential time) | P0030 | BO3 P0026 |
+| Every display mode offered (no 256 raw-mode cut; native size and top rates first); names bounded | P0031 | BO3 P0009, P0010, Ghosts P0040 |
 
 ## Input
 
@@ -60,8 +61,6 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 - **Frame-rate-independent simulation**: fixed 5 ms usercmds and a 5 ms cgame tick loop with a presentation pass
   (Ghosts P0014-P0017, P0027, P0028): not started. File each frame-time dependency in `records/bugs.tsv`
   (`precision`/`limit`) as found.
-- **Refresh rates above 240 Hz and the full mode list** (BO3 P0009, P0010): check `r_displayRefresh` and the mode
-  enumeration.
 - **"Connection interrupted" counted in commands, not time** (BO2's B0001, `CG_DrawDisconnect`): check whether MW3
   has the same 127-command window.
 
@@ -102,7 +101,6 @@ Findings and fixes: `docs/security.md`. Done: the SOCKS5 credential overflow (P0
 unbounded `I_strcat` doesn't exist in MW3. Candidates
 from the sister repos, each to confirm in MW3:
 
-- **Display mode enumeration overflow** (Ghosts P0040).
 - The remote code execution and crash bugs community clients patch for IW5, confirmed against the reconstruction.
 
 ## Later

@@ -50,3 +50,4 @@ iw5mp_ship	140313FB0	matches	src/universal/dvar.cpp	Dvar_RegisterBool
 iw5mp_ship	140314390	matches	src/universal/dvar.cpp	Dvar_RegisterFloat
 iw5mp_ship	14033C6D0	matches	src/win32/win_net.cpp	NET_OpenSocks
 iw5mp_ship	1400AFAC0	matches	src/client/cl_keys.cpp	Key_StringToKeynum
+iw5mp_ship	1401DE9B0	matches	src/gfx_d3d/r_init.cpp	R_EnumDisplayModes

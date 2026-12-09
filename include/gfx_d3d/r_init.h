@@ -26,3 +26,43 @@ int R_FinishGpuSync();
 int R_FinishWaitRenderer();
 
 void R_SyncGpu(WorkCallback workCallback);
+
+// The display modes (R_EnumDisplayModes): IW4's DxGlobals at its Store offsets, as far as they're known.
+struct IDirect3D9;
+struct D3DDISPLAYMODE
+{
+	unsigned int Width;
+	unsigned int Height;
+	unsigned int RefreshRate;
+	unsigned int Format;
+};
+
+struct DxGlobals
+{
+	IDirect3D9 *d3d9;
+	void *device;
+	unsigned int adapterIndex;
+	bool adapterNativeIsValid;
+	int adapterNativeWidth;
+	int adapterNativeHeight;
+	char unknown20[0x2C - 0x20];  // adapterFullscreenWidth/Height, depthStencilFormat in IW4
+	unsigned int displayModeCount;
+	D3DDISPLAYMODE displayModes[256];
+	const char *resolutionNameTable[257];
+	const char *refreshRateNameTable[257];
+	char modeText[5120];
+};
+static_assert(__builtin_offsetof(DxGlobals, displayModeCount) == 0x2C, "DxGlobals::displayModeCount (Store)");
+static_assert(__builtin_offsetof(DxGlobals, resolutionNameTable) == 0x1030, "DxGlobals::resolutionNameTable");
+static_assert(__builtin_offsetof(DxGlobals, refreshRateNameTable) == 0x1838, "DxGlobals::refreshRateNameTable");
+static_assert(__builtin_offsetof(DxGlobals, modeText) == 0x2040, "DxGlobals::modeText (Store)");
+
+extern DxGlobals dx;
+
+struct dvar_t;
+extern const dvar_t *r_mode;
+extern const dvar_t *r_displayRefresh;
+
+int R_CompareDisplayModes(const void *a, const void *b);
+int R_CompareRefreshRates(const void *a, const void *b);
+void R_EnumDisplayModes(unsigned int adapterIndex);
