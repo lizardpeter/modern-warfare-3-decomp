@@ -102,7 +102,8 @@ def check_key_clock_waits_for_the_game(ctx):
 
 def check_client_frame(ctx):
     imports(ctx)
-    fakes = {"Live_Frame": lambda mu: 0, "R_SyncGpu": lambda mu: 0, "IN_Frame": lambda mu: 0}
+    fakes = {"Live_Frame": lambda mu: 0, "R_SyncGpu": lambda mu: 0, "IN_Frame": lambda mu: 0,
+                      "CG_SyncFovScale": lambda mu: 0}
     for i, inp in enumerate(TC.inputs()):
         want = ctx.m.call(ctx.original("CL_RunOncePerClientFrame"), inp["args"], "void", inp["setup"],
                           ctx.hooks(fakes), {})
@@ -142,7 +143,8 @@ class Client:
         self.ctx, self.state = ctx, State()
         CLOCK.update(freq=10_000_000, qpc=0)
         call(ctx, ctx.enhanced("Sys_Microseconds"), [], "int64", self.state)
-        self.fakes = {"Live_Frame": lambda mu: 0, "R_SyncGpu": lambda mu: 0, "IN_Frame": lambda mu: 0}
+        self.fakes = {"Live_Frame": lambda mu: 0, "R_SyncGpu": lambda mu: 0, "IN_Frame": lambda mu: 0,
+                      "CG_SyncFovScale": lambda mu: 0}
         self.realtime, self.last_com = 0, 0
 
     def frame(self, now_us, com, msec, server):

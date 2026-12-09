@@ -72,3 +72,4 @@ const dvar_t *Dvar_RegisterString(const char *dvarName, const char *value, unsig
                                   const char *description);
 const dvar_t *Dvar_RegisterEnum(const char *dvarName, const char **valueList, int defaultIndex, unsigned int flags,
                                 const char *description);
+void Dvar_SetFloat(const dvar_t *dvar, float value);

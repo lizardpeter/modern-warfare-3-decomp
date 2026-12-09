@@ -27,6 +27,8 @@ static long long s_realtimeUs;  // cls.realtime in us, this frame's
 static unsigned int s_frame;    // frames measured
 
 // Store 1400CF880
+void CG_SyncFovScale();  // enhanced/cgame_mp/cg_fov.cpp
+
 void CL_RunOncePerClientFrame(int msec, float frametime_base)
 {
 	if (!g_doLiveFrameHack)
@@ -52,6 +54,7 @@ void CL_RunOncePerClientFrame(int msec, float frametime_base)
 	else if (step > 200)
 		frame_msec = 200;
 	old_com_frameTime = com_frameTime;
+	CG_SyncFovScale();  // P0034: cg_fovScale from cg_fovMW2019, before this frame reads it
 
 	// P0032: how far past the integer frame time the frame really is
 	long long past = Sys_Microseconds() - 1000LL * (unsigned int)com_frameTime;

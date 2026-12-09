@@ -129,6 +129,14 @@ enhanced defaults are now set again right after it, so your config still wins an
 the end of every match sent each player `cg_fovScale` from the server, which the client accepted; the client now keeps
 `cg_fov` and `cg_fovScale` to itself. Values already saved in `config_mp.cfg` stay as they are.
 
+**P0034, field of view in MW2019's numbers.** `cg_fovMW2019` is the one FOV setting now, in MW2019's units: the
+horizontal field of view on a 16:9 screen, 60 to 120. The default, 119.26, is the same view as before (`cg_fov 65` x
+`cg_fovScale 1.6`). The game works out `cg_fovScale` from it every frame, so `cg_fovScale` no longer needs setting
+(anything that sets it, `default_mp.cfg` included, is replaced on the next frame), and hip fire is exactly the number
+you set whatever the menu's FOV slider says. Scopes and iron sights zoom relative to it, as MW2019's "Affected": a
+wider FOV widens the sights too. Ultrawide screens keep the same vertical view and see more to the sides.
+`seta cg_fovMW2019 110` in the console sets and saves it.
+
 **P0027, `cg_drawFPS`.** The setting existed but its drawing code was left out. `cg_drawFPS 1` shows the frame rate
 over the last half second in the top right corner; `2` adds the lowest and highest frame rate of the last second; `3`
 adds the average and longest frame in milliseconds (where a hitch shows). `cg_drawFPSLabels 0` drops the labels. It

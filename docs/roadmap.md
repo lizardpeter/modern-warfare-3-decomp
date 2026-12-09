@@ -52,9 +52,13 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## View
 
-- **Wider FOV range** (BO3 P0015: 60-120 in MW2019's horizontal 16:9 degrees): not started. MW3's `cg_fov` is
-  65-80, default 65. Needs `CG_CalcFov` and the Hor+ behaviour on wide and ultrawide screens.
-- **Hip fire shows exactly the set FOV** (BO3 P0016): check whether MW3 has the same lens offset.
+- **FOV in MW2019's units** (BO3 P0015): done, P0034. `cg_fovMW2019` (60-120, the horizontal FOV at 16:9, default
+  119.26 = the earlier 65 x 1.6) sets `cg_fovScale`; aiming down sights scales with it (MW2019's "Affected", the
+  user's choice). MW3 is Hor+ already (`TanHalfAngles`: tan(fovY/2) = 0.75 tan(cg_fov/2), widened by the aspect
+  ratio), so wide and ultrawide screens see the same vertical FOV and more to the sides.
+- **Hip fire shows exactly the set FOV** (BO3 P0016): already so in MW3. `CG_CalcFov` (14006EFD0) passes the FOV
+  straight to `TanHalfAngles`; there is no lens model (BO3's `CG_CalcFOVfromLens`) to offset it.
+- **A separate weapon (view model) FOV** like MW2019's Narrow/Default/Wide: not started.
 
 ## Frame rate
 

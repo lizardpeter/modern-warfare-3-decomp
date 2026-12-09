@@ -255,6 +255,16 @@ def _crt_atan2(mu):
     _set_xmm_double(mu, math.atan2(_xmm_double(mu, X.UC_X86_REG_XMM0), _xmm_double(mu, X.UC_X86_REG_XMM1)))
 
 
+def _crt_tan(mu):
+    """UCRT tan(x), a double in XMM0: Python's (the platform libm), as _crt_atan2."""
+    _set_xmm_double(mu, math.tan(_xmm_double(mu, X.UC_X86_REG_XMM0)))
+
+
+def _crt_atan(mu):
+    """UCRT atan(x), a double in XMM0: Python's (the platform libm), as _crt_atan2."""
+    _set_xmm_double(mu, math.atan(_xmm_double(mu, X.UC_X86_REG_XMM0)))
+
+
 def _crt_floor(mu):
     """UCRT floor: exact; NaN and infinities unchanged, -0.0 kept."""
     x = _xmm_double(mu, X.UC_X86_REG_XMM0)
@@ -276,6 +286,8 @@ CRT_MODELS_X64 = {"vcruntime140.dll!memset": _crt_memset, "vcruntime140.dll!memc
                   "api-ms-win-crt-string-l1-1-0.dll!toupper": _crt_toupper,
                   "api-ms-win-crt-string-l1-1-0.dll!strncpy": _crt_strncpy,
                   "api-ms-win-crt-math-l1-1-0.dll!atan2": _crt_atan2,
+                  "api-ms-win-crt-math-l1-1-0.dll!tan": _crt_tan,
+                  "api-ms-win-crt-math-l1-1-0.dll!atan": _crt_atan,
                   "api-ms-win-crt-math-l1-1-0.dll!floor": _crt_floor,
                   "api-ms-win-crt-math-l1-1-0.dll!fmod": _crt_fmod}
 
