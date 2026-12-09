@@ -22,6 +22,7 @@ for each streamed sound path, with or without its extension) and every file that
 a silent sound, which the smoke run would show.
 """
 import argparse
+import concurrent.futures
 import json
 import re
 import shutil
@@ -147,11 +148,16 @@ def wanted(entry, names):
     return True  # fileSysCheck.cfg and anything else that isn't a texture or a sound
 
 
+FETCH_WORKERS = 8  # ranged reads at once: one at a time, a slow or resetting CDN stretched staging past the job's limit
+
+
 def fetch_data(src, entries):
-    """Each entry's compressed bytes, reading adjacent entries of one archive in one request."""
+    """Each entry's compressed bytes, reading adjacent entries of one archive in one request; the requests of all the
+    archives run FETCH_WORKERS at a time."""
     by_iwd = {}
     for e in entries:
         by_iwd.setdefault(e["iwd"], []).append(e)
+    jobs = []
     for rel, group in by_iwd.items():
         group.sort(key=lambda e: e["offset"])
         # a local header is 30 bytes + name + extra; allow 1 KB of extra, then read the spans in batches
@@ -165,17 +171,24 @@ def fetch_data(src, entries):
                 cur = [lo, hi, [e]]
                 spans.append(cur)
         size = src.size(rel)
-        for lo, hi, members in spans:
-            blob = src.read(rel, lo, min(hi, size) - 1)
-            for e in members:
-                at = e["offset"] - lo
-                if blob[at:at + 4] != b"PK\x03\x04":
-                    raise ValueError(f"{rel}: no local header for {e['name']!r}")
-                name_len, extra_len = struct.unpack("<HH", blob[at + 26:at + 30])
-                start = at + 30 + name_len + extra_len
-                e["data"] = blob[start:start + e["csize"]]
-                if len(e["data"]) != e["csize"]:
-                    raise ValueError(f"{rel}: short read for {e['name']!r}")
+        jobs += [(rel, lo, min(hi, size), members) for lo, hi, members in spans]
+
+    def fetch(job):
+        rel, lo, hi, members = job
+        blob = src.read(rel, lo, hi - 1)
+        for e in members:
+            at = e["offset"] - lo
+            if blob[at:at + 4] != b"PK\x03\x04":
+                raise ValueError(f"{rel}: no local header for {e['name']!r}")
+            name_len, extra_len = struct.unpack("<HH", blob[at + 26:at + 30])
+            start = at + 30 + name_len + extra_len
+            e["data"] = blob[start:start + e["csize"]]
+            if len(e["data"]) != e["csize"]:
+                raise ValueError(f"{rel}: short read for {e['name']!r}")
+
+    with concurrent.futures.ThreadPoolExecutor(FETCH_WORKERS) as pool:
+        list(pool.map(fetch, jobs))  # list(): the first error is raised here
+    for rel, group in by_iwd.items():
         print(f"  {rel}: {len(group)} files", flush=True)
 
 
