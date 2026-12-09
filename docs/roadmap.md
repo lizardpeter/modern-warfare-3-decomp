@@ -36,6 +36,7 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | An in-game console (the Store build has none) | P0025 | new |
 | Enhanced defaults kept from the default configs; the server can't set the field of view | P0026 | new |
 | `cg_drawFPS` draws again (with frame-time ranges) | P0027 | new |
+| SOCKS5 credentials bounded (stack overflow) | P0028 | Ghosts P0039 |
 
 ## Input
 
@@ -95,10 +96,9 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Security
 
-`docs/security.md` is created with the first finding. Candidates from the sister repos, each to confirm in MW3:
+Findings and fixes: `docs/security.md`. Done: the SOCKS5 credential overflow (P0028, Ghosts P0039's). Candidates
+from the sister repos, each to confirm in MW3:
 
-- **SOCKS5 credential parser** with a fixed 64-byte stack buffer (Ghosts P0039): MW3 has the same `net_socks*`
-  dvars.
 - **Display mode enumeration overflow** (Ghosts P0040).
 - **Key binding index** (Ghosts P0041), **unbounded string append** (BO3 P0024), **recursive wildcard matching**
   (BO3 P0026).
