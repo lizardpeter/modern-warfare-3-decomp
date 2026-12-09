@@ -188,3 +188,53 @@ def talk_inputs():
 
 
 CASES += [{"name": "IN_IsTalkKeyHeld", "ret": "bool", "builds": ["iw5mp_ship"], "inputs": talk_inputs()}]
+
+
+# -- CL_CreateNewCommands, CL_Input -------------------------------------------------------------------------------
+# CreateCmd is a fake that writes a recognisable 0x2C-byte command through its hidden return pointer (and returns
+# it, as MSVC does); MSG_SetDefaultUserCmd and IN_Frame are logged fakes. The ring, cmdNumber, the connection and
+# migration states, the screenshot flag and cls.inputUpdatedPrevFrame are the exe's globals.
+
+CMDS, CMD_NUMBER = CLIENTS + 0x3500, CLIENTS + 0x4B00
+CONNECTION, MIGRATION = CLIENT_UI + 0x5C, CLIENT_UI + 0x4
+SCREENSHOT = 0x1405C040C
+INPUT_UPDATED = 0x141128D10 + 0x125
+
+
+def create_cmd(mu):
+    out = mu.reg_read(X.UC_X86_REG_RCX)
+    STATE["made"] = STATE.get("made", 0) + 1
+    mu.mem_write(out, bytes((STATE["made"] * 37 + i * 11) & 0xFF for i in range(0x2C)))
+    return out
+
+
+def commands_setup(state, migration, screenshot, number):
+    def run(w):
+        STATE["made"] = 0
+        w.u32(CONNECTION, state)
+        w.u32(MIGRATION, migration)
+        w.u32(SCREENSHOT, screenshot)
+        w.u32(CMD_NUMBER, number)
+        w.u8(INPUT_UPDATED, 0)
+        for i in range(128):
+            w.write(CMDS + 0x2C * i, bytes([i & 0xFF]) * 0x2C)
+    return run
+
+
+def commands_inputs(lc=0):
+    out = []
+    for state in (0, 6, 7, 8, 9, 10, -1):
+        for migration in (0, 1, 2, 3, 4):
+            for screenshot in (0, 1):
+                for number in (0, 126, 127, 0x7FFFFFFF, -1):
+                    out.append({"args": [lc], "setup": commands_setup(state, migration, screenshot, number)})
+    return out
+
+
+COMMAND_FAKES = {"CreateCmd": create_cmd, "MSG_SetDefaultUserCmd": lambda mu: None, "IN_Frame": lambda mu: None}
+CASES += [
+    {"name": "CL_CreateNewCommands", "ret": "void", "builds": ["iw5mp_ship"], "inputs": commands_inputs(),
+     "fakes": COMMAND_FAKES, "observe": {"CreateCmd": "xi", "MSG_SetDefaultUserCmd": "qq"}},
+    {"name": "CL_Input", "ret": "void", "builds": ["iw5mp_ship"], "inputs": commands_inputs(),
+     "fakes": COMMAND_FAKES, "observe": {"CreateCmd": "xi", "MSG_SetDefaultUserCmd": "qq", "IN_Frame": ""}},
+]

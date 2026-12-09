@@ -190,3 +190,37 @@ bool IN_IsTalkKeyHeld()
 {
 	return playersKb[0][KB_TALK].active;
 }
+
+// Store 1400C8110  client_mp/cl_input.cpp
+// One user command a call: the next number in the 128-command ring, built by CreateCmd, or the snapshot's player
+// state as a default command while the client migrates to a new host.
+void CL_CreateNewCommands(LocalClientNum_t localClientNum)
+{
+	if (clientUIActives[localClientNum].connectionState < STORE_CA_PRIMED)
+		return;
+	if (CL_Demo_IsCapturingScreenshot())
+		return;
+	clientActive_t *cl = CL_GetLocalClientGlobals(localClientNum);
+	int cmdNumber = ++cl->cmdNumber;
+	clientMigState_t migrationState = clientUIActives[localClientNum].migrationState;
+	if (migrationState != CMSTATE_INACTIVE && migrationState != CMSTATE_NEWHOSTCONNECT)
+	{
+		MSG_SetDefaultUserCmd(&cl->ps, &cl->cmds[cmdNumber & 0x7F]);
+		return;
+	}
+	cl->cmds[cmdNumber & 0x7F] = CreateCmd(localClientNum);
+}
+
+// Store 1400C9230  client_mp/cl_input.cpp
+// CG_DrawActiveFrame calls it just before predicting: the input frame (once) and the frame's command.
+void CL_Input(LocalClientNum_t localClientNum)
+{
+	if (clientUIActives[localClientNum].connectionState != STORE_CA_ACTIVE)
+		return;
+	if (CL_IsFirstActiveLocalClient(localClientNum))
+	{
+		cls.inputUpdatedPrevFrame = true;
+		IN_Frame();
+	}
+	CL_CreateNewCommands(localClientNum);
+}

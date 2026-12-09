@@ -73,5 +73,11 @@ the point black-ops-2-decomp's P0002 replaces (raw input on a thread of its own)
   classes in RTTI), app-state change notifications (`api-ms-win-core-psm-appnotify`).
 - **Bink 2** in place of the Xbox 360's Bink 1.
 
+- **Connection states renumbered:** the Store's `connstate_t` has one state fewer before `CA_LOADING` than the
+  reference's (which has `CA_REQUESTING_MATCH_RULES` at 7). `CL_Input` (1400C9230) tests 9 where the reference tests
+  `CA_ACTIVE` (10), and `CL_CreateNewCommands` (1400C8110) skips below 8 where the reference skips at 8 and below
+  (`CA_PRIMED` is 9 there). `include/client_mp/client_mp.h` names the Store's values `STORE_CA_PRIMED` and
+  `STORE_CA_ACTIVE`; which reference state was dropped isn't known yet.
+
 Inventory every Store-only difference here as it is found: these are where `src/` follows the Store build rather
 than the Xbox 360 reference.

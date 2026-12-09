@@ -180,3 +180,107 @@ void CL_MouseMove(LocalClientNum_t localClientNum, usercmd_s *cmd, float frameti
 		cmd->airburstMarkDistance = (unsigned short)markDistance;
 	}
 }
+
+// -- Fixed 5 ms user commands (P0033; B0026, B0028) ------------------------------------------------------------------
+//
+// The original makes one command a frame, stamped with cl.serverTime: the movement the server and prediction run
+// (Pmove, in steps of the commands' msec) depends on the frame rate, and the 128-command ring prediction replays
+// covers 128 frames, 381 ms at 333 fps. Here the commands come at fixed 5 ms ticks of cl.serverTime instead:
+// - CreateCmd still runs every frame, so the view follows the mouse every frame and the keys are measured as before.
+// - One command is stored for each multiple of 5 ms of cl.serverTime passed since the last stored one (none on most
+//   frames above 200 fps, several below), stamped with that tick. Its angles are interpolated between the two frames
+//   around the tick (exactly the frame's at a tick on the frame); its buttons are every button held or pressed in a
+//   frame since the last command, so a press in a frame without a tick isn't lost; the rest is the frame's.
+// - A command's time never goes back: after a small correction of cl.serverTime backwards the next tick waits for it.
+//   After a reset (connecting, a new map, a jump of over a second) the ticks start again from it; after a long
+//   stall at most 24 commands are made at once (24 is under the packet's 32 with the default cl_maxpackets 30 and
+//   cl_packetdup 2), the ticks skipping the rest.
+// The ring then covers 635 ms at any frame rate, and every player moves as at 200 fps. The view is drawn at the
+// render time from the last command's prediction (enhanced/cgame_mp/cg_view_hook.cpp).
+#define CMD_TICK_MSEC 5
+#define CMD_MAX_TICKS_A_FRAME 24
+
+struct CommandTicks
+{
+	bool valid;
+	int lastTick;        // the last stored command's serverTime
+	int lastFrameTime;   // the last frame's cl.serverTime and its command's angles
+	int lastFrameAngles[3];
+	int heldButtons;     // buttons since the last stored command
+};
+static CommandTicks s_ticks;
+
+static int CL_TickFloor(int time)
+{
+	int r = time % CMD_TICK_MSEC;
+	return r < 0 ? time - r - CMD_TICK_MSEC : time - r;
+}
+
+// The 16-bit angle a fraction of the way from `from` to `to`, the short way round.
+static int CL_LerpShortAngle(int from, int to, int num, int den)
+{
+	int delta = (short)(unsigned short)(to - from);
+	int step = (int)(((long long)delta * num + (delta < 0 ? -den / 2 : den / 2)) / den);
+	return (from + step) & 0xFFFF;
+}
+
+void CL_ResetCommandTicks()
+{
+	s_ticks.valid = false;
+}
+
+// Store 1400C8110
+void CL_CreateNewCommands(LocalClientNum_t localClientNum)
+{
+	if (clientUIActives[localClientNum].connectionState < STORE_CA_PRIMED)
+		return;
+	if (CL_Demo_IsCapturingScreenshot())
+		return;
+	clientActive_t *cl = CL_GetLocalClientGlobals(localClientNum);
+	clientMigState_t migrationState = clientUIActives[localClientNum].migrationState;
+	if (migrationState != CMSTATE_INACTIVE && migrationState != CMSTATE_NEWHOSTCONNECT)
+	{
+		int cmdNumber = ++cl->cmdNumber;
+		MSG_SetDefaultUserCmd(&cl->ps, &cl->cmds[cmdNumber & 0x7F]);
+		s_ticks.valid = false;
+		return;
+	}
+
+	usercmd_s cmd = CreateCmd(localClientNum);
+	int now = cmd.serverTime;
+	if (!s_ticks.valid || now - s_ticks.lastTick < -1000 || now - s_ticks.lastTick > 1000)
+	{
+		s_ticks.valid = true;
+		s_ticks.lastTick = CL_TickFloor(now) - CMD_TICK_MSEC;
+		s_ticks.lastFrameTime = s_ticks.lastTick;
+		for (int i = 0; i < 3; ++i)
+			s_ticks.lastFrameAngles[i] = cmd.angles[i];
+		s_ticks.heldButtons = 0;
+	}
+	s_ticks.heldButtons |= cmd.buttons;
+
+	int first = s_ticks.lastTick + CMD_TICK_MSEC;
+	int last = CL_TickFloor(now);
+	if ((last - first) / CMD_TICK_MSEC + 1 > CMD_MAX_TICKS_A_FRAME)
+		first = last - (CMD_MAX_TICKS_A_FRAME - 1) * CMD_TICK_MSEC;
+	int span = now - s_ticks.lastFrameTime;
+	for (int tick = first; tick <= last; tick += CMD_TICK_MSEC)
+	{
+		usercmd_s *out = &cl->cmds[++cl->cmdNumber & 0x7F];
+		*out = cmd;
+		out->serverTime = tick;
+		out->buttons = s_ticks.heldButtons;
+		if (tick > s_ticks.lastFrameTime && span > 0)  // at the frame's own tick: exactly its angles
+		{
+			for (int i = 0; i < 3; ++i)
+				out->angles[i] = CL_LerpShortAngle(s_ticks.lastFrameAngles[i], cmd.angles[i],
+				                                   tick - s_ticks.lastFrameTime, span);
+		}
+		s_ticks.lastTick = tick;
+	}
+	if (first <= last)
+		s_ticks.heldButtons = 0;
+	s_ticks.lastFrameTime = now;
+	for (int i = 0; i < 3; ++i)
+		s_ticks.lastFrameAngles[i] = cmd.angles[i];
+}

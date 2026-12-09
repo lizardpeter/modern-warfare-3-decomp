@@ -84,6 +84,8 @@ struct clientActive_t
 	float cgameMaxYawSpeed;
 	char unknown345C[0x34F4 - 0x345C];
 	float clViewangles[3];
+	usercmd_s cmds[128];  // CL_CreateNewCommands writes cmds[cmdNumber & 0x7F]; CL_GetUserCmd (1400C6750) reads them
+	int cmdNumber;
 };
 static_assert(__builtin_offsetof(clientActive_t, ps) == 0x8, "clientActive_t::snap.ps (Store layout)");
 static_assert(__builtin_offsetof(clientActive_t, serverTime) == 0x3358, "clientActive_t::serverTime (Store 140E220C8)");
@@ -93,6 +95,8 @@ static_assert(__builtin_offsetof(clientActive_t, cgameFOVSensitivityScale) == 0x
               "clientActive_t::cgameFOVSensitivityScale (Store layout)");
 static_assert(__builtin_offsetof(clientActive_t, cgameMaxYawSpeed) == 0x3458, "clientActive_t::cgameMaxYawSpeed");
 static_assert(__builtin_offsetof(clientActive_t, clViewangles) == 0x34F4, "clientActive_t::clViewangles");
+static_assert(__builtin_offsetof(clientActive_t, cmds) == 0x3500, "clientActive_t::cmds (Store 140E22270)");
+static_assert(__builtin_offsetof(clientActive_t, cmdNumber) == 0x4B00, "clientActive_t::cmdNumber (Store 140E23870)");
 
 extern clientActive_t clients[1];  // the Store build's multiplayer client: one
 
@@ -151,14 +155,32 @@ enum connstate_t
 	CA_PRIMED = 9,
 	CA_ACTIVE = 10,
 };
+// The Store's connstate_t has one state fewer than the reference's before CA_LOADING: CL_Input tests 9 where the
+// reference tests CA_ACTIVE (10), CL_CreateNewCommands > 7 where it tests > 8 (docs/store-build.md).
+enum
+{
+	STORE_CA_PRIMED = 8,
+	STORE_CA_ACTIVE = 9,
+};
+enum clientMigState_t
+{
+	CMSTATE_INACTIVE = 0,
+	CMSTATE_NEWHOSTCONNECT = 3,
+};
 struct clientUIActive_t
 {
-	char unknown0[0x54];
+	bool active;
+	bool isRunning;
+	bool cgameInitialized;
+	bool cgameInitCalled;
+	clientMigState_t migrationState;  // the reference's CL_GetLocalClientMigrationState (Store 140E1EB94)
+	char unknown8[0x54 - 0x8];
 	int keyCatchers;
 	bool displayHUDWithKeycatchUI;
 	connstate_t connectionState;
 };
 static_assert(__builtin_offsetof(clientUIActive_t, connectionState) == 0x5C, "clientUIActive_t::connectionState");
+static_assert(__builtin_offsetof(clientUIActive_t, migrationState) == 0x4, "clientUIActive_t::migrationState");
 extern clientUIActive_t clientUIActives[1];
 #define KEYCATCH_UI 0x10
 
@@ -221,3 +243,12 @@ signed char ClampChar(const int i);
 
 void CL_GetMouseMovementWithSensitivity(clientActive_t *cl, float *mx, float *my);
 void CL_MouseMove(LocalClientNum_t localClientNum, usercmd_s *cmd, float frametime_base);
+
+// client_mp/cl_input.cpp: the user commands
+struct playerState_s;
+bool CL_IsFirstActiveLocalClient(LocalClientNum_t localClientNum);
+int CL_Demo_IsCapturingScreenshot();
+void MSG_SetDefaultUserCmd(playerState_s *ps, usercmd_s *cmd);
+usercmd_s CreateCmd(LocalClientNum_t localClientNum);
+void CL_CreateNewCommands(LocalClientNum_t localClientNum);
+void CL_Input(LocalClientNum_t localClientNum);

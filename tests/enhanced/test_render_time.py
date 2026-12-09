@@ -9,8 +9,9 @@
   2 us), monotonic, in [cl.serverTime, +1) when nothing is corrected. A +1, -1, -2 or +2 correction of cl.serverTime
   doesn't move it, and it is back on cl.serverTime + fraction within one snapshot interval; a 300 ms reset jumps.
 - The own view: CG_DrawActiveFrame's call to CalcViewValues reaches Enhanced_CalcViewValues, which makes the call and
-  then moves refdef.vieworg and its two copies by velocity * (T_r - cl.serverTime), only for this frame's prediction
-  (commandTime == cl.serverTime) of a normal, noclip or ufo player not riding a turret or vehicle.
+  then moves refdef.vieworg and its two copies by velocity * (T_r - commandTime), only for a prediction to the newest
+  command (up to a tick before cl.serverTime with P0033), at most 50 ms ahead and 20 back, of a normal, noclip or ufo
+  player not riding a turret or vehicle.
 - Other entities: with no offset CG_SetFrameInterpolation is the original's bit for bit on its 94 inputs; with an
   offset the blend is (since + offset) / span.
 """
@@ -238,8 +239,10 @@ def offset_fake(offset):
     return give
 
 
-def view_setup(command, server, pm_type=0, link=0, velocity=(190.0, -95.0, 12.5)):
+def view_setup(command, server, pm_type=0, link=0, velocity=(190.0, -95.0, 12.5), newest=None):
     def setup(w):
+        w.u32(CL + 0x4B00, 777)
+        w.write(CL + 0x3500 + (777 & 0x7F) * 0x2C, struct.pack("<i", command if newest is None else newest))
         w.write(CG, struct.pack("<ii", command, pm_type))
         w.write(CG + 0x1C, struct.pack("<3f3f", 100.0, 200.0, 30.0, *velocity))
         w.write(CG + 0xF8, struct.pack("<i", link))
@@ -269,22 +272,25 @@ def check_view_hook_in_the_table(ctx):
 
 def check_own_view_steps_to_the_render_time(ctx):
     vel = (190.0, -95.0, 12.5)
-    for command, pm_type, link, offset, steps in (
-            (5000, 0, 0, 0.6, True), (5000, 2, 0, 0.25, True), (5000, 3, 0, -1.5, True), (5000, 0, 0x10, 0.9, True),
-            (4990, 0, 0, 0.6, False), (5000, 1, 0, 0.6, False), (5000, 6, 0, 0.6, False), (5000, 8, 0, 0.6, False),
-            (5000, 0, 0x800, 0.6, False), (5000, 0, 0x200000, 0.6, False), (5000, 0, 0, 0.0, False)):
+    for command, pm_type, link, offset, steps, newest in (
+            (5000, 0, 0, 0.6, True, None), (5000, 2, 0, 0.25, True, None), (5000, 3, 0, -1.5, True, None),
+            (5000, 0, 0x10, 0.9, True, None), (4995, 0, 0, 0.6, True, None), (4997, 0, 0, -0.4, True, None),
+            (4990, 0, 0, 0.6, False, 4995), (5000, 1, 0, 0.6, False, None), (5000, 6, 0, 0.6, False, None),
+            (5000, 8, 0, 0.6, False, None), (5000, 0, 0x800, 0.6, False, None),
+            (5000, 0, 0x200000, 0.6, False, None), (5000, 0, 0, 0.0, False, None), (4900, 0, 0, 0.6, False, None),
+            (5030, 0, 0, 0.6, False, None)):
         calls = []
         fakes = ctx.hooks({"CalcViewValues": lambda mu: calls.append(mu.reg_read(X.UC_X86_REG_RCX)) or 0,
                            "CL_RenderTimeOffset": offset_fake(offset)})
         r = ctx.m.call(ctx.enhanced("Enhanced_CalcViewValues"), [0], "void",
-                       view_setup(command, 5000, pm_type, link, vel), fakes, {})
+                       view_setup(command, 5000, pm_type, link, vel, newest), fakes, {})
         assert not isinstance(r[0], str), r[0]
         assert calls == [0], calls
         moved = [a for a in r[2] if any(v <= a < v + 12 for v in VIEWS)]
         if not steps:
             assert not moved, (command, pm_type, link, offset)
             continue
-        sec = struct.unpack("<f", struct.pack("<f", offset / 1000))[0]
+        sec = struct.unpack("<f", struct.pack("<f", (offset + 5000 - command) / 1000))[0]
         for i, got in enumerate(views(r[2])):
             want = tuple(struct.unpack("<f", struct.pack("<f", b + struct.unpack("<f", struct.pack("<f", v * sec))[0]))[0]
                          for b, v in zip((100.0 + i, 200.0 + i, 90.0 + i), vel))

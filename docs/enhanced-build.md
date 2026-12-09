@@ -154,6 +154,14 @@ resets still jump. Your own view is drawn at the same time: it's carried forward
 how far you move in that fraction, so you no longer step in whole milliseconds against a smooth world. Spectating,
 demos, turrets and vehicles keep the original view.
 
+**P0033, movement at a fixed 5 ms tick.** The game made one movement command per frame, so how you move (jump
+height included) depended on your frame rate, and so did how far back prediction could correct (381 ms at 333 fps).
+Now commands are made every 5 ms of game time whatever the frame rate, as if everyone played at 200 fps: the same
+jumps at any fps (the 125/250/333 fps differences are gone), and prediction covers 635 ms. The view still follows
+your mouse every frame, aim is interpolated between frames for the commands in between, and a button tapped between
+two commands is never lost. Below 200 fps a frame makes several commands, above it most frames make none; your view
+is drawn from the newest command carried forward to the frame's exact time.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

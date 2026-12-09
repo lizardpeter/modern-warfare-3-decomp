@@ -62,12 +62,11 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   time): done, P0032 (B0027). Entities blend at the render time; the own view is carried forward by its velocity to
   it. The view still comes from one prediction a frame; interpolating between two fixed-tick predictions comes with
   the 5 ms commands below.
-- **Frame-rate-independent simulation**: fixed 5 ms usercmds and a 5 ms cgame tick loop with a presentation pass
-  (Ghosts P0014-P0017, P0027, P0028): not started. File each frame-time dependency in `records/bugs.tsv`
-  (`precision`/`limit`) as found.
-- **Prediction window counted in commands** (B0026): prediction replays at most the last 127 commands, one a
-  frame, so the time it covers shrinks with the frame rate (381 ms at 333 fps, 128 ms at 1000). Comes with the fixed
-  5 ms commands above. (BO2's B0001, "Connection interrupted" counted in commands, doesn't apply: the Store build
+- **Frame-rate-independent simulation**: fixed 5 ms user commands: done, P0033 (B0028), always on (the user's
+  choice: everyone moves as at 200 fps; the frame-rate jump heights go). A 5 ms cgame tick loop for the rest of the
+  cgame's frame-time dependencies (Ghosts P0014-P0017, P0027, P0028) is still open: file each one in
+  `records/bugs.tsv` (`precision`/`limit`) as found. docs/cgame-frame.md maps the frame.
+- **Prediction window counted in commands** (B0026): done with P0033, 635 ms at any frame rate. (BO2's B0001, "Connection interrupted" counted in commands, doesn't apply: the Store build
   has no `CG_DrawDisconnect`; `net_disconnect` is registered and never drawn.)
 
 ## Latency and presentation
