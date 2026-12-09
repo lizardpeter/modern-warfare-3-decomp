@@ -29,6 +29,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import urllib.request
 import zlib
 from pathlib import Path
@@ -56,7 +57,8 @@ class Source:
     def size(self, rel):
         if self.path:
             return (self.path / rel).stat().st_size
-        out = subprocess.run(["curl", "-fsSI", "--retry", "3", "--max-time", "60", f"{self.url}/{rel}"],
+        out = subprocess.run(["curl", "-fsSI", "--retry", "3", "--connect-timeout", "20", "--max-time", "60",
+                              f"{self.url}/{rel}"],
                              capture_output=True, text=True)
         if out.returncode:
             raise RuntimeError(f"{rel}: not found")
@@ -71,21 +73,31 @@ class Source:
         return self._fetch(rel, start, end)
 
     def _fetch(self, rel, start, end):
-        # curl, not urllib: Cloudflare refuses Python's default client. --retry-all-errors: a stream the CDN resets
-        # mid-transfer (curl 92, HTTP/2 INTERNAL_ERROR) is retried like a timeout; a short ranged read is retried too.
-        cmd = ["curl", "-fsS", "--retry", "5", "--retry-all-errors", "--retry-delay", "2", "--max-time", "600"]
+        # curl, not urllib: Cloudflare refuses Python's default client. curl's --retry covers timeouts and 5xx; a
+        # transfer the CDN cuts or resets (curl 18, 52, 56, 92...) or one that stalls is retried here, a short ranged
+        # read too. An HTTP error (22: a missing archive's 404) is final: exists() probes many names that aren't there.
+        cmd = ["curl", "-fsS", "--retry", "3", "--connect-timeout", "20", "--speed-limit", "65536", "--speed-time", "20",
+               "--max-time", "600"]
         if start or end is not None:
             cmd += ["-r", f"{start}-{'' if end is None else end}"]
         want = None if end is None else end - start + 1
-        for attempt in range(3):
+        for attempt in range(4):
             out = subprocess.run(cmd + [f"{self.url}/{rel}"], capture_output=True)
             if out.returncode:
                 error = out.stderr.decode(errors='replace').strip()
+                if out.returncode not in TRANSIENT_CURL_ERRORS:
+                    break
             elif want is not None and len(out.stdout) != want:
                 error = f"{len(out.stdout)} bytes of {want}"
             else:
                 return out.stdout
+            time.sleep(2 * (attempt + 1))
         raise RuntimeError(f"{rel}: {error}")
+
+
+# curl exit codes worth another try: couldn't connect (7), partial file (18), timeout or stall (28), SSL connect (35),
+# empty reply (52), send/receive failure (55, 56), HTTP/2 stream error (92), HTTP/3 (95)
+TRANSIENT_CURL_ERRORS = {7, 18, 28, 35, 52, 55, 56, 92, 95}
 
 
 def fastfile_data(raw):
@@ -244,10 +256,14 @@ def main():
     archives += [f"main/localized_{args.language}_iw{n:02d}.iwd" for n in range(MAX_IWD)]
     kept = {"main": {}, "localized": {}}  # path -> entry; a later archive replaces an earlier one, as the game searches
     total = 0
-    for rel in archives:
-        if not src.exists(rel):
+    def directory(rel):
+        return central_directory(src, rel) if src.exists(rel) else None
+
+    with concurrent.futures.ThreadPoolExecutor(FETCH_WORKERS) as pool:
+        directories = list(pool.map(directory, archives))  # in the archives' order: a later one replaces an earlier
+    for rel, entries in zip(archives, directories):
+        if entries is None:
             continue
-        entries = central_directory(src, rel)
         group = "localized" if "/localized_" in rel else "main"
         for e in entries:
             total += e["csize"]
