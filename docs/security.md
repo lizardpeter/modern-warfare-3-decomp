@@ -20,3 +20,32 @@ into the saved registers and the return address.
 - **Fix (P0028):** each field at most 255 bytes, as the protocol allows (longer: no proxy, nothing sent), in a buffer
   that holds the largest request. The same patch fixes the greeting's unwritten byte (B0020), short association
   replies read from stale buffer bytes (B0021), and the socket leaked on failure.
+
+## Key names from 0x80 up index before the bindings (B0022, fixed by P0029)
+
+`Key_StringToKeynum` (Store `1400AFAC0`, `src/client/cl_keys.cpp`) returns a one-character key name as its *signed*
+char. A byte from 0x80 to 0xFE comes back as -128 to -2; `bind`, `bind_swap` and `unbind` check only for -1 and pass
+it to `Key_SetBinding` (`1400AF9A0`), which writes the binding at `1407F60BC + 12 * keynum`: up to 1.5 KB before the
+256-entry table (`bind_swap` also reads there).
+
+- **Reach:** a `bind` line with a non-ASCII key byte in a config file, or typed in the console (P0025). A server
+  can't run client commands, so not remotely. Ghosts has the same flaw (its S17/B0009, P0041).
+- **Evidence:** `tests/differential/test_cl_keys.py` runs the original on every byte: 0x80-0xFE come back negative.
+- **Fix (P0029):** such a byte is no key (-1), so the commands ignore it, as for an unknown name.
+
+## Wildcard matching takes exponential time (B0023, fixed by P0030)
+
+`I_stricmpwild` (Store `14031AB10`) matches a `*` by calling itself once for each character it could absorb: with
+several stars and a string that doesn't match, the calls grow exponentially (6 stars against 40 characters take over
+200,000 instructions in the test; 14 never finish). A `?` also matches the string's terminator and reads past it.
+
+- **Reach:** local only. Its callers match file names against the game's own filters (`Sys_ListFiles`) and message
+  channel names against the `con_gameMsgWindow*Filter` dvars (`Con_InitGameMsgChannels`). BO3 has the same function
+  (its B0002, P0026).
+- **Fix (P0030):** the usual iterative glob with one backtrack point at the last star: the same matches, time at most
+  the product of the two lengths, no recursion; `?` needs a character.
+
+## Checked, not affected
+
+- **Unbounded string append** (BO3's `I_strcat`, its B0001): MW3 has no `I_strcat`; its `I_strncat` (`14031AC80`)
+  stops with `Com_Error` when the destination is already full and copies with `I_strncpyz`.

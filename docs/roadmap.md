@@ -37,6 +37,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | Enhanced defaults kept from the default configs; the server can't set the field of view | P0026 | new |
 | `cg_drawFPS` draws again (with frame-time ranges) | P0027 | new |
 | SOCKS5 credentials bounded (stack overflow) | P0028 | Ghosts P0039 |
+| Key names from 0x80 up are no key (writes before the bindings) | P0029 | Ghosts P0041 |
+| Wildcard matching without recursion (exponential time) | P0030 | BO3 P0026 |
 
 ## Input
 
@@ -96,12 +98,11 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 
 ## Security
 
-Findings and fixes: `docs/security.md`. Done: the SOCKS5 credential overflow (P0028, Ghosts P0039's). Candidates
+Findings and fixes: `docs/security.md`. Done: the SOCKS5 credential overflow (P0028, Ghosts P0039's), key names from 0x80 up (P0029, Ghosts P0041's), recursive wildcard matching (P0030, BO3 P0026's); BO3's
+unbounded `I_strcat` doesn't exist in MW3. Candidates
 from the sister repos, each to confirm in MW3:
 
 - **Display mode enumeration overflow** (Ghosts P0040).
-- **Key binding index** (Ghosts P0041), **unbounded string append** (BO3 P0024), **recursive wildcard matching**
-  (BO3 P0026).
 - The remote code execution and crash bugs community clients patch for IW5, confirmed against the reconstruction.
 
 ## Later
