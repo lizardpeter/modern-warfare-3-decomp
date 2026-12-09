@@ -339,7 +339,43 @@ def xanim_parts(v, a, depth):
     return out
 
 
-SPECIAL = {'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
+def _fx_visual(v, elem_type, a, depth, owner):
+    """One FxElemVisuals by the element type, as 1400F74D0 loads it: 7 a model, 12 an effect named by a string
+    (14010F1E0 resolves it), 10 a sound alias name, 9 a light, 8 nothing, anything else a material."""
+    p = v.u64(a)
+    if elem_type == 8:
+        return None
+    if elem_type in (10, 12):
+        return {'effect' if elem_type == 12 else 'soundName': v.cstr(p) if p else None}
+    kind = {7: ('struct', 'XModel'), 9: ('struct', 'GfxLightDef')}.get(elem_type, ('struct', 'Material'))
+    return v.pointer(kind, p, depth, owner, a)
+
+
+def fx_elem_def(v, a, depth):
+    """FxElemDef: visuals (+0xC8) by elemType (+0xB0) and visualCount (+0xB1) as 1400F7260 loads them: type 11
+    (marks) is visualCount pairs of materials; otherwise one visual in place when visualCount < 2, else an array of
+    visualCount. extended (+0x110) by elemType as 1400F73D0 loads it: 3 a trail, 6 a spark fountain (0x34 bytes),
+    9 a spot light (0x18)."""
+    out = v.plain_struct('FxElemDef', a, depth, skip={'visuals', 'extended'})
+    t, n = out['elemType'], out['visualCount']
+    at = a + 0xC8
+    owner = ('FxElemDef', 'visuals')
+    if t == 11:
+        out['visuals'] = v.pointer(('struct', 'FxElemMarkVisuals'), v.u64(at), depth, owner, at)
+    elif n < 2:
+        out['visuals'] = _fx_visual(v, t, at, depth, owner)
+    else:
+        p = v.u64(at)
+        out['visuals'] = None if not p else [_fx_visual(v, t, p + 8 * i, depth, owner) for i in range(n)]
+    ext = {3: ('trailDef', 'FxTrailDef'), 6: ('sparkFountainDef', 'FxSparkFountainDef'),
+           9: ('spotLightDef', 'FxSpotLightDef')}.get(t)
+    p = v.u64(a + 0x110)
+    out['extended'] = None if not ext or not p else {
+        ext[0]: v.pointer(('struct', ext[1]), p, depth, ('FxElemDef', 'extended'), a + 0x110)}
+    return out
+
+
+SPECIAL = {'FxElemDef': fx_elem_def, 'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
            'MaterialTextureDef': texture_def, 'SoundFile': sound_file}
 
 

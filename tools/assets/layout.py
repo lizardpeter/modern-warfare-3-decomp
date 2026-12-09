@@ -25,7 +25,11 @@ PDB = ROOT / 'analysis' / 'iw5mp_xenon' / 'pdb'
 STORE_TYPES = Path(__file__).resolve().parent / 'store_types.h'
 
 # Header and element sizes where the Store differs from the prediction, each from the Store loader that loads it.
-STORE_SIZES = {}
+STORE_SIZES = {
+    # Load_clipMap_t 140103650 loads 0x200 bytes and follows every pointer at its predicted offset, the last pair
+    # (dynEntCollList) at +0x1C0/+0x1C8; the 0x20 bytes after checksum (+0x1D0) are the Store's and not read by it
+    'clipMap_t': 0x200,
+}
 NO_FIELDS = set()
 # struct: (size, {field: offset}); fields not listed keep their predicted offsets.
 STORE_OFFSETS = {}

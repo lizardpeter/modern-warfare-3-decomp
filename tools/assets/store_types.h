@@ -285,3 +285,202 @@ struct XModelCollTri_s { /* Size=0x30 */
   /* 0x0010 */ float svec[4];
   /* 0x0020 */ float tvec[4];
 };
+
+// ---- the world (gfx_map) -----------------------------------------------------------------------------------------
+
+// Load_GfxWorld 1400F89A0: 0x3C8 bytes. The pointers it follows, in the 360's order with the 360's names: skies
+// (count +0x1C, 0x20 each) at +0x20; dpvsPlanes (1400F9560) at +0x40; cellCount (dpvsPlanes' first field, +0x40)
+// aabbTreeCounts at +0x60, aabbTrees (8 each, 1400F81A0) at +0x68 and cells (0x48 each, 1400F8020) at +0x70; draw
+// (1400F9B10, 0xA8 bytes: the 360's is larger) at +0x78; lightGrid (1400F85E0) at +0x120; modelCount (+0x178) models
+// of 0x3C at +0x180; materialMemoryCount (+0x1A4) entries of 0x10 at +0x1A8; sun (0x70) at +0x1B0; outdoorImage at
+// +0x260; the runtime (block 2) visibility arrays from +0x268 to +0x2A0; primaryLightCount (+0x2C) shadow geometries
+// of 0x18 at +0x2A8 and light regions of 0x10 at +0x2B0; dpvs (1400F9670, 0xA8 bytes) at +0x2B8; dpvsDyn (1400F92A0)
+// at +0x360; heroOnlyLightCount (+0x3B4) lights of 0x44 at +0x3B8.
+struct GfxWorld { /* Size=0x3c8 */
+  /* 0x0000 */ const char* name;
+  /* 0x0008 */ const char* baseName;
+  /* 0x0010 */ int32_t planeCount;
+  /* 0x0014 */ int32_t nodeCount;
+  /* 0x0018 */ uint32_t surfaceCount;
+  /* 0x001c */ int32_t skyCount;
+  /* 0x0020 */ GfxSky* skies;
+  /* 0x0028 */ uint32_t lastSunPrimaryLightIndex;
+  /* 0x002c */ uint32_t primaryLightCount;
+  /* 0x0030 */ uint32_t sortKeyLitDecal;
+  /* 0x0034 */ uint32_t sortKeyEffectDecal;
+  /* 0x0038 */ uint32_t sortKeyEffectAuto;
+  /* 0x003c */ uint32_t sortKeyDistortion;
+  /* 0x0040 */ GfxWorldDpvsPlanes dpvsPlanes;
+  /* 0x0060 */ GfxCellTreeCount* aabbTreeCounts;
+  /* 0x0068 */ GfxCellTree* aabbTrees;
+  /* 0x0070 */ GfxCell* cells;
+  /* 0x0078 */ GfxWorldDraw draw;
+  /* 0x0120 */ GfxLightGrid lightGrid;
+  /* 0x0178 */ int32_t modelCount;
+  /* 0x0180 */ GfxBrushModel* models;
+  /* 0x0188 */ Bounds bounds;
+  /* 0x01a0 */ uint32_t checksum;
+  /* 0x01a4 */ int32_t materialMemoryCount;
+  /* 0x01a8 */ MaterialMemory* materialMemory;
+  /* 0x01b0 */ sunflare_t sun;
+  /* 0x0220 */ float outdoorLookupMatrix[4][4];
+  /* 0x0260 */ GfxImage* outdoorImage;
+  /* 0x0268 */ uint32_t* cellCasterBits;
+  /* 0x0270 */ uint32_t* cellHasSunLitSurfsBits;
+  /* 0x0278 */ GfxSceneDynModel* sceneDynModel;
+  /* 0x0280 */ GfxSceneDynBrush* sceneDynBrush;
+  /* 0x0288 */ uint32_t* primaryLightEntityShadowVis;
+  /* 0x0290 */ uint32_t* primaryLightDynEntShadowVis[2];
+  /* 0x02a0 */ unsigned char* nonSunPrimaryLightForModelDynEnt;
+  /* 0x02a8 */ GfxShadowGeometry* shadowGeom;
+  /* 0x02b0 */ GfxLightRegion* lightRegion;
+  /* 0x02b8 */ GfxWorldDpvsStatic dpvs;
+  /* 0x0360 */ GfxWorldDpvsDynamic dpvsDyn;
+  /* 0x03b0 */ uint32_t mapVtxChecksum;
+  /* 0x03b4 */ uint32_t heroOnlyLightCount;
+  /* 0x03b8 */ GfxHeroOnlyLight* heroOnlyLights;
+  /* 0x03c0 */ unsigned char fogTypesAllowed;
+};
+
+// 1400F9B10: 0xA8 bytes. reflectionProbeCount (+0) probes (image pointers) at +8, origins (0xC) at +0x10 and runtime
+// textures (8) at +0x18; reflectionProbeReferenceCount (+0x20) origins (0xC) at +0x28 and references (1 byte) at
+// +0x30; lightmapCount (+0x38) lightmaps (0x10: two image pointers) at +0x40, runtime textures at +0x48 and +0x50;
+// the override images at +0x58 and +0x60; vertexCount (+0x68) vertices of 0x2C in vd (+0x70, 1400F9F90);
+// vertexLayerDataSize (+0x80) bytes in vld (+0x88, 1400FA030); indexCount (+0x98) indices at +0xA0. The 360's
+// inline D3D index buffer is not in the Store's.
+struct GfxWorldDraw { /* Size=0xa8 */
+  /* 0x0000 */ uint32_t reflectionProbeCount;
+  /* 0x0008 */ GfxImage** reflectionProbes;
+  /* 0x0010 */ GfxReflectionProbe* reflectionProbeOrigins;
+  /* 0x0018 */ GfxTexture* reflectionProbeTextures;
+  /* 0x0020 */ uint32_t reflectionProbeReferenceCount;
+  /* 0x0028 */ GfxReflectionProbeReferenceOrigin* reflectionProbeReferenceOrigins;
+  /* 0x0030 */ GfxReflectionProbeReference* reflectionProbeReferences;
+  /* 0x0038 */ int32_t lightmapCount;
+  /* 0x0040 */ GfxLightmapArray* lightmaps;
+  /* 0x0048 */ GfxTexture* lightmapPrimaryTextures;
+  /* 0x0050 */ GfxTexture* lightmapSecondaryTextures;
+  /* 0x0058 */ GfxImage* lightmapOverridePrimary;
+  /* 0x0060 */ GfxImage* lightmapOverrideSecondary;
+  /* 0x0068 */ uint32_t vertexCount;
+  /* 0x0070 */ GfxWorldVertexData vd;
+  /* 0x0080 */ uint32_t vertexLayerDataSize;
+  /* 0x0088 */ GfxWorldVertexLayerData vld;
+  /* 0x0098 */ uint32_t indexCount;
+  /* 0x00a0 */ uint16_t* indices;
+};
+
+// 1400F9F90: 0x10 bytes; vertexCount x 0x2C bytes at +0, then +8 receives the vertex buffer (1401C1EE0; null with
+// no renderer).
+struct GfxWorldVertexData { /* Size=0x10 */
+  /* 0x0000 */ GfxWorldVertex* vertices;
+  /* 0x0008 */ void* worldVb;
+};
+
+// 1400FA030: 0x10 bytes; vertexLayerDataSize bytes at +0, then +8 receives the vertex buffer.
+struct GfxWorldVertexLayerData { /* Size=0x10 */
+  /* 0x0000 */ unsigned char* data;
+  /* 0x0008 */ void* layerVb;
+};
+
+// 1400F9670: 0xA8 bytes. smodelCount (+0) bytes in each of smodelVisData[3] (+0x38, runtime); staticSurfaceCount (+4)
+// in each of surfaceVisData[3] (+0x50, runtime); staticSurfaceCount + the u32 at +8 sorted indices (u16) at +0x68;
+// smodelCount instances (0x24) at +0x70; the world's surfaceCount surfaces (0x20, the material at +0x10) at +0x78 and
+// bounds (0x18) at +0x80; smodelCount draw instances (0x58, the model at +0x38) at +0x88; the world's surfaceCount
+// draw surfaces (8, runtime) at +0x90; the u32 at +0x30 cast flags (4, runtime) at +0x98. The u32 at +8 is not in
+// the 360's: named for its use, a second surface count for the sorted index list.
+struct GfxWorldDpvsStatic { /* Size=0xa8 */
+  /* 0x0000 */ uint32_t smodelCount;
+  /* 0x0004 */ uint32_t staticSurfaceCount;
+  /* 0x0008 */ uint32_t staticSurfaceCountExtra;
+  /* 0x000c */ uint32_t litOpaqueSurfsBegin;
+  /* 0x0010 */ uint32_t litOpaqueSurfsEnd;
+  /* 0x0014 */ uint32_t litTransSurfsBegin;
+  /* 0x0018 */ uint32_t litTransSurfsEnd;
+  /* 0x001c */ uint32_t shadowCasterSurfsBegin;
+  /* 0x0020 */ uint32_t shadowCasterSurfsEnd;
+  /* 0x0024 */ uint32_t emissiveSurfsBegin;
+  /* 0x0028 */ uint32_t emissiveSurfsEnd;
+  /* 0x002c */ uint32_t smodelVisDataCount;
+  /* 0x0030 */ uint32_t surfaceVisDataCount;
+  /* 0x0038 */ unsigned char* smodelVisData[3];
+  /* 0x0050 */ unsigned char* surfaceVisData[3];
+  /* 0x0068 */ uint16_t* sortedSurfIndex;
+  /* 0x0070 */ GfxStaticModelInst* smodelInsts;
+  /* 0x0078 */ GfxSurface* surfaces;
+  /* 0x0080 */ GfxSurfaceBounds* surfacesBounds;
+  /* 0x0088 */ GfxStaticModelDrawInst* smodelDrawInsts;
+  /* 0x0090 */ GfxDrawSurf* surfaceMaterials;
+  /* 0x0098 */ uint32_t* surfaceCastsSunShadow;
+  /* 0x00a0 */ int32_t usageCount;
+};
+
+// 1400F9670's draw instance loop: 0x58 bytes, the model at +0x38 (Load_XModelPtr 140102A90). Read from mp_seatown's
+// 4,099: the placement is origin, three full axis vectors and scale (0x34 bytes; the 360 packs the axes), then after
+// the model the 360's fields in the 360's order (cullDist 1531, reflectionProbeIndex 7, primaryLightIndex 1,
+// groundLighting a colour). +0x4C to +0x58 were zero on all read and are left out.
+struct GfxStaticModelDrawInst { /* Size=0x58 */
+  /* 0x0000 */ GfxPackedPlacement placement;
+  /* 0x0038 */ XModel* model;
+  /* 0x0040 */ uint16_t cullDist;
+  /* 0x0042 */ uint16_t lightingHandle;
+  /* 0x0044 */ unsigned char reflectionProbeIndex;
+  /* 0x0045 */ unsigned char primaryLightIndex;
+  /* 0x0046 */ unsigned char flags;
+  /* 0x0047 */ unsigned char firstMtlSkinIndex;
+  /* 0x0048 */ GfxColor groundLighting;
+};
+
+struct GfxPackedPlacement { /* Size=0x34 */
+  /* 0x0000 */ float origin[3];
+  /* 0x000c */ float axis[3][3];
+  /* 0x0030 */ float scale;
+};
+
+// 1400F81A0: a cell's trees, 0x38 bytes each; smodelIndexCount (+0x22) u16 indexes at +0x28. Two u16s more than the
+// 360's before smodelIndexCount, which no loader reads: named for their position.
+struct GfxAabbTree { /* Size=0x38 */
+  /* 0x0000 */ Bounds bounds;
+  /* 0x0018 */ uint16_t childCount;
+  /* 0x001a */ uint16_t surfaceCount;
+  /* 0x001c */ uint16_t startSurfIndex;
+  /* 0x001e */ uint16_t unknown1E;
+  /* 0x0020 */ uint16_t unknown20;
+  /* 0x0022 */ uint16_t smodelIndexCount;
+  /* 0x0028 */ uint16_t* smodelIndexes;
+  /* 0x0030 */ int32_t childrenOffset;
+};
+
+// Load_GfxWorld's model loop: 0x3C bytes each and no pointers (the 360's is 0x38). The u16 after startSurfIndex is
+// the Store's; named for its position.
+struct GfxBrushModel { /* Size=0x3c */
+  /* 0x0000 */ GfxBrushModelWritable writable;
+  /* 0x0018 */ Bounds bounds;
+  /* 0x0030 */ float radius;
+  /* 0x0034 */ uint16_t surfaceCount;
+  /* 0x0036 */ uint16_t startSurfIndex;
+  /* 0x0038 */ uint16_t unknown38;
+};
+
+// ---- effects -----------------------------------------------------------------------------------------------------
+
+// Load_FxGlassSystem 1400F7580: defCount (+8) definitions of 0x30, each with materials at +0x18 and +0x20 (Load_
+// MaterialHandle) and the phys preset at +0x28 (1400FC580); the 360's two invHighMipRadius floats are not in it.
+struct FxGlassDef { /* Size=0x30 */
+  /* 0x0000 */ float halfThickness;
+  /* 0x0004 */ float texVecs[2][2];
+  /* 0x0014 */ GfxColor color;
+  /* 0x0018 */ Material* material;
+  /* 0x0020 */ Material* materialShattered;
+  /* 0x0028 */ PhysPreset* physPreset;
+};
+
+// 1400F7580: pieceLimit (+0xC) x 0x30 bytes in block 2 (runtime: the zone holds none of it). The 360's fields at the
+// offsets 8-byte physics handles would give; nothing in a zone shows them.
+struct FxGlassPieceDynamics { /* Size=0x30 */
+  /* 0x0000 */ int32_t fallTime;
+  /* 0x0008 */ void* physObjId;
+  /* 0x0010 */ void* physJointId;
+  /* 0x0018 */ float vel[3];
+  /* 0x0024 */ float avel[3];
+};
