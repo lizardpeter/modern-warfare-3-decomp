@@ -66,3 +66,26 @@ extern cg_s cgArray[1];
 bool CL_Demo_GetJumpTimeFlag();
 void CG_SetFrameInterpolation(int localClientNum);
 void CalcViewValues(int localClientNum);
+
+// cgs_t, the client game's static globals (cgsArray[0] at 1406D5D80): the fields the reconstruction reads, at the
+// reference's offsets (no pointers before them).
+struct cgs_t
+{
+	int viewX, viewY, viewWidth, viewHeight;
+	float viewAspect;
+	float viewMult;
+	int serverCommandSequence;
+	int processedSnapshotNum;
+	int localServer;  // this machine is the server (CG_ParseCodInfo skips the server's dvars then)
+};
+static_assert(__builtin_offsetof(cgs_t, localServer) == 0x20, "cgs_t::localServer");
+extern cgs_t cgsArray[1];
+
+// The server's dvars for the clients ("codinfo"): names in config strings 18..217, values in 218..417.
+#define CS_CODINFO_NAMES 18
+#define CS_CODINFO_VALUES 218
+#define MAX_CODINFO 200
+const char *CL_GetConfigString(int configStringIndex);
+const char *CL_Demo_GetAdjustedTimeForCodInfoDvar(const char *dvarName, const char *value);
+void CG_ParseCodInfo(int localClientNum);
+

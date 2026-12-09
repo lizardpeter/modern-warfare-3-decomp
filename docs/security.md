@@ -79,6 +79,21 @@ stopping at its end.
 - **Fix (P0036):** a directive is at most 255 characters; a longer one is dropped whole, nothing written for it.
   Everything else is the original's (the differential test's 240 inputs).
 
+## The server could set any client dvar at connect (B0031, fixed by P0037)
+
+A server mirrors some of its dvars to the clients through the "codinfo" config strings (names in 18..217, values in
+218..417). The Store build checks one that changes later: `CG_ParseSingleCodInfo` (1400A86B0) sets the dvar only if
+it carries flag bits 0x18, or its name is on a 29-entry CRC-32 allow-list (`sub_140313730`, 14056B170). That check
+is the Store's; the Xbox reference has none.
+
+- **Bug:** `CG_ParseCodInfo` (1400A7640), which sets all of them from the game state at every connect, didn't get
+  the check: whatever names the server lists are set, archived settings and `fs_game` included.
+- **Reach:** any server the player joins on another machine (`cgs.localServer` 0).
+- **Evidence:** `tests/differential/test_cg_servercmds_mp.py`, the reconstruction setting `fs_game` and `cg_fov`
+  from the server.
+- **Fix (P0037):** the game-state path applies the same check as the Store's own update path;
+  `tests/enhanced/test_codinfo.py` requires the same decision for each name as the Store's `CG_ParseSingleCodInfo`.
+
 ## Checked, not affected
 
 - **Display mode enumeration** (Ghosts' DXGI mode list, its P0040): MW3 enumerates through D3D9 and stops at 256

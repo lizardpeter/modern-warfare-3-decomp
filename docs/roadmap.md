@@ -130,7 +130,8 @@ from the sister repos, each to confirm in MW3:
   on it are now refused.
 - The remote code execution and crash bugs community clients patch for IW5, confirmed against the reconstruction:
   the HUD text directive copy (Ghosts S7, `UI_ReplaceDirective`): done, P0036 (B0030, a server-to-client stack
-  overflow). Next to check: `fs_game` from the server (S12, path traversal) and the party join request (S2).
+  overflow). Server dvars at connect (codinfo): done, P0037 (B0031), which also keeps `fs_game` (S12) from being set by a
+  server. Next to check: the party join request (S2).
 
 ## Later
 
