@@ -67,6 +67,14 @@ void R_SetPassVertexShaderStableArguments(GfxCmdBufContext context, unsigned int
 	}
 }
 
+// Store 1401FC9B0  gfx_d3d/r_shade.cpp
+void R_SetupPassPerObjectArgs(GfxCmdBufContext context)
+{
+	const MaterialPass *pass = context.state->pass;
+	if (pass->perObjArgCount)
+		R_SetPassShaderObjectArguments(context, pass->perObjArgCount, &pass->args[pass->perPrimArgCount]);
+}
+
 // Store 1401FC9F0  gfx_d3d/r_shade.cpp:260 (R_SetPassShaderPrimArguments, r_shade.cpp:200, inlined: code vertex
 // constants only)
 void R_SetupPassPerPrimArgs(GfxCmdBufContext context)
@@ -476,4 +484,41 @@ void R_SetupPass(GfxCmdBufContext context, unsigned int passIndex)
 	if (pass->stableArgCount)
 		R_SetPassShaderStableArguments(context, pass->stableArgCount,
 			&pass->args[pass->perPrimArgCount + pass->perObjArgCount]);
+}
+
+// Store 1401B81F0  gfx_d3d/rb_shade.cpp:592 (RB_EndSurfacePrologue and RB_DrawTessSurface inlined)
+// Draws what's been tessellated this batch (2D and debug geometry) with every pass of the current technique, from
+// the dynamic index and vertex buffers, then empties the batch.
+void RB_EndTessSurface()
+{
+	if (gfxCmdBufSourceState.viewportIsDirty)
+	{
+		GfxViewport viewport;
+		R_GetViewport(&gfxCmdBufSourceState, &viewport);
+		R_SetViewport(&gfxCmdBufState, &viewport);
+		R_UpdateViewport(&gfxCmdBufSourceState, &viewport);
+	}
+	GfxDrawPrimArgs args;
+	args.vertexCount = data_14418F0CC;
+	args.triCount = data_14418F0C8 / 3;
+	args.baseIndex = R_SetIndexData(&gfxCmdBufState.prim, data_143F8F0C0, args.triCount);
+	const MaterialTechnique *technique = gfxCmdBufState.technique;
+	if (data_14419D1A8->total < data_14419D1A8->used + data_14418F0CC * 0x20)
+		data_14419D1A8->used = 0;
+	int offset = R_SetVertexData(&gfxCmdBufState, data_143F64780, data_14418F0CC, 0x20);
+	for (unsigned int passIndex = 0; passIndex < technique->passCount; ++passIndex)
+	{
+		GfxCmdBufContext context;
+		context.source = &gfxCmdBufSourceState;
+		context.state = &gfxCmdBufState;
+		R_SetupPass(context, passIndex);
+		R_UpdateVertexDecl(&gfxCmdBufState);
+		R_SetupPassCriticalPixelShaderArgs(context);
+		R_SetStreamSourceInline(&gfxCmdBufState.prim, (IDirect3DVertexBuffer9 *)data_14419D1A8->buffer, offset, 0x20);
+		R_SetupPassPerObjectArgs(context);
+		R_SetupPassPerPrimArgs(context);
+		R_DrawIndexedPrimitive(&gfxCmdBufState.prim, &args);
+	}
+	data_14418F0C8 = 0;
+	data_14418F0CC = 0;
 }

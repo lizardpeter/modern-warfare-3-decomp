@@ -494,11 +494,77 @@ void R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport)
 	R_HW_SetViewportAndScissor(state, state->prim.device, viewport->x, viewport->y, viewport->width, viewport->height);
 }
 
+// R_GetViewport (r_state.cpp): the full render target or the scene viewport, shrunk about its centre by
+// r_scaleViewport outside 2D.
+static inline void R_GetViewportInline(const GfxCmdBufSourceState *source, GfxViewport *viewport)
+{
+	if (source->viewportBehavior == 1)
+	{
+		viewport->x = 0;
+		viewport->y = 0;
+		viewport->width = source->renderTargetWidth;
+		viewport->height = source->renderTargetHeight;
+	}
+	else
+	{
+		*viewport = source->sceneViewport;
+	}
+	float scale = data_14418F160;
+	if (source->viewMode != 2 && scale != 1.0f)
+	{
+		float border = 1.0f - scale;
+		float width = (float)viewport->width;
+		int scaledWidth = (int)(width * scale);
+		viewport->x += (int)(border * width * 0.5f);
+		viewport->y += (int)(border * (float)viewport->height * 0.5f);
+		viewport->width = scaledWidth > 1 ? scaledWidth : 1;
+		int scaledHeight = (int)((float)viewport->height * scale);
+		viewport->height = scaledHeight > 1 ? scaledHeight : 1;
+	}
+}
+
+// R_UpdateViewport (r_state.cpp): the viewport is clean, and the shader constants that depend on it current: the
+// render target size and its reciprocal, and the viewport's scale and offset in texture space.
+static inline void R_UpdateViewportInline(GfxCmdBufSourceState *source, const GfxViewport *viewport)
+{
+	source->viewportIsDirty = false;
+	float targetHeight = (float)source->renderTargetHeight;
+	float targetWidth = (float)source->renderTargetWidth;
+	source->consts[0x1B][0] = targetWidth;  // CONST_SRC_CODE_RENDER_TARGET_SIZE
+	source->consts[0x1B][1] = targetHeight;
+	float invWidth = 1.0f / targetWidth;
+	float invHeight = 1.0f / targetHeight;
+	source->consts[0x1B][2] = invWidth;
+	source->consts[0x1B][3] = invHeight;
+	++source->constVersions[0x1B];
+	source->consts[0x47][2] = 0.0f;
+	source->consts[0x47][3] = 1.0f;
+	float halfHeight = (float)viewport->height * invHeight * 0.5f;
+	float halfWidth = (float)viewport->width * invWidth * 0.5f;
+	source->consts[0x47][1] = -halfHeight;
+	source->consts[0x47][0] = halfWidth;
+	++source->constVersions[0x47];
+	source->consts[0x48][2] = 0.0f;
+	source->consts[0x48][3] = 0.0f;
+	source->consts[0x48][0] = (float)viewport->x * invWidth + halfWidth + invWidth * 0.5f;
+	source->consts[0x48][1] = (float)viewport->y * invHeight + halfHeight + invHeight * 0.5f;
+	++source->constVersions[0x48];
+}
+
+// Store 1401FFD00  gfx_d3d/r_state.cpp
+void R_GetViewport(const GfxCmdBufSourceState *source, GfxViewport *viewport)
+{
+	R_GetViewportInline(source, viewport);
+}
+
+// Store 140201280  gfx_d3d/r_state.cpp
+void R_UpdateViewport(GfxCmdBufSourceState *source, const GfxViewport *viewport)
+{
+	R_UpdateViewportInline(source, viewport);
+}
+
 // Store 1401FF360  gfx_d3d/r_state.cpp (R_HW_EnableScissor's R_Set3D and viewport update, r_state.cpp:2416, as a
 // function of its own; R_GetViewport, R_SetViewport and R_UpdateViewport inlined)
-// After R_Set3D, a dirty viewport: the full render target or the scene viewport, shrunk about its centre by
-// r_scaleViewport outside 2D, given to the device, and its shader constants updated (the render target size and its
-// reciprocal, and the viewport's scale and offset in texture space).
 void sub_1401FF360(GfxCmdBufContext context)
 {
 	GfxCmdBufSourceState *source = context.source;
@@ -506,29 +572,7 @@ void sub_1401FF360(GfxCmdBufContext context)
 	if (!source->viewportIsDirty)
 		return;
 	GfxViewport viewport;
-	if (source->viewportBehavior == 1)
-	{
-		viewport.x = 0;
-		viewport.y = 0;
-		viewport.width = source->renderTargetWidth;
-		viewport.height = source->renderTargetHeight;
-	}
-	else
-	{
-		viewport = source->sceneViewport;
-	}
-	float scale = data_14418F160;
-	if (source->viewMode != 2 && scale != 1.0f)
-	{
-		float border = 1.0f - scale;
-		float width = (float)viewport.width;
-		int scaledWidth = (int)(width * scale);
-		viewport.x += (int)(width * border * 0.5f);
-		viewport.y += (int)((float)viewport.height * border * 0.5f);
-		viewport.width = scaledWidth > 1 ? scaledWidth : 1;
-		int scaledHeight = (int)((float)viewport.height * scale);
-		viewport.height = scaledHeight > 1 ? scaledHeight : 1;
-	}
+	R_GetViewportInline(source, &viewport);
 	GfxCmdBufState *state = context.state;
 	if (viewport.x != state->viewport.x || viewport.y != state->viewport.y || viewport.width != state->viewport.width
 		|| viewport.height != state->viewport.height)
@@ -536,30 +580,7 @@ void sub_1401FF360(GfxCmdBufContext context)
 		state->viewport = viewport;
 		R_HW_SetViewportAndScissor(state, state->prim.device, viewport.x, viewport.y, viewport.width, viewport.height);
 	}
-	source->viewportIsDirty = false;
-	float targetHeight = (float)source->renderTargetHeight;
-	float targetWidth = (float)source->renderTargetWidth;
-	source->consts[0x1B][1] = targetHeight;  // CONST_SRC_CODE_RENDER_TARGET_SIZE
-	source->consts[0x1B][0] = targetWidth;
-	float invHeight = 1.0f / targetHeight;
-	float invWidth = 1.0f / targetWidth;
-	source->consts[0x1B][3] = invHeight;
-	source->consts[0x1B][2] = invWidth;
-	++source->constVersions[0x1B];
-	source->consts[0x47][2] = 0.0f;
-	source->consts[0x47][3] = 1.0f;
-	float halfHeight = (float)viewport.height * invHeight * 0.5f;
-	float offsetY = (float)viewport.y * invHeight + halfHeight + invHeight * 0.5f;
-	source->consts[0x47][1] = -halfHeight;
-	float halfWidth = (float)viewport.width * invWidth * 0.5f;
-	float offsetX = (float)viewport.x * invWidth + halfWidth + invWidth * 0.5f;
-	source->consts[0x47][0] = halfWidth;
-	++source->constVersions[0x47];
-	source->consts[0x48][1] = offsetY;
-	source->consts[0x48][2] = 0.0f;
-	source->consts[0x48][3] = 0.0f;
-	source->consts[0x48][0] = offsetX;
-	++source->constVersions[0x48];
+	R_UpdateViewportInline(source, &viewport);
 }
 
 // Store 1401BA5A0  gfx_d3d/r_state.h:808

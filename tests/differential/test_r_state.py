@@ -490,3 +490,12 @@ CASES += [
     {"name": "R_SetIndexData", "ret": "int", "builds": ["iw5mp_ship"], "inputs": index_inputs()},
     {"name": "R_SetVertexData", "ret": "int", "builds": ["iw5mp_ship"], "inputs": vertex_inputs()},
 ]
+
+
+CASES += [
+    {"name": "R_GetViewport", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [dict(i, args=[SOURCE, D.OBJECTS + 0x1E0100]) for i in viewport_update_inputs()]},
+    {"name": "R_UpdateViewport", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [dict(i, args=[SOURCE, struct.pack("<4i", *(rng.randrange(-100, 3000) for _ in range(4)))])
+                for i in viewport_update_inputs()[:60]]},
+]

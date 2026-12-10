@@ -389,6 +389,8 @@ void R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor);
 extern float data_14418F160;  // r_scaleViewport's value, cached
 void R_Set3D(GfxCmdBufSourceState *source);
 void R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport);
+void R_GetViewport(const GfxCmdBufSourceState *source, GfxViewport *viewport);
+void R_UpdateViewport(GfxCmdBufSourceState *source, const GfxViewport *viewport);
 void sub_1401FF360(GfxCmdBufContext context);
 void R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor);
 void sub_140200660(IDirect3DDevice9 *device);
@@ -448,4 +450,11 @@ void Sys_DirectXFatalError(long hr);
 void Com_Memcpy(void *dest, const void *src, long long count);
 int R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int triCount);
 int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, int stride);
+void R_SetupPassPerObjectArgs(GfxCmdBufContext context);
+extern GfxCmdBufSourceState gfxCmdBufSourceState;
+extern unsigned int data_14418F0C8;       // tess.indexCount
+extern int data_14418F0CC;                // tess.vertexCount
+extern unsigned char data_143F64780[];    // tess.verts (GfxVertex, 0x20 bytes each)
+extern unsigned short data_143F8F0C0[];   // tess.indices
+void RB_EndTessSurface();
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

@@ -114,3 +114,7 @@ iw5mp_ship	1401C2B50	matches	src/gfx_d3d/r_state.cpp	R_LockIndexBuffer
 iw5mp_ship	1401C2A40	matches	src/gfx_d3d/r_state.cpp	R_UnlockIndexBuffer
 iw5mp_ship	1401FBBE0	matches	src/gfx_d3d/r_state.cpp	R_SetIndexData
 iw5mp_ship	1401FC640	matches	src/gfx_d3d/r_state.cpp	R_SetVertexData
+iw5mp_ship	1401FFD00	matches	src/gfx_d3d/r_state.cpp	R_GetViewport
+iw5mp_ship	140201280	matches	src/gfx_d3d/r_state.cpp	R_UpdateViewport
+iw5mp_ship	1401FC9B0	matches	src/gfx_d3d/r_shade.cpp	R_SetupPassPerObjectArgs
+iw5mp_ship	1401B81F0	matches	src/gfx_d3d/r_shade.cpp	RB_EndTessSurface

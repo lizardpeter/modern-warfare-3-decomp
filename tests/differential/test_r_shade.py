@@ -223,7 +223,7 @@ def fake_com_error(mu):
     D.log_line(mu, f"Com_Error {mu.reg_read(UX.UC_X86_REG_RCX) & 0xFFFFFFFF:#x} {fmt!r} {shown}")
 
 
-def vertex_setup(args, cache, null_images=()):
+def vertex_setup(args, cache, null_images=(), counts=None):
     """args: [(type, dest, (index, firstRow, rowCount) or code image index)]; cache: {dest: "current"|"stale"|value}."""
     versions = [rng.randrange(1, 0x10000) for _ in range(0x54)]
     matrix_versions = [rng.randrange(1, 0x10000) for _ in range(16)]
@@ -257,7 +257,7 @@ def vertex_setup(args, cache, null_images=()):
         w.write(ARGS, arg_bytes + bytes(16))
         state = bytearray(0xBE0)
         struct.pack_into("<Q", state, 0x110, D.DEVICE)
-        struct.pack_into("<Q", state, 0x178, w.alloc(bytes(0x18) + bytes([len(args), 0, 0]) + bytes(5)
+        struct.pack_into("<Q", state, 0x178, w.alloc(bytes(0x18) + bytes(counts or (len(args), 0, 0)) + bytes(5)
                                                     + struct.pack("<Q", ARGS)))
         for dest, value in cache.items():
             t, d, payload = next(a for a in args if a[1] == dest and isinstance(a[2], tuple))
@@ -425,7 +425,8 @@ def random_stable_args():
     return args or [(1, 0, None)]
 
 
-def pass_world(passes, tech_type, entry, cached_bits, decl_type, cached_shaders):
+def pass_world(passes, tech_type, entry, cached_bits, decl_type, cached_shaders, state_at=STATE, source_at=SOURCE,
+               extra=None):
     """passes: [(args, decl types present, has pixel shader)]."""
     versions = [rng.randrange(1, 0x10000) for _ in range(0x54)]
     matrix_versions = [rng.randrange(1, 0x10000) for _ in range(16)]
@@ -452,7 +453,7 @@ def pass_world(passes, tech_type, entry, cached_bits, decl_type, cached_shaders)
             struct.pack_into("<Q", source, 0x1340 + 8 * i, CODE_IMAGES + 0x10 * i)
         struct.pack_into("<84H", source, 0x163C, *versions)
         struct.pack_into("<16H", source, 0x1754, *matrix_versions)
-        w.write(SOURCE, bytes(source))
+        w.write(source_at, bytes(source))
         for i in range(30):
             w.write(CODE_IMAGES + 0x10 * i, struct.pack("<Q", 0x1A6E0000 + i) + bytes([0, 0, 0, i & 1]) + bytes(4))
         textures = b""
@@ -495,8 +496,10 @@ def pass_world(passes, tech_type, entry, cached_bits, decl_type, cached_shaders)
         struct.pack_into("<Q", state, 0x178, technique + 0x10)
         struct.pack_into("<II", state, 0xB94, *cached_bits)
         struct.pack_into("<QQ", state, 0xBA8, cached_shaders[1], cached_shaders[2])
-        w.write(STATE, bytes(state))
-        w.write(CONTEXT, struct.pack("<QQ", SOURCE, STATE))
+        w.write(state_at, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", source_at, state_at))
+        if extra:
+            extra(w)
     return run
 
 
@@ -527,4 +530,54 @@ CASES += [
     {"name": "R_UpdateVertexDecl", "ret": "void", "builds": ["iw5mp_ship"], "fakes": PASS_FAKES,
      "inputs": pass_inputs("decl")},
     {"name": "R_SetupPass", "ret": "void", "builds": ["iw5mp_ship"], "fakes": PASS_FAKES, "inputs": pass_inputs("pass")},
+]
+
+
+
+# R_SetupPassPerObjectArgs (1401FC9B0) and RB_EndTessSurface (1401B81F0). RB_EndTessSurface works on the global
+# gfxCmdBufState / gfxCmdBufSourceState, so the same world is put there, with tess data and dynamic buffers.
+G_STATE, G_SOURCE = 0x144191090, 0x144191C70
+TESS_INDEXES, TESS_VERTS, TESS_COUNTS = 0x143F8F0C0, 0x143F64780, 0x14418F0C8
+DYN_RECORDS = D.OBJECTS + 0x1EC000
+
+
+def tess_extra(index_count, vertex_count, vb_used, ib_used, dirty):
+    indices = struct.pack(f"<{index_count}H", *(rng.randrange(vertex_count or 1) for _ in range(index_count)))
+    verts = bytes(rng.randrange(256) for _ in range(vertex_count * 0x20))
+
+    def run(w):
+        buffers = D.make_buffers(w, 3)
+        w.write(DYN_RECORDS, struct.pack("<iiQ", ib_used, 0x2000, buffers[0]) + struct.pack("<iiQ", 0, 0x2000, buffers[1])
+                + struct.pack("<iiQ", vb_used, 0x8000, buffers[2]))
+        w.write(0x14419D138, struct.pack("<iiQ", 0, 0x2000, buffers[1]))
+        w.write(0x14419D150, struct.pack("<Q", DYN_RECORDS))
+        w.write(0x14419D1A8, struct.pack("<Q", DYN_RECORDS + 0x20))
+        w.write(TESS_INDEXES, indices)
+        w.write(TESS_VERTS, verts)
+        w.write(TESS_COUNTS, struct.pack("<Ii", index_count, vertex_count))
+        w.write(0x14418F160, struct.pack("<f", 0.75))
+        w.write(G_SOURCE + 0x17F8, struct.pack("<4i", 10, 20, 300, 200))
+        w.write(G_SOURCE + 0x180C, struct.pack("<iii", 0, 640, 480))
+        w.write(G_SOURCE + 0x181C, bytes([dirty]))
+    return run
+
+
+def tess_inputs():
+    out = []
+    for _ in range(40):
+        passes = [(random_stable_args(), [0], rng.random() < 0.8) for _ in range(rng.randrange(1, 3))]
+        tris = rng.randrange(1, 20)
+        extra = tess_extra(tris * 3, rng.randrange(3, 40), rng.choice((0, 0x100, 0x7F00)), rng.choice((0, 0x30, 0x1FF0)),
+                           rng.randrange(2))
+        setup = pass_world(passes, rng.randrange(0x48), rng.randrange(8), (0, 0), 0, (0, 0, 0), G_STATE, G_SOURCE, extra)
+        out.append({"args": [], "setup": setup})
+    return out
+
+
+CASES += [
+    {"name": "R_SetupPassPerObjectArgs", "ret": "void", "builds": ["iw5mp_ship"], "fakes": PASS_FAKES,
+     "inputs": [{"args": [CONTEXT], "setup": vertex_setup(a, c, (), (0, len(a), 0))} for a, c in vertex_specs(False, True)]
+     + [{"args": [CONTEXT], "setup": vertex_setup(a, c, (), (1, len(a) - 1, 0))} for a, c in vertex_specs(False, True)
+        if len(a) > 1]},
+    {"name": "RB_EndTessSurface", "ret": "void", "builds": ["iw5mp_ship"], "fakes": PASS_FAKES, "inputs": tess_inputs()},
 ]
