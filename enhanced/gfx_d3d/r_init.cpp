@@ -24,7 +24,6 @@
 #include "qcommon/dvar.h"
 
 const char *va(const char *format, ...);
-void Sys_DirectXFatalError();
 
 static long long s_qpcFrequency;  // performance counter ticks per second (0 until the first frame)
 static long long s_frameStart;    // the counter when this frame may start (0: now)
@@ -382,8 +381,7 @@ void R_EnumDisplayModes(unsigned int adapterIndex)
 	}
 	if (!resolutionCount)
 	{
-		va("No valid resolutions of %i x %i or above found", 640, 480);
-		Sys_DirectXFatalError();
+		Sys_DirectXFatalError((unsigned long long)va("No valid resolutions of %i x %i or above found", 640, 480));
 	}
 
 	int used = 0;
