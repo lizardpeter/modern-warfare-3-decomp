@@ -145,12 +145,19 @@ pub struct Tables {
 }
 
 impl Tables {
+    /// Multiplayer's exe.
     pub fn from_exe(image: &crate::pe::Image) -> Tables {
+        Self::from_exe_build(image, &crate::loaders_gen::BUILD)
+    }
+
+    /// A build's exe: single player's decoder is multiplayer's code, its tables the same bytes at its own addresses.
+    pub fn from_exe_build(image: &crate::pe::Image, build: &crate::rt::Build) -> Tables {
         let t = |a: u64| -> Vec<(i16, i16)> {
             let raw = image.page(a, 0x4000).expect("wavelet table outside the exe");
             raw.chunks(4).map(|c| (i16::from_le_bytes([c[0], c[1]]), i16::from_le_bytes([c[2], c[3]]))).collect()
         };
-        Tables { last: t(0x140493580), first: t(0x14048B580), chroma: t(0x14048F580) }
+        let [last, first, chroma] = build.wavelet_tables;
+        Tables { last: t(last), first: t(first), chroma: t(chroma) }
     }
 }
 

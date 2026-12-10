@@ -140,6 +140,6 @@ and `tests/assets/readers_check.py` (CI) requires the same values as the Python 
 animation (with its samples) of common_mp and mp_seatown, the map, the images (and the 23 wavelet IWIs), the
 sounds, tables and raw files, the cards.
 
-## What is still to do
+## Single player
 
-1. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.
+`iw5sp_ship` reads its own zones the same way, from its own code: docs/assets/single-player.md.

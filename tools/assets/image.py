@@ -100,10 +100,15 @@ class _Bits:
 
 
 def wavelet_tables(read):
-    """The three tables from the exe; read(address, size) -> bytes (the exe mapped at its base)."""
+    """The three tables from the exe; read(address, size) -> bytes (the exe mapped at its base; load.image's
+    `build` says where they are: single player's decoder is multiplayer's code, its tables the same bytes at its
+    own addresses, stand_ins.pair)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'loaders'))
+    import stand_ins
+    build = getattr(read, 'build', None) or 'iw5mp_ship'
     out = {}
     for k, a in WAVELET_TABLES.items():
-        raw = read(a, 0x4000)
+        raw = read(stand_ins.pair(build, a), 0x4000)
         out[k] = [struct.unpack_from('<hh', raw, 4 * i) for i in range(4096)]
     return out
 
@@ -348,7 +353,7 @@ def main():
     with open(a.zone, 'rb') as f:
         _, data = fastfile.read_zone(f.read(), Path(a.zone).stem)
     v = View(load.ZoneLoad(data, backing).run())
-    images = Images(iwd.Iwd(a.install), tables=wavelet_tables(lambda at, n: backing(at, n)))
+    images = Images(iwd.Iwd(a.install, build=backing.build), tables=wavelet_tables(backing))
     seen = set()
     for t, h in v.z.linked:
         if t != 10 or h in seen:

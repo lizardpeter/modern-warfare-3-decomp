@@ -109,7 +109,7 @@ def main():
     if a.json:
         Path(a.json).write_text(json.dumps(out, indent=1))
     if a.png:
-        images = image.Images(iwd.Iwd(a.install), views, image.wavelet_tables(backing))
+        images = image.Images(iwd.Iwd(a.install, build=backing.build), views, image.wavelet_tables(backing))
         for kind, rows in out.items():
             d = Path(a.png) / kind
             d.mkdir(parents=True, exist_ok=True)

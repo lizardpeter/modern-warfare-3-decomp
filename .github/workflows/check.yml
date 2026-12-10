@@ -130,8 +130,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -q pefile unicorn pycparser
-      - name: Fetch the exe
-        run: python3 tools/fetch_originals.py iw5mp_ship /tmp/originals --only exe
+      - name: Fetch the exes
+        run: |
+          python3 tools/fetch_originals.py iw5mp_ship /tmp/originals --only exe
+          python3 tools/fetch_originals.py iw5sp_ship /tmp/originals --only exe
       - name: Images (the IWIs the zones name, read from the R2 install; the 23 wavelet IWIs against 1401DD6A0)
         run: python3 tests/assets/test_images.py /tmp/originals/iw5mp_ship.exe https://r2.houseofkublai.com/mw3/DUMP /tmp/zones
       - name: Materials
@@ -150,6 +152,15 @@ jobs:
         run: cargo build --release --manifest-path tools/assets/rust/iw5zone/Cargo.toml
       - name: The Rust readers give what the Python ones give (models, materials, animations and their samples, maps, images, the wavelet IWIs, sounds, tables, raw files, cards)
         run: python3 tests/assets/readers_check.py /tmp/originals/iw5mp_ship.exe /tmp/zones tools/assets/rust/iw5zone/target/release/iw5zone --install https://r2.houseofkublai.com/mw3/DUMP
+      - name: Single player's zones through the readers (docs/assets/single-player.md), against its own code where the readers are checked against code
+        run: |
+          python3 tests/assets/test_images.py /tmp/originals/iw5sp_ship.exe https://r2.houseofkublai.com/mw3/DUMP /tmp/zones_sp
+          python3 tests/assets/test_materials.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+          python3 tests/assets/test_xmodels.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+          python3 tests/assets/test_xanims.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+          python3 tests/assets/test_maps.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+          python3 tests/assets/test_misc.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp https://r2.houseofkublai.com/mw3/DUMP
+          python3 tests/assets/readers_check.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp tools/assets/rust/iw5zone/target/release/iw5zone --install https://r2.houseofkublai.com/mw3/DUMP
 
   reconstruction:
     runs-on: ubuntu-24.04

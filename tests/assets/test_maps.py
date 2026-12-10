@@ -16,7 +16,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / 'assets'), str(ROOT / 'tools' / 'assets' / 'loaders'), str(ROOT / 'tests' / 'assets')]
-import fastfile  # noqa: E402
 import image  # noqa: E402
 import load  # noqa: E402
 import mapdata  # noqa: E402
@@ -24,6 +23,7 @@ import test_zones  # noqa: E402
 import view  # noqa: E402
 
 DEFAULT = ['mp_seatown']
+DEFAULT_SP = ['berlin']   # single player's (test_zones.SP_PINS)
 
 
 def check(v, m):
@@ -75,12 +75,12 @@ def check(v, m):
 
 def main():
     exe, dest = sys.argv[1], Path(sys.argv[2])
-    names = sys.argv[3:] or DEFAULT
+    build = test_zones.build_of(exe)
+    names = sys.argv[3:] or (DEFAULT_SP if build == 'iw5sp_ship' else DEFAULT)
     backing = load.image(exe)
     failed = 0
     for name in names:
-        path = test_zones.fetch(name, dest)
-        _, data = fastfile.read_zone(path.read_bytes(), name)
+        data = test_zones.read(name, dest, build)
         v = view.View(load.ZoneLoad(data, backing).run())
         m = mapdata.Map(v).read()
         p = check(v, m)

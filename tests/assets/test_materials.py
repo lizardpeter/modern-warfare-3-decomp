@@ -15,13 +15,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / 'assets'), str(ROOT / 'tools' / 'assets' / 'loaders'), str(ROOT / 'tests' / 'assets')]
-import fastfile  # noqa: E402
 import load  # noqa: E402
 import material  # noqa: E402
 import test_zones  # noqa: E402
 import view  # noqa: E402
 
 DEFAULT = ['common_mp', 'code_post_gfx_mp', 'ui_mp', 'patch_mp', 'mp_seatown']
+DEFAULT_SP = ['common', 'code_post_gfx', 'ui', 'patch', 'so_ied_berlin', 'berlin']   # single player's (test_zones.SP_PINS)
 
 
 def check(m):
@@ -52,15 +52,15 @@ def check(m):
 
 def main():
     exe, dest = sys.argv[1], Path(sys.argv[2])
-    names = sys.argv[3:] or DEFAULT
+    build = test_zones.build_of(exe)
+    names = sys.argv[3:] or (DEFAULT_SP if build == 'iw5sp_ship' else DEFAULT)
     if 'common_mp' in names:
         names = ['common_mp'] + [n for n in names if n != 'common_mp']
     backing = load.image(exe)
     views = []
     failed = 0
     for name in names:
-        path = test_zones.fetch(name, dest)
-        _, data = fastfile.read_zone(path.read_bytes(), name)
+        data = test_zones.read(name, dest, build)
         views.append((name, view.View(load.ZoneLoad(data, backing).run())))
     techsets = material.Techsets([v for _, v in views])
     for name, v in views:

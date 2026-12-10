@@ -26,11 +26,21 @@ by 1401DC0A0 (blocks of 4x4 for DXT, else width x height x depth x bytes per pix
 
 ## The archives (`main\*.iwd`)
 
-Zip files. FS_AddIwdFilesForGameDirectory (140302670) keeps `iw_NN` with NN below 37 and
-`localized_<language>_iwNN`, sorts them and puts each at the front of the search path, so a file in an archive
-later in the sort wins (docs/install.md). Names match without regard to case. `iwd.Iwd` indexes them from a folder
-or the R2 URL (reading only central directories and the files asked for); every entry is stored or deflated, and
-`read` checks size and CRC. Textures are in `iw_00`-`iw_10` and `localized_english_iw00`: 23,894 IWIs.
+Zip files. FS_AddIwdFilesForGameDirectory (multiplayer 140302670, single player 1402B7150) lists `main\*.iwd`,
+blanks the `localized_` prefix to ten spaces and sorts (1403068A0 / 1402BAB10: english first between two localized
+names, otherwise case-insensitive with `\` and `:` as `/`, so the localized archives sort first), and loads in that
+order: a localized archive of a language the game knows (multiplayer: `localized_<language>_iwNN.iwd` with NN at
+most that language's limit, english 11), any other archive (multiplayer: `iw_NN.iwd` with NN below 37; single
+player: every one). A non-localized archive goes at the front of the search path, a localized one after the
+non-localized ones at the front, and a lookup skips localized archives of another language (1402B7C40). So the
+plain archives are searched first, the last loaded first, then the localized ones (`iwd.search_order`).
+
+The reader first kept the localized archives in the one sort with the others, which put them first; one file is in
+both kinds, `images/hint_health.iwi` (in `iw_01` and `localized_english_iw00`): the game reads `iw_01`'s.
+
+Names match without regard to case. `iwd.Iwd` indexes them from a folder or the R2 URL (reading only central
+directories and the files asked for); every entry is stored or deflated, and `read` checks size and CRC. Textures
+are in `iw_00`-`iw_10` and `localized_english_iw00`: 23,894 IWIs.
 
 ## IWI version 8
 

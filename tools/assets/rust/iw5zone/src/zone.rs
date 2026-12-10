@@ -33,6 +33,8 @@ pub fn cstr(m: &mut Mem, mut a: u64) -> Vec<u8> {
 /// What a load produced, besides the memory.
 #[derive(Default)]
 pub struct State {
+    /// the build whose loaders read the zone (rt::Build::id)
+    pub build: &'static str,
     pub data: Vec<u8>,
     /// bytes of the zone data read so far
     pub pos: usize,
@@ -284,6 +286,7 @@ pub fn load_build(image: Arc<Image>, build: &'static Build, data: Vec<u8>) -> Re
     let xfile = parse_xfile(&data);
     let loader = Loader {
         state: RefCell::new(State {
+            build: build.id,
             data,
             pos: XFILE_SIZE, // the XFile header is read by DB_LoadXFile before the blocks exist
             block_sizes: xfile.block_size,

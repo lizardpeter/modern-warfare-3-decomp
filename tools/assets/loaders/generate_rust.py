@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from c_model import GLOBAL_RE, gaddr, sizeof, ptr, ctype, I8, I32, I64, U8, U64, VOID  # noqa: E402
 from compiler import promote, common, decay, isptr  # noqa: E402
 import generate  # noqa: E402
+import stand_ins  # noqa: E402
 from generate import Gen, Program  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -698,6 +699,9 @@ def stand_in_tables():
     skipped = ', '.join(u(a) for a in sorted(S.SKIPPED))
     dvars = ', '.join(f'({u(a)}, {int(v)})' for a, (_, v) in S.DVARS.items())
     no_ops = ', '.join(f'"{n}"' for n in S.NO_OPS)
+    sys.path.insert(0, str(ROOT / 'tools' / 'assets'))
+    import image
+    wavelet = ', '.join(u(stand_ins.pair(S.BUILD, image.WAVELET_TABLES[k])) for k in ('last', 'first', 'chroma'))
     cfg = next(b for b in tomllib.loads((ROOT / 'target.toml').read_text())['build'] if b['id'] == S.BUILD)
     sha = cfg['exe']['sha256']
     assert len(bytes.fromhex(sha)) == 32
@@ -710,6 +714,7 @@ pub static BUILD: crate::rt::Build = crate::rt::Build {{
 {values}
     skipped: &[{skipped}],
     dvars: &[{dvars}],
+    wavelet_tables: [{wavelet}],
 }};
 
 /// stand_ins.py: where load.py puts things (the same in every build), and the names it gives.

@@ -7,8 +7,9 @@ the reader's.
     python3 tools/assets/export.py <iw5mp_ship exe> <zone dir> <install folder or URL> --out DIR \
         [--map mp_seatown ...] [--only textures,models,materials,anims,maps,sounds,cards,tables,raw] [--dds]
 
-The startup zones load first in the game's order (code_pre_gfx_mp … patch_mp), then each `--map` after its `_load`
-zone, so stubs resolve as in the game. The install gives `main/*.iwd` (a folder, or the R2 dump's URL read by byte
+The startup zones load first in the game's order (code_pre_gfx_mp … patch_mp; with single player's exe its own,
+code_pre_gfx … patch: single-player.md), then each `--map` after its `_load` zone, so stubs resolve as in the
+game. The install gives `main/*.iwd` (a folder, or the R2 dump's URL read by byte
 ranges).
 
 | What | Where | Format |

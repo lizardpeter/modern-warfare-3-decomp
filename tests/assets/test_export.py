@@ -21,13 +21,18 @@ import gltf  # noqa: E402
 import test_zones  # noqa: E402
 
 DEFAULT = ['code_post_gfx_mp', 'common_mp', 'patch_mp', 'mp_seatown_load', 'mp_seatown']
-REST_DIFFERS = ('viewhands_', 'viewmodel_base_viewhands')
+DEFAULT_SP = ['code_post_gfx', 'common', 'patch', 'so_ied_berlin']   # test_zones.SP_PINS
+REST_DIFFERS = ('viewhands_', 'viewmodel_base_viewhands')   # in single player too (viewhands_delta, ...)
 
 
 def main():
     exe, dest = sys.argv[1], Path(sys.argv[2])
-    names = sys.argv[3:] or DEFAULT
+    names = sys.argv[3:] or (DEFAULT_SP if test_zones.build_of(exe) == 'iw5sp_ship' else DEFAULT)
+    build = test_zones.build_of(exe)
     zones = [test_zones.fetch(n, dest) for n in names]
+    if build == 'iw5sp_ship':
+        for n in names:
+            test_zones.read(n, dest, build)       # unsigned zones: their pins
     failed = 0
     with tempfile.TemporaryDirectory() as out:
         e = export.Exporter(exe, zones, None, out, textures=False)

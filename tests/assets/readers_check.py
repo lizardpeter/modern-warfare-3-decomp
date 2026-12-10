@@ -14,7 +14,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / 'assets'), str(ROOT / 'tools' / 'assets' / 'loaders'), str(ROOT / 'tests' / 'assets')]
-import fastfile  # noqa: E402
 import load  # noqa: E402
 import test_zones  # noqa: E402
 import view  # noqa: E402
@@ -25,17 +24,29 @@ ZONES = {'models': ['common_mp', 'mp_seatown'], 'materials': ['code_post_gfx_mp'
          'images': ['code_post_gfx_mp', 'ui_mp'],
          'misc': ['code_post_gfx_mp', 'common_mp', 'patch_mp', 'mp_seatown'],
          'cards': ['code_post_gfx_mp', 'ui_mp', 'common_mp', 'patch_mp']}
+# single player's (test_zones.SP_PINS); it has no calling cards
+ZONES_SP = {'models': ['common', 'berlin'], 'materials': ['code_post_gfx', 'common', 'ui', 'berlin'],
+            'anims': ['so_ied_berlin', 'berlin'], 'maps': ['berlin'], 'images': ['code_post_gfx', 'ui'],
+            'misc': ['code_post_gfx', 'common', 'patch', 'berlin']}
 INSTALL = None      # --install <folder or URL>: the archives, for the images
 
 
+MAP_CHUNK = 65536   # main.rs MAP_CHUNK
+
+
 def map_records(m):
-    """mapdata.Map.read split into the records the Rust reader prints (the world's and the collision's big arrays
-    each on their own)."""
+    """mapdata.Map.read split into the records the Rust reader prints: the world's and the collision's big arrays
+    each on their own, in records of MAP_CHUNK elements named <record>.<first index> (a level's vertices do not fit
+    in memory as one JSON value on each side)."""
     w, c = dict(m['world']), dict(m['collision'])
     big_w = {k: w.pop(k) for k in ('vertices', 'surfaces', 'staticModels')}
     big_c = {k: c.pop(k) for k in ('vertices', 'triangles', 'brushes')}
-    return ([('world', w)] + [(f'world.{k}', x) for k, x in big_w.items()] + [('lights', m['lights']),
-            ('entities', m['entities']), ('collision', c)] + [(f'collision.{k}', x) for k, x in big_c.items()])
+
+    def chunks(name, items):
+        return [(f'{name}.{i}', items[i:i + MAP_CHUNK]) for i in range(0, len(items), MAP_CHUNK)]
+    return ([('world', w)] + [r for k, x in big_w.items() for r in chunks(f'world.{k}', x)]
+            + [('lights', m['lights']), ('entities', m['entities']), ('collision', c)]
+            + [r for k, x in big_c.items() for r in chunks(f'collision.{k}', x)])
 
 
 def python(kind, views):
@@ -87,8 +98,8 @@ def python(kind, views):
         import zlib
         import image
         import iwd
-        fs = iwd.Iwd(INSTALL) if INSTALL else None
         backing = load.image(EXE)
+        fs = iwd.Iwd(INSTALL, build=backing.build) if INSTALL else None
         images = image.Images(fs, views, image.wavelet_tables(backing))
         for zi, v in enumerate(views):
             seen = set()
@@ -162,8 +173,9 @@ def check_iwis(exe, rust):
     import image
     import iwd
     import test_images
-    fs = iwd.Iwd(INSTALL)
-    images = image.Images(fs, (), image.wavelet_tables(load.image(exe)))
+    backing = load.image(exe)
+    fs = iwd.Iwd(INSTALL, build=backing.build)
+    images = image.Images(fs, (), image.wavelet_tables(backing))
     out = subprocess.run([rust, 'iwi', exe, INSTALL, *test_images.WAVELET_IWIS], capture_output=True, text=True)
     if out.returncode:
         return f'the Rust reader failed: {out.stderr.strip()[-300:]}'
@@ -187,15 +199,17 @@ def main():
         i = args.index('--install')
         INSTALL = args[i + 1]
         del args[i:i + 2]
+    overrides = {}
     while '--zones' in args:
         i = args.index('--zones')
         k, zs = args[i + 1].split('=')
-        ZONES[k] = zs.split(',')
+        overrides[k] = zs.split(',')
         del args[i:i + 2]
     exe, dest, rust = args[0], Path(args[1]), args[2]
     EXE = exe
-    kinds = args[3:] or list(ZONES) + (['iwis'] if INSTALL else [])
     backing = load.image(exe)
+    zones = {**(ZONES_SP if backing.build == 'iw5sp_ship' else ZONES), **overrides}
+    kinds = args[3:] or list(zones) + (['iwis'] if INSTALL else [])
     failed = 0
     for kind in kinds:
         if kind == 'iwis':
@@ -203,11 +217,11 @@ def main():
             print(f"{'ok  ' if not diff else 'FAIL'} iwis: the 23 wavelet IWIs" + (f': {diff}' if diff else ''))
             failed += bool(diff)
             continue
-        names = ZONES[kind]
+        names = zones[kind]
         paths = [test_zones.fetch(n, dest) for n in names]
         views = []
         for n, p in zip(names, paths):
-            _, data = fastfile.read_zone(p.read_bytes(), n)
+            data = test_zones.read(n, dest, backing.build)
             views.append(view.View(load.ZoneLoad(data, backing).run()))
         # streamed, one asset at a time: a model's JSON is large
         extra = ['--install', INSTALL] if INSTALL and kind == 'images' else []

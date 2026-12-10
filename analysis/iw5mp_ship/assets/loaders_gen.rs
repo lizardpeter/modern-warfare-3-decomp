@@ -16751,6 +16751,7 @@ pub static BUILD: crate::rt::Build = crate::rt::Build {
     asset_list: 0x141206d70,
     skipped: &[0x1402898d0, 0x140289910],
     dvars: &[(0x14442eca0, 0), (0x14442ec00, 0)],
+    wavelet_tables: [0x140493580, 0x14048b580, 0x14048f580],
 };
 
 /// stand_ins.py: where load.py puts things (the same in every build), and the names it gives.

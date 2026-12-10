@@ -40,6 +40,11 @@ SP_PINS = {
 DEFAULT_SP = ["code_pre_gfx", "code_post_gfx", "ui", "patch", "sp_intro", "so_ied_berlin", "berlin"]
 
 
+def build_of(exe):
+    """The build of an exe file (target.toml SHA-256)."""
+    return stand_ins.build_of(Path(exe).read_bytes())
+
+
 def read(name, folder, build):
     """The zone's data as `build` reads it; a single-player zone must match its pin."""
     raw = fetch(name, folder).read_bytes()

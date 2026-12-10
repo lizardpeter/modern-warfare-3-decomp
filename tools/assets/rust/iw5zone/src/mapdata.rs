@@ -6,12 +6,14 @@ use crate::view::{Value, View, field};
 use crate::xmodel::unit_vec;
 
 pub const WORLD_VERTEX: usize = 0x2C;
-static TOKENS_JSON: &str = include_str!("../../../../../analysis/iw5mp_ship/assets/tokens.json");
+static TOKENS_MP: &str = include_str!("../../../../../analysis/iw5mp_ship/assets/tokens.json");
+static TOKENS_SP: &str = include_str!("../../../../../analysis/iw5sp_ship/assets/tokens.json");
 
-/// Script token -> name (tools/assets/tokens.py's tokens.json).
-pub fn token_names() -> std::collections::HashMap<u32, String> {
+/// Script token -> name, the build's own (tools/assets/tokens.py's tokens.json: the two builds' tokens differ).
+pub fn token_names(build: &str) -> std::collections::HashMap<u32, String> {
+    let json = if build == "iw5sp_ship" { TOKENS_SP } else { TOKENS_MP };
     let mut out = std::collections::HashMap::new();
-    for line in TOKENS_JSON.lines() {
+    for line in json.lines() {
         let line = line.trim().trim_end_matches(',');
         if let Some((k, v)) = line.split_once(": ") {
             if let (Ok(k), Some(v)) = (k.trim_matches('"').parse(), v.strip_prefix('"').and_then(|v| v.strip_suffix('"'))) {
@@ -184,7 +186,7 @@ pub fn entities(v: &mut View) -> Value {
     let raw = v.rd(p, n);
     let end = raw.iter().position(|&c| c == 0).unwrap_or(raw.len());
     let text: String = raw[..end].iter().map(|&c| c as char).collect();
-    Value::List(parse_entities(&text, &token_names()).into_iter().map(|e| {
+    Value::List(parse_entities(&text, &token_names(v.z.build)).into_iter().map(|e| {
         Value::Map(e.into_iter().map(|(k, val)| (k, Value::Str(val))).collect())
     }).collect())
 }

@@ -12,23 +12,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / 'assets'), str(ROOT / 'tools' / 'assets' / 'loaders'), str(ROOT / 'tests' / 'assets')]
-import fastfile  # noqa: E402
 import load  # noqa: E402
 import test_zones  # noqa: E402
 import view  # noqa: E402
 import xmodel  # noqa: E402
 
 DEFAULT = ['common_mp', 'code_post_gfx_mp', 'patch_mp', 'mp_seatown']
+DEFAULT_SP = ['code_post_gfx', 'patch', 'so_ied_berlin', 'berlin']   # single player's (test_zones.SP_PINS)
 
 
 def main():
     exe, dest = sys.argv[1], Path(sys.argv[2])
-    names = sys.argv[3:] or DEFAULT
+    build = test_zones.build_of(exe)
+    names = sys.argv[3:] or (DEFAULT_SP if build == 'iw5sp_ship' else DEFAULT)
     backing = load.image(exe)
     views = []
     for name in names:
-        path = test_zones.fetch(name, dest)
-        _, data = fastfile.read_zone(path.read_bytes(), name)
+        data = test_zones.read(name, dest, build)
         views.append((name, view.View(load.ZoneLoad(data, backing).run())))
     surfaces = xmodel.Surfaces([v for _, v in views])
     failed = 0

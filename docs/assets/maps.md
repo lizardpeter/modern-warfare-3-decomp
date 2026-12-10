@@ -24,9 +24,11 @@ Rendered from above, with the static models placed by their axes and scale, it i
 - com_map: ComPrimaryLight (0x58): type, colour, direction, origin, radius, cone angles, the light def's name.
 - map_ents: the entity string as G_ParseSpawnVars (14015D880) reads it: `{`, lines of `key "value"`, `}`. A key is a
   script token number (the text form is hashed into a token by 1402916B0, numbered from 0x826A). The game's code
-  compares tokens, not names, and no list of token names is in the exe; tokens.py names the 69 that the script field
-  tables pair with scr_const names (classname 1668, origin 1669, model 1670, spawnflags 1671, target 1672,
-  targetname 1673, count, health, dmg, angles 1677, ...). Other keys are given as `#<token>`.
+  compares tokens, not names, and no list of token names is in the exe; tokens.py names those the script field
+  tables pair with scr_const names, finding the tables and the scr_const initialiser in each build's own pseudocode:
+  69 in multiplayer (classname 1668, origin 1669, model 1670, spawnflags 1671, target 1672, targetname 1673, count,
+  health, dmg, angles 1677, ...), 227 in single player, whose tokens are numbered differently
+  (analysis/<build>/assets/tokens.json). Other keys are given as `#<token>`.
 - col_map_mp (clipMap_t, 0x200): the terrain triangles (verts, triIndices), the collision materials, the brushes
   (bounds, as midpoint and half size, contents, sides as planes with a material; `brush_polygons` clips the six
   bounding planes and the sides into faces), the static models' collision (origin, inverse scaled axes) and the

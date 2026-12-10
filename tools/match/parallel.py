@@ -181,6 +181,31 @@ def walk(a, b, seeds, stop=(), within=None):
     return pairs, status
 
 
+def find(a, b, va, candidates):
+    """The one B function among `candidates` (entries of the same size, say) that is A's function at `va` with only
+    its addresses changed, checked on that function alone; None unless exactly one is."""
+    hits = []
+    for c in candidates:
+        _, st = walk(a, b, [(va, c)], within=[(va, va + 1)])
+        if st.get(va) == 'same':
+            hits.append(c)
+    return hits[0] if len(hits) == 1 else None
+
+
+def write(pairs, status, out):
+    rows = []
+    for (kind, x), y in sorted(pairs.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        rows.append(f'{kind}\t{x:X}\t{y:X}\t{status.get(x, "") if kind == "function" else ""}')
+    out.write('kind\ta\tb\tstatus\n' + '\n'.join(rows) + '\n')
+    same = sum(1 for s in status.values() if s == 'same')
+    stopped = sum(1 for s in status.values() if s == 'stopped')
+    print(f'{len(status) - stopped} functions walked: {same} same, {len(status) - stopped - same} not; '
+          f'{stopped} paired but not walked', file=sys.stderr)
+    for f, s in sorted(status.items()):
+        if s not in ('same', 'stopped'):
+            print(f'  {f:X}: {s}', file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('a')
@@ -195,18 +220,7 @@ def main():
     stop = {int(x, 16) for x in args.stop.split(',') if x}
     within = [tuple(int(x, 16) for x in r.split('-')) for r in args.within.split(',') if r] or None
     pairs, status = walk(a, b, seeds, stop, within)
-    rows = []
-    for (kind, x), y in sorted(pairs.items(), key=lambda kv: (kv[0][0], kv[0][1])):
-        rows.append(f'{kind}\t{x:X}\t{y:X}\t{status.get(x, "") if kind == "function" else ""}')
-    out = open(args.out, 'w') if args.out else sys.stdout
-    out.write('kind\ta\tb\tstatus\n' + '\n'.join(rows) + '\n')
-    same = sum(1 for s in status.values() if s == 'same')
-    stopped = sum(1 for s in status.values() if s == 'stopped')
-    print(f'{len(status) - stopped} functions walked: {same} same, {len(status) - stopped - same} not; '
-          f'{stopped} paired but not walked', file=sys.stderr)
-    for f, s in sorted(status.items()):
-        if s not in ('same', 'stopped'):
-            print(f'  {f:X}: {s}', file=sys.stderr)
+    write(pairs, status, open(args.out, 'w') if args.out else sys.stdout)
 
 
 if __name__ == '__main__':

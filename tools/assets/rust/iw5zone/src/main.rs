@@ -24,6 +24,9 @@ fn crc32(data: &[u8]) -> u32 {
     !data.iter().fold(!0u32, |c, &b| t[((c ^ b as u32) & 0xFF) as usize] ^ (c >> 8))
 }
 
+/// Elements per record of a map's big arrays in `read maps`.
+const MAP_CHUNK: usize = 65536;
+
 fn load(exe: &str, zone_path: &str) -> zone::ZoneLoad {
     let raw = std::fs::read(exe).unwrap_or_else(|e| fail(&format!("{exe}: {e}")));
     let image = Arc::new(Image::parse(&raw).unwrap_or_else(|e| fail(&e)));
@@ -196,9 +199,18 @@ fn read_main(args: &[String]) {
             }
         }
         "maps" => {
+            // the big arrays in records of MAP_CHUNK elements, named <record>.<first index> (readers_check.py
+            // map_records): a level's vertices do not fit in memory as one JSON value
             for zi in 0..views.len() {
                 for (n, d) in iw5zone::mapdata::read(&mut views[zi]) {
-                    emit(zi, Some(n.to_string()), d);
+                    match d {
+                        view::Value::List(items) if n.contains('.') => {
+                            for (k, chunk) in items.chunks(MAP_CHUNK).enumerate() {
+                                emit(zi, Some(format!("{n}.{}", k * MAP_CHUNK)), view::Value::List(chunk.to_vec()));
+                            }
+                        }
+                        d => emit(zi, Some(n.to_string()), d),
+                    }
                 }
             }
         }
@@ -212,11 +224,12 @@ fn read_main(args: &[String]) {
         }
         "images" => {
             let raw = std::fs::read(&args[1]).unwrap_or_else(|e| fail(&e.to_string()));
-            let tables = iw5zone::image::Tables::from_exe(&Image::parse(&raw).unwrap_or_else(|e| fail(&e)));
+            let build = iw5zone::rt::build_of(&raw).unwrap_or_else(|| fail("not a Store exe this crate reads"));
+            let tables = iw5zone::image::Tables::from_exe_build(&Image::parse(&raw).unwrap_or_else(|e| fail(&e)), build);
             let inst = install.map(|w| if w.starts_with("http") {
-                Install::Url(iw5zone::iwd::Iwd::new(Curl(w.trim_end_matches('/').to_string()), None, "english").unwrap_or_else(|e| fail(&e)))
+                Install::Url(iw5zone::iwd::Iwd::new_build(Curl(w.trim_end_matches('/').to_string()), None, "english", build.id).unwrap_or_else(|e| fail(&e)))
             } else {
-                Install::Folder(iw5zone::iwd::Iwd::new(iw5zone::iwd::Folder(w.into()), None, "english").unwrap_or_else(|e| fail(&e)))
+                Install::Folder(iw5zone::iwd::Iwd::new_build(iw5zone::iwd::Folder(w.into()), None, "english", build.id).unwrap_or_else(|e| fail(&e)))
             });
             for zi in 0..views.len() {
                 for (n, h) in views[zi].linked("image") {
@@ -244,7 +257,8 @@ fn iwi_main(args: &[String]) {
         fail("usage: iw5zone iwi <exe> <install folder or URL> <images/x.iwi>...");
     }
     let raw = std::fs::read(&args[0]).unwrap_or_else(|e| fail(&e.to_string()));
-    let tables = iw5zone::image::Tables::from_exe(&Image::parse(&raw).unwrap_or_else(|e| fail(&e)));
+    let build = iw5zone::rt::build_of(&raw).unwrap_or_else(|| fail("not a Store exe this crate reads"));
+    let tables = iw5zone::image::Tables::from_exe_build(&Image::parse(&raw).unwrap_or_else(|e| fail(&e)), build);
     let names: Vec<String> = args[2..].iter().map(|p| p.trim_start_matches("images/").trim_end_matches(".iwi").to_string()).collect();
     let emit = |img: Result<iw5zone::image::Image, String>| {
         let d = img.map(|i| iw5zone::image::summary(&i)).unwrap_or_else(|e| fail(&e));
@@ -253,10 +267,10 @@ fn iwi_main(args: &[String]) {
         println!("{out}");
     };
     if args[1].starts_with("http") {
-        let i = iw5zone::iwd::Iwd::new(Curl(args[1].trim_end_matches('/').to_string()), None, "english").unwrap_or_else(|e| fail(&e));
+        let i = iw5zone::iwd::Iwd::new_build(Curl(args[1].trim_end_matches('/').to_string()), None, "english", build.id).unwrap_or_else(|e| fail(&e));
         names.iter().for_each(|n| emit(iw5zone::image::read_file(&i, n, &tables)));
     } else {
-        let i = iw5zone::iwd::Iwd::new(iw5zone::iwd::Folder(args[1].clone().into()), None, "english").unwrap_or_else(|e| fail(&e));
+        let i = iw5zone::iwd::Iwd::new_build(iw5zone::iwd::Folder(args[1].clone().into()), None, "english", build.id).unwrap_or_else(|e| fail(&e));
         names.iter().for_each(|n| emit(iw5zone::image::read_file(&i, n, &tables)));
     }
 }

@@ -20,7 +20,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / 'assets'), str(ROOT / 'tools' / 'assets' / 'loaders'), str(ROOT / 'tests' / 'assets')]
-import fastfile  # noqa: E402
 import image  # noqa: E402
 import iwd  # noqa: E402
 import iwi  # noqa: E402
@@ -30,6 +29,7 @@ import view  # noqa: E402
 
 DECODE_LEVEL = 0x1401DD6A0
 DEFAULT = ['code_post_gfx_mp', 'ui_mp']
+DEFAULT_SP = ['code_post_gfx', 'ui']   # single player's (test_zones.SP_PINS)
 # every wavelet-format IWI in the archives (found by --all on the full install)
 WAVELET_IWIS = [
     'images/civilian1_suit_bottom_clr.iwi', 'images/civilian1_suit_top_clr.iwi', 'images/cuc_dubai_sculpture.iwi',
@@ -49,7 +49,10 @@ class Decoder:
 
     def __init__(self, exe):
         import pefile
+        import stand_ins
         from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
+        # at the exe's build's address (single player's decoder is multiplayer's code: stand_ins.pair)
+        self.decode_level = stand_ins.pair(test_zones.build_of(exe), DECODE_LEVEL)
         pe = pefile.PE(exe, fast_load=True)
         base = pe.OPTIONAL_HEADER.ImageBase
         mu = self.mu = Uc(UC_ARCH_X86, UC_MODE_64)
@@ -88,7 +91,7 @@ class Decoder:
                 mu.reg_write(UC_X86_REG_RCX, prev[face])
                 mu.reg_write(UC_X86_REG_RDX, dst)
                 mu.reg_write(UC_X86_REG_R8, state)
-                mu.emu_start(DECODE_LEVEL, self.RET)
+                mu.emu_start(self.decode_level, self.RET)
                 out.append({'level': level, 'face': face, 'data': bytes(mu.mem_read(dst, w * h * stride))})
                 prev[face] = dst
         out.sort(key=lambda m: (m['level'], m['face']))
@@ -99,11 +102,12 @@ def main():
     args = [a for a in sys.argv[1:] if a != '--all']
     every = '--all' in sys.argv
     exe, where, dest = args[0], args[1], Path(args[2])
-    names = args[3:] or DEFAULT
+    build = test_zones.build_of(args[0])
+    names = args[3:] or (DEFAULT_SP if build == 'iw5sp_ship' else DEFAULT)
     failed = 0
-    fs = iwd.Iwd(where)
     backing = load.image(exe)
-    tables = image.wavelet_tables(lambda a, n: backing(a, n))
+    fs = iwd.Iwd(where, build=backing.build)
+    tables = image.wavelet_tables(backing)
 
     # 1, 2
     formats = collections.Counter()
@@ -135,8 +139,7 @@ def main():
     # 3
     zones = []
     for name in names:
-        path = test_zones.fetch(name, dest)
-        _, data = fastfile.read_zone(path.read_bytes(), name)
+        data = test_zones.read(name, dest, build)
         zones.append((name, view.View(load.ZoneLoad(data, backing).run())))
     images = image.Images(fs, [v for _, v in zones], tables)
     for name, v in zones:

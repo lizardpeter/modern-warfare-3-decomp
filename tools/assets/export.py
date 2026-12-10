@@ -3,10 +3,11 @@
 glTF binaries, animations as glTF and JSON, materials, entities, lights and collision as JSON, sounds as WAV,
 calling cards and emblems as PNG with their table, string tables as CSV, raw and script files as they are.
 
-    python3 tools/assets/export.py <iw5mp_ship exe> <zone dir> <install folder or URL> --out DIR
+    python3 tools/assets/export.py <iw5mp_ship or iw5sp_ship exe> <zone dir> <install folder or URL> --out DIR
         [--map mp_seatown ...] [--only textures,models,materials,anims,maps,sounds,cards,tables,raw]
 
-The startup zones load first, in the game's order, then each --map with its _load zone; stubs resolve across them
+The startup zones load first, in the game's order (multiplayer's or single player's, by the exe), then each --map
+with its _load zone (single player's levels have none); stubs resolve across them
 as the game resolves them. Layout of DIR:
 
     textures/<image>.png (.dds with --dds)   materials/<material>.json   models/<model>.glb
@@ -25,6 +26,8 @@ import gltf  # noqa: E402
 
 STARTUP = ['code_pre_gfx_mp', 'localized_code_pre_gfx_mp', 'code_post_gfx_mp', 'localized_code_post_gfx_mp',
            'ui_mp', 'localized_ui_mp', 'common_mp', 'localized_common_mp', 'patch_mp']
+# single player's (the list 1400813F0 loads: code_post_gfx, ui, common, patch, none localized; code_pre_gfx first)
+STARTUP_SP = ['code_pre_gfx', 'code_post_gfx', 'ui', 'common', 'patch']
 KINDS = ['textures', 'models', 'materials', 'anims', 'maps', 'sounds', 'cards', 'tables', 'raw']
 
 
@@ -52,7 +55,7 @@ class Exporter:
             self.views.append(View(load.ZoneLoad(data, self.backing).run()))
             self.names.append(path.stem)
             print(f'loaded {path.stem}', flush=True)
-        self.images = image.Images(iwd.Iwd(install) if install else None, self.views,
+        self.images = image.Images(iwd.Iwd(install, build=self.backing.build) if install else None, self.views,
                                    image.wavelet_tables(self.backing))
         self.techsets = material.Techsets(self.views)
         self.surfaces = xmodel.Surfaces(self.views)
@@ -282,6 +285,9 @@ class Exporter:
     def cards(self):
         import cards
         import image
+        if self.backing.build != 'iw5mp_ship':
+            print('  single player has no calling cards')
+            return
         c = cards.Cards(self.views)
         out = c.read()
         self._path('cards/cards.json').write_text(json.dumps(out, indent=1))
@@ -323,7 +329,9 @@ def main():
     ap.add_argument('--only')
     ap.add_argument('--dds', action='store_true')
     a = ap.parse_args()
-    names = list(STARTUP)
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'loaders'))
+    import stand_ins
+    names = list(STARTUP_SP if stand_ins.build_of(Path(a.exe).read_bytes()) == 'iw5sp_ship' else STARTUP)
     for m in a.map:
         names += [f'{m}_load', m]
     zones = [Path(a.zones) / f'{n}.ff' for n in names if (Path(a.zones) / f'{n}.ff').exists()]

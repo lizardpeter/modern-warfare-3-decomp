@@ -16,13 +16,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / 'assets'), str(ROOT / 'tools' / 'assets' / 'loaders'), str(ROOT / 'tests' / 'assets')]
-import fastfile  # noqa: E402
 import load  # noqa: E402
 import test_zones  # noqa: E402
 import view  # noqa: E402
 import xanim  # noqa: E402
 
 DEFAULT = ['common_mp', 'mp_seatown']
+DEFAULT_SP = ['so_ied_berlin', 'berlin']   # single player's (test_zones.SP_PINS)
 CALC_PARTS_BYTE, CALC_PARTS_SHORT = 0x1403495F0, 0x14034A7F0
 DELTA_QUAT2, DELTA_QUAT = 0x14034EA00, 0x14034E8E0
 TIMES = (0.0, 0.137, 0.5, 0.731, 0.999)
@@ -38,7 +38,11 @@ class Calc:
 
     def __init__(self, exe):
         import pefile
+        import stand_ins
         from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
+        # the functions at the exe's build's addresses (single player's are multiplayer's code: stand_ins.pair)
+        build = test_zones.build_of(exe)
+        self.fn = {a: stand_ins.pair(build, a) for a in (CALC_PARTS_BYTE, CALC_PARTS_SHORT, DELTA_QUAT2, DELTA_QUAT)}
         pe = pefile.PE(exe, fast_load=True)
         base = pe.OPTIONAL_HEADER.ImageBase
         mu = self.mu = Uc(UC_ARCH_X86, UC_MODE_64)
@@ -108,7 +112,7 @@ class Calc:
         mu.reg_write(UC_X86_REG_XMM1, struct.unpack('<I', struct.pack('<f', t))[0])
         mu.reg_write(UC_X86_REG_R8, rot)
         mu.reg_write(UC_X86_REG_R9, trans)
-        mu.emu_start(DELTA_QUAT if quat else DELTA_QUAT2, self.RET)
+        mu.emu_start(self.fn[DELTA_QUAT if quat else DELTA_QUAT2], self.RET)
         r = struct.unpack('<4f', bytes(mu.mem_read(rot, 16)))
         return list(r if quat else r[:2]), list(struct.unpack('<3f', bytes(mu.mem_read(trans, 12))))
 
@@ -130,7 +134,7 @@ class Calc:
         mu.reg_write(UC_X86_REG_RDX, part_map)
         mu.reg_write(UC_X86_REG_XMM2, struct.unpack('<I', struct.pack('<f', t))[0])
         mu.reg_write(UC_X86_REG_XMM3, struct.unpack('<I', struct.pack('<f', 1.0))[0])
-        mu.emu_start(CALC_PARTS_BYTE if a['numframes'] < 0x100 else CALC_PARTS_SHORT, self.RET)
+        mu.emu_start(self.fn[CALC_PARTS_BYTE if a['numframes'] < 0x100 else CALC_PARTS_SHORT], self.RET)
         raw = bytes(mu.mem_read(out, 0x20 * 256))
         return [struct.unpack_from('<8f', raw, 0x20 * i) for i in range(256)]
 
@@ -141,13 +145,13 @@ def close(a, b):
 
 def main():
     exe, dest = sys.argv[1], Path(sys.argv[2])
-    names = sys.argv[3:] or DEFAULT
+    build = test_zones.build_of(exe)
+    names = sys.argv[3:] or (DEFAULT_SP if build == 'iw5sp_ship' else DEFAULT)
     backing = load.image(exe)
     calc = Calc(exe)
     failed = 0
     for name in names:
-        path = test_zones.fetch(name, dest)
-        _, data = fastfile.read_zone(path.read_bytes(), name)
+        data = test_zones.read(name, dest, build)
         v = view.View(load.ZoneLoad(data, backing).run())
         n = bad = samples = 0
         for aname, h in xanim.anims(v):

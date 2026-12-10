@@ -33,13 +33,11 @@ from xmodel import Reader, unit_vec  # noqa: E402
 WORLD_VERTEX = 0x2C
 
 
-TOKENS = Path(__file__).resolve().parents[2] / 'analysis' / 'iw5mp_ship' / 'assets' / 'tokens.json'
-
-
-def token_names():
-    """Script token -> name (tools/assets/tokens.py)."""
+def token_names(build='iw5mp_ship'):
+    """Script token -> name, the build's own (tools/assets/tokens.py: the two builds' tokens differ)."""
     import json
-    return {int(k): v for k, v in json.loads(TOKENS.read_text()).items()}
+    path = Path(__file__).resolve().parents[2] / 'analysis' / build / 'assets' / 'tokens.json'
+    return {int(k): v for k, v in json.loads(path.read_text()).items()}
 
 
 def parse_entities(text, names=None):
@@ -177,7 +175,7 @@ class Map:
         r = self.r
         n = r.u('MapEnts', 'numEntityChars', h)
         text = r.rd(r.u('MapEnts', 'entityString', h), n).split(b'\0')[0].decode('latin-1')
-        return parse_entities(text)
+        return parse_entities(text, token_names(self.v.build))
 
     def collision(self):
         h = self._header('col_map_mp')

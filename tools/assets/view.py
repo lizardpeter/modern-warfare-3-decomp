@@ -62,6 +62,8 @@ def type_name(t):
 class View:
     def __init__(self, zone, layouts=None):
         self.z, self.L = zone, layouts or Layouts()
+        # the build whose loaders read the zone (load.ZoneLoad.build; zone_emu's stand-ins carry it too)
+        self.build = getattr(zone, 'build', None) or getattr(getattr(zone, 'S', None), 'BUILD', 'iw5mp_ship')
         self.mem = zone.mem
         self.starts = sorted(zone.allocations)
         self.headers = {}             # every header the loaders linked, nested ones included (their pool copies)

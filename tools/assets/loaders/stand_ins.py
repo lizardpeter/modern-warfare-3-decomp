@@ -177,6 +177,20 @@ def build_of(exe_bytes):
     return next((b['id'] for b in cfg['build'] if b.get('exe', {}).get('sha256') == digest), None)
 
 
+def pair(build, va):
+    """Multiplayer's address `va` in another build (analysis/<build>/match/parallel.tsv: the loaders and the
+    functions the readers use, with what they read); multiplayer's own unchanged. An unpaired address is an error."""
+    import csv
+    from pathlib import Path
+    if build == 'iw5mp_ship':
+        return va
+    with open(Path(__file__).resolve().parents[3] / 'analysis' / build / 'match' / 'parallel.tsv') as f:
+        for r in csv.DictReader(f, delimiter='\t'):
+            if int(r['a'], 16) == va:
+                return int(r['b'], 16)
+    raise KeyError(f'{va:X} has no pair in analysis/{build}/match/parallel.tsv')
+
+
 def for_build(build='iw5mp_ship'):
     """This module's names for a build: multiplayer's as written above; another build's addresses through its
     pairing with multiplayer (analysis/<build>/match/parallel.tsv), its translated set from its own target.toml

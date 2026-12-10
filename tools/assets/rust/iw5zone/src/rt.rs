@@ -49,6 +49,8 @@ pub struct Build {
     pub skipped: &'static [u64],
     /// (dvar_t * global, current value) of the dvars load.py gives values, in DVAR_AT order
     pub dvars: &'static [(u64, u64)],
+    /// the wavelet decoder's code tables (image.py `WAVELET_TABLES`: last, first, chroma), at this build's addresses
+    pub wavelet_tables: [u64; 3],
 }
 
 impl Build {
