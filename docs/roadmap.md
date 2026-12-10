@@ -67,9 +67,13 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
   it. The view still comes from one prediction a frame; interpolating between two fixed-tick predictions comes with
   the 5 ms commands below.
 - **Frame-rate-independent simulation**: fixed 5 ms user commands: done, P0033 (B0028), always on (the user's
-  choice: everyone moves as at 200 fps; the frame-rate jump heights go). A 5 ms cgame tick loop for the rest of the
-  cgame's frame-time dependencies (Ghosts P0014-P0017, P0027, P0028) is still open: file each one in
-  `records/bugs.tsv` (`precision`/`limit`) as found. docs/cgame-frame.md maps the frame.
+  choice: everyone moves as at 200 fps; the frame-rate jump heights go). A 5 ms cgame tick loop for the rest of the cgame's frame-time dependencies (Ghosts P0014-P0017, P0027, P0028):
+  started. The viewmodel's movement is on the 5 ms grid (P0040, B0034). Next, each found and filed as it's mapped
+  (docs/cgame-frame.md): the ADS position lerp (CG_UpdateWeaponPositionToADS 14003BF80, cg.frametime),
+  CG_CalculateWeaponMovement_ClientSpecific (14007A390), the view's idle and bob angles
+  (BG_CalculateViewMovement_Angles), the entities' and viewmodel's XAnim, the radar, and whatever else in
+  CG_DrawActiveFrame integrates cg.frametime; then, as Ghosts found, the whole frame as ticks and one presentation
+  pass once enough of CG_DrawActiveFrame is reconstructed.
 - **Prediction window counted in commands** (B0026): done with P0033, 635 ms at any frame rate. (BO2's B0001, "Connection interrupted" counted in commands, doesn't apply: the Store build
   has no `CG_DrawDisconnect`; `net_disconnect` is registered and never drawn.)
 

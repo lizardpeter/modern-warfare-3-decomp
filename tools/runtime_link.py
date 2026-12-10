@@ -50,6 +50,9 @@ CALL_HOOKS = [
     # P0039: the party state member list's read of a member index, kept to the 18 member slots
     CallHook(0xDA5B7, 0x281170, "?MSG_ReadByte@@YAHPEAUmsg_t@@@Z", "Enhanced_ReadPartyMemberIndex",
              "enhanced/client_mp/partyclient.cpp"),
+    # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
+    CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
+             "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 
