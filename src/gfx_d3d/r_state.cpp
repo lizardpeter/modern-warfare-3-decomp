@@ -668,3 +668,96 @@ void R_InitCmdBufState(GfxCmdBufState *state)
 	state->scissorW = 0x1000;
 	state->scissorH = 0x1000;
 }
+
+// Store 1401B8160, 1401B8190, 1401B81C0  gfx_d3d (PC only)
+// Unbind the pixel shader, the vertex declaration or the vertex shader from the device, if there is one, and forget
+// it in gfxCmdBufState (so a shader or declaration about to be released isn't left bound).
+void sub_1401B8160()
+{
+	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+	if (device)
+		device->lpVtbl->SetPixelShader(device, nullptr);
+	gfxCmdBufState.pixelShader = nullptr;
+}
+
+void sub_1401B8190()
+{
+	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+	if (device)
+		device->lpVtbl->SetVertexDeclaration(device, nullptr);
+	gfxCmdBufState.prim.vertexDecl = nullptr;
+}
+
+void sub_1401B81C0()
+{
+	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+	if (device)
+		device->lpVtbl->SetVertexShader(device, nullptr);
+	gfxCmdBufState.vertexShader = nullptr;
+}
+
+// The buffers' Lock and Unlock (IDirect3DVertexBuffer9 and IDirect3DIndexBuffer9 have them in the same slots).
+struct IDirect3DBufferVtbl
+{
+	void *resourceMethods[11];
+	long(__stdcall *Lock)(void *buffer, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+	long(__stdcall *Unlock)(void *buffer);
+};
+
+// Store 1401C2B50  gfx_d3d/r_buffers.cpp (IW4 PC's R_LockIndexBuffer; the linker folded R_LockVertexBuffer into it)
+// A lock that fails is fatal.
+void *R_LockIndexBuffer(void *buffer, int offset, int bytes, int lockFlags)
+{
+	void *data;
+	long hr = (*(IDirect3DBufferVtbl **)buffer)->Lock(buffer, offset, bytes, &data, lockFlags);
+	if (hr < 0)
+		Sys_DirectXFatalError(hr);
+	return data;
+}
+
+// Store 1401C2A40  gfx_d3d/r_buffers.cpp (IW4 PC's R_UnlockIndexBuffer, R_UnlockVertexBuffer folded in)
+void R_UnlockIndexBuffer(void *buffer)
+{
+	(*(IDirect3DBufferVtbl **)buffer)->Unlock(buffer);
+}
+
+// Store 1401FBBE0  gfx_d3d/r_state.cpp (PC: R_SetIndexData)
+// Appends a draw's indices to the dynamic index buffer (from the start of the pool when they don't fit: discarding
+// it, otherwise without overwriting what the GPU may still read), sets it as the index buffer, and returns the first
+// index.
+int R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int triCount)
+{
+	if (data_14419D150->used + triCount * 3 > data_14419D150->total)
+		data_14419D150->used = 0;
+	if (!data_14419D150->used)
+		data_14419D150 = &data_14419D138;
+	GfxDynamicBuffer *ib = data_14419D150;
+	int baseIndex = ib->used;
+	void *buffer = ib->buffer;
+	void *data = R_LockIndexBuffer(buffer, ib->used * 2, triCount * 6, ib->used ? 0x1000 : 0x2000);  // NOOVERWRITE : DISCARD
+	memcpy(data, indices, triCount * 6);
+	R_UnlockIndexBuffer(buffer);
+	if (state->indexBuffer != buffer)
+	{
+		state->indexBuffer = (IDirect3DIndexBuffer9 *)buffer;
+		state->device->lpVtbl->SetIndices(state->device, (IDirect3DIndexBuffer9 *)buffer);
+	}
+	data_14419D150->used += triCount * 3;
+	return baseIndex;
+}
+
+// Store 1401FC640  gfx_d3d/r_state.cpp (PC: R_SetVertexData)
+// Appends vertices to the dynamic vertex buffer (the caller has made room) and returns their byte offset.
+int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, int stride)
+{
+	(void)state;
+	int bytes = vertexCount * stride;
+	GfxDynamicBuffer *vb = data_14419D1A8;
+	int offset = vb->used;
+	void *buffer = vb->buffer;
+	void *dest = R_LockIndexBuffer(buffer, vb->used, bytes, vb->used ? 0x1000 : 0x2000);
+	Com_Memcpy(dest, data, bytes);
+	R_UnlockIndexBuffer(buffer);
+	data_14419D1A8->used = offset + bytes;
+	return offset;
+}

@@ -107,3 +107,10 @@ iw5mp_ship	14010C500	matches	src/database/db_registry.cpp	DB_GetIndexBufferAndBa
 iw5mp_ship	14010C6D0	matches	src/database/db_registry.cpp	DB_GetVertexBufferAndOffset
 iw5mp_ship	1400F4640	matches	src/gfx_d3d/r_xsurface.cpp	XSurfaceGetVert0Size
 iw5mp_ship	1401D6FE0	matches	src/gfx_d3d/r_draw_staticmodel.cpp	sub_1401D6FE0 (static model buffers)
+iw5mp_ship	1401B8160	matches	src/gfx_d3d/r_state.cpp	sub_1401B8160
+iw5mp_ship	1401B8190	matches	src/gfx_d3d/r_state.cpp	sub_1401B8190
+iw5mp_ship	1401B81C0	matches	src/gfx_d3d/r_state.cpp	sub_1401B81C0
+iw5mp_ship	1401C2B50	matches	src/gfx_d3d/r_state.cpp	R_LockIndexBuffer
+iw5mp_ship	1401C2A40	matches	src/gfx_d3d/r_state.cpp	R_UnlockIndexBuffer
+iw5mp_ship	1401FBBE0	matches	src/gfx_d3d/r_state.cpp	R_SetIndexData
+iw5mp_ship	1401FC640	matches	src/gfx_d3d/r_state.cpp	R_SetVertexData

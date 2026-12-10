@@ -412,3 +412,81 @@ def init_state_world(pixel_count, vertex_count):
 
 CASES += [{"name": "R_InitCmdBufState", "ret": "void", "builds": ["iw5mp_ship"],
            "inputs": [{"args": [STATE], "setup": init_state_world(p, v)} for p in (4, 6, 16, 20) for v in (0, 4)]}]
+
+
+# sub_1401B8160/8190/81C0: unbinding through dx.device (or no device) and forgetting it in gfxCmdBufState.
+GLOBAL_STATE = 0x144191090
+
+
+def unbind_world(with_device):
+    def run(w):
+        D.make_device(w)
+        w.write(0x1444326C0, struct.pack("<Q", D.DEVICE if with_device else 0))
+        state = bytearray(0xBE0)
+        struct.pack_into("<Q", state, 0x158, 0xDEC1)
+        struct.pack_into("<QQ", state, 0xBA8, 0x5A5A, 0x7B7B)
+        w.write(GLOBAL_STATE, bytes(state))
+    return run
+
+
+CASES += [{"name": name, "ret": "void", "builds": ["iw5mp_ship"],
+           "inputs": [{"args": [], "setup": unbind_world(d)} for d in (0, 1)]}
+          for name in ("sub_1401B8160", "sub_1401B8190", "sub_1401B81C0")]
+
+
+# R_LockIndexBuffer / R_UnlockIndexBuffer (1401C2B50 / 1401C2A40), R_SetIndexData (1401FBBE0) and R_SetVertexData
+# (1401FC640): fake_d3d9's buffers, the dynamic buffer records in OBJECTS (their use is compared, as are the buffers'
+# contents). Sys_DirectXFatalError is a logging fake.
+DYN = D.OBJECTS + 0x1EC000  # three {used, total, buffer} records: the current index buffer, the pool's first, the vb
+
+
+def fake_fatal(mu):
+    D.log_line(mu, f"Sys_DirectXFatalError {mu.reg_read(UX.UC_X86_REG_RCX) & 0xFFFFFFFF:#x}")
+
+
+def buffers_world(ib_used, ib_total, current_is_pool, vb_used, lock_result=0):
+    cached = rng.randrange(3)  # the prim state's index buffer: none, the current one or the pool's
+
+    def run(w):
+        D.make_device(w)
+        buffers = D.make_buffers(w, 3, lock_result)
+        w.write(DYN, struct.pack("<iiQ", ib_used, ib_total, buffers[0]) + struct.pack("<iiQ", 0x55, 0x4000, buffers[1])
+                + struct.pack("<iiQ", vb_used, 0x8000, buffers[2]))
+        w.write(0x14419D138, struct.pack("<iiQ", 0, 0x4000, buffers[1]))
+        w.write(0x14419D150, struct.pack("<Q", 0x14419D138 if current_is_pool else DYN))
+        w.write(0x14419D1A8, struct.pack("<Q", DYN + 0x20))
+        state = bytearray(0x50)
+        struct.pack_into("<QQ", state, 0, D.DEVICE, (0, buffers[0], buffers[1])[cached])
+        w.write(STATE + 0x110, bytes(state))
+    return run
+
+
+def index_inputs():
+    out = []
+    for used, total, tris in ((0, 0x1000, 4), (0x30, 0x1000, 4), (0xFF0, 0x1000, 8), (0x100, 0x1000, 0x500),
+                              (0x7FE, 0x800, 1), (0, 0x10, 6)):
+        for pool in (0, 1):
+            data = struct.pack(f"<{tris * 3}H", *(rng.randrange(1 << 16) for _ in range(tris * 3)))
+            out.append({"args": [STATE + 0x110, data, tris], "setup": buffers_world(used, total, pool, 0)})
+    return out
+
+
+def vertex_inputs():
+    out = []
+    for used in (0, 0x40, 0x1000):
+        for count, stride in ((1, 0x20), (4, 0x20), (6, 0x14), (32, 0x2C)):
+            data = bytes(rng.randrange(256) for _ in range(count * stride))
+            out.append({"args": [STATE, data, count, stride], "setup": buffers_world(0, 0x1000, 0, used)})
+    return out
+
+
+CASES += [
+    {"name": "R_LockIndexBuffer", "ret": "uint64", "builds": ["iw5mp_ship"], "fakes": {"Sys_DirectXFatalError": fake_fatal},
+     "inputs": [{"args": [D.BUFFERS + 0x40 * b, off, size, flags], "setup": buffers_world(0, 0x1000, 0, 0, result)}
+                for b in (0, 2) for off, size in ((0, 0x10), (0x200, 0x60)) for flags in (0x1000, 0x2000)
+                for result in (0, 0x8876086C)]},
+    {"name": "R_UnlockIndexBuffer", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [D.BUFFERS + 0x40 * b], "setup": buffers_world(0, 0x1000, 0, 0)} for b in range(3)]},
+    {"name": "R_SetIndexData", "ret": "int", "builds": ["iw5mp_ship"], "inputs": index_inputs()},
+    {"name": "R_SetVertexData", "ret": "int", "builds": ["iw5mp_ship"], "inputs": vertex_inputs()},
+]

@@ -88,10 +88,12 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done
    so far: in `src/gfx_d3d/r_state.cpp`, the material state path (`sub_140200340`, `R_ChangeState_0`,
    `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), the state reset
-   (`R_InitCmdBufState`), render target switching (`R_SetRenderTarget`), the viewport (`R_SetViewport`, and
-   `sub_1401FF360`, the viewport update with the PC's `r_scaleViewport`), the depth range, scissor, stream and draw
-   helpers (`R_SetStreamSource`, `sub_140200760` for dynamic meshes, `R_ChangeDepthRange`, `R_HW_SetScissor`,
-   `R_HW_EnableScissor`, `R_HW_EnableScissor2D`, `R_HW_DisableScissor`, `R_DrawIndexedPrimitive`,
+   (`R_InitCmdBufState`) and shader unbinding (`sub_1401B8160`, `sub_1401B8190`, `sub_1401B81C0`), the dynamic index
+   and vertex buffers (`R_SetIndexData`, `R_SetVertexData`, `R_LockIndexBuffer` and `R_UnlockIndexBuffer`, against
+   fake buffers whose locked memory is compared), render target switching (`R_SetRenderTarget`), the viewport
+   (`R_SetViewport`, and `sub_1401FF360`, the viewport update with the PC's `r_scaleViewport`), the depth range,
+   scissor, stream and draw helpers (`R_SetStreamSource`, `sub_140200760` for dynamic meshes, `R_ChangeDepthRange`,
+   `R_HW_SetScissor`, `R_HW_EnableScissor`, `R_HW_EnableScissor2D`, `R_HW_DisableScissor`, `R_DrawIndexedPrimitive`,
    `R_ClearAllStreamSources`, `R_DisableSampler`, the PC's fixed render states `sub_140200660`) and the samplers
    (`R_SetSampler`, `R_SetSamplerState`, `R_HW_SetSamplerState`, `R_HW_ForceSamplerState`); in
    `src/gfx_d3d/r_shade.cpp`, `R_SetPixelShader`, `R_SetVertexShader`, the PC's shader warm-up (`sub_1401BC4A0`,
@@ -102,8 +104,8 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    `R_SetSamplerFromMaterial`; `R_GetCodeMatrix`, `R_UploadWaterTexture` and `R_OverrideGrayscaleImage` are still
    fakes) and the pass setup (`R_SetupPass`, `R_UpdateVertexDecl`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's
    vertex streams (`R_SetStreamsForBspSurface`); in `src/gfx_d3d/r_draw_staticmodel.cpp`, a static model surface's
-   buffers (`sub_1401D6FE0`, with the PC's per-zone vertex and index buffers from `src/database/db_registry.cpp`): 38
-   functions, 120 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
+   buffers (`sub_1401D6FE0`, with the PC's per-zone vertex and index buffers from `src/database/db_registry.cpp`): 42
+   functions, 124 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and

@@ -53,6 +53,9 @@ DEVICE = OBJECTS + 0x1F0000    # the fake device, at a fixed address a case can 
 VTABLE = DEVICE + 0x100
 REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
 STATE = {}
+# Methods' out-parameters: (argument indexes after `this`).
+OUT_ARGS = {"Lock": (2,), "GetBackBuffer": (3,), "GetSurfaceLevel": (1,), "LockRect": (0,),
+            "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,)}
 # Methods taking a structure by pointer: (argument index after `this`, size).
 POINTED = {"SetViewport": (0, 24), "SetScissorRect": (0, 16), "SetTransform": (1, 64), "SetMaterial": (0, 68),
            "SetLight": (1, 104), "SetClipPlane": (1, 16)}
@@ -78,6 +81,11 @@ def _logger(m, name, arity, model):
         this = mu.reg_read(X.UC_X86_REG_RCX)
         who = "dev" if this == STATE.get("device") else f"{this:#x}"
         args = " ".join(f"{_arg(mu, i) & 0xFFFFFFFF:#x}" for i in range(arity))
+        if name in OUT_ARGS:  # where a result goes (often the stack): not compared, only that it was given
+            parts = args.split(" ")
+            for index in OUT_ARGS[name]:
+                parts[index] = "&out" if _arg(mu, index) else "null"
+            args = " ".join(parts)
         if name in POINTED:  # a structure passed by pointer (often on the stack): log its bytes, not its address
             index, size = POINTED[name]
             parts = args.split(" ")
@@ -133,6 +141,45 @@ def log_pointed(name, size):
     def fake(mu):
         log_line(mu, f"{name} [{bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RCX), size)).hex()}]")
     return fake
+
+
+# IDirect3DVertexBuffer9 and IDirect3DIndexBuffer9 share a layout: IDirect3DResource9's methods, then Lock, Unlock
+# and GetDesc.
+BUFFER_METHODS = [("QueryInterface", 2), ("AddRef", 0), ("Release", 0), ("GetDevice", 1), ("SetPrivateData", 4),
+                  ("GetPrivateData", 3), ("FreePrivateData", 1), ("SetPriority", 1), ("GetPriority", 0),
+                  ("PreLoad", 0), ("GetType", 0), ("Lock", 4), ("Unlock", 0), ("GetDesc", 1)]
+BUFFERS = OBJECTS + 0x1F8000       # the fake buffer objects (0x40 bytes each)
+BUFFER_MEMORY = OBJECTS + 0x150000  # their contents, in compared memory (0x8000 bytes each)
+BUFFER_SIZE = 0x8000
+
+
+def make_buffers(w, count, lock_result=0):
+    """`count` fake vertex/index buffers; buffer i is at BUFFERS + 0x40 * i with its contents at
+    BUFFER_MEMORY + BUFFER_SIZE * i. Lock(offset, size, &data, flags) is logged and gives the contents at offset
+    (checked against the size), or fails with lock_result; Unlock is logged. Returns the buffers' addresses."""
+    m = w.m
+    stubs = m.com_stubs("IDirect3DBuffer9", len(BUFFER_METHODS))
+    vtable = BUFFERS - 0x100
+    w.write(vtable, struct.pack(f"<{len(BUFFER_METHODS)}Q", *stubs))
+    out = []
+    for i in range(count):
+        w.write(BUFFERS + 0x40 * i, struct.pack("<Q", vtable) + struct.pack("<I", i) + bytes(0x34))
+        out.append(BUFFERS + 0x40 * i)
+
+    def lock(mu):
+        this = mu.reg_read(X.UC_X86_REG_RCX)
+        index = struct.unpack("<I", bytes(mu.mem_read(this + 8, 4)))[0]
+        offset, size, where = _arg(mu, 0) & 0xFFFFFFFF, _arg(mu, 1) & 0xFFFFFFFF, _arg(mu, 2)
+        assert offset + size <= BUFFER_SIZE, f"Lock past the fake buffer: {offset:#x}+{size:#x}"
+        if lock_result:
+            return lock_result
+        m.program_write(where, struct.pack("<Q", BUFFER_MEMORY + BUFFER_SIZE * index + offset))
+        return 0
+
+    for slot, (name, arity) in enumerate(BUFFER_METHODS):
+        model = lock if name == "Lock" else None
+        m.on_import(f"IDirect3DBuffer9#{slot}", _logger(m, name, arity, model))
+    return out
 
 
 def calls(mu_or_bytes):

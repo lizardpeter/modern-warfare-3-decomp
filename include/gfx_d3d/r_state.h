@@ -426,4 +426,26 @@ void R_SetRenderTarget(GfxCmdBufContext context, int newTargetId);
 extern unsigned int data_144432698;  // pixel samplers the device has (at most 20)
 extern unsigned int data_14443269C;  // vertex samplers the device has (4 with vertex shader 3.0, else 0)
 void R_InitCmdBufState(GfxCmdBufState *state);
+extern GfxCmdBufState gfxCmdBufState;
+void sub_1401B8160();
+void sub_1401B8190();
+void sub_1401B81C0();
+// A dynamic vertex or index buffer (GfxVertexBufferState / GfxIndexBufferState): how much of it this frame has used.
+struct GfxDynamicBuffer
+{
+	int used;
+	int total;
+	void *buffer;  // IDirect3DVertexBuffer9 or IDirect3DIndexBuffer9
+};
+
+extern GfxDynamicBuffer *data_14419D150;  // gfxBuf.dynamicIndexBuffer
+extern GfxDynamicBuffer data_14419D138;   // gfxBuf.dynamicIndexBufferPool[0]
+extern GfxDynamicBuffer *data_14419D1A8;  // gfxBuf.dynamicVertexBuffer
+
+void *R_LockIndexBuffer(void *buffer, int offset, int bytes, int lockFlags);
+void R_UnlockIndexBuffer(void *buffer);
+void Sys_DirectXFatalError(long hr);
+void Com_Memcpy(void *dest, const void *src, long long count);
+int R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int triCount);
+int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, int stride);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);
