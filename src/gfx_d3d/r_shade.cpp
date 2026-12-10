@@ -66,3 +66,23 @@ void R_SetupPassCriticalPixelShaderArgs(GfxCmdBufContext context)
 		R_SetPassPixelShaderStableArguments(context, pass->stableArgCount,
 			&pass->args[pass->perPrimArgCount + pass->perObjArgCount]);
 }
+
+// Store 1401FC430  gfx_d3d/r_shade.cpp:1097
+void R_SetPixelShader(GfxCmdBufState *state, const MaterialPixelShader *pixelShader)
+{
+	if (state->pixelShader == pixelShader)
+		return;
+	IDirect3DDevice9 *device = state->prim.device;
+	device->lpVtbl->SetPixelShader(device, pixelShader ? pixelShader->ps : nullptr);
+	state->pixelShader = pixelShader;
+}
+
+// Store 1401FC6E0  gfx_d3d/r_shade.cpp:1114
+void R_SetVertexShader(GfxCmdBufState *state, const MaterialVertexShader *vertexShader)
+{
+	if (state->vertexShader == vertexShader)
+		return;
+	IDirect3DDevice9 *device = state->prim.device;
+	device->lpVtbl->SetVertexShader(device, vertexShader->vs);
+	state->vertexShader = vertexShader;
+}

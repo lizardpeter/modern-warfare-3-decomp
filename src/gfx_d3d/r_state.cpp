@@ -282,3 +282,52 @@ void R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1)
 		SetRenderState(device, D3DRS_CCW_STENCILFUNC, s_stencilFuncTable[stateBits1 >> 29]);
 	state->activeStateBits[1] = stateBits1;
 }
+
+// Store 140200AC0  gfx_d3d/r_state.cpp:1341
+// Binds an image to a sampler (the high bit of samplerIndex picks a vertex sampler, D3DVERTEXTEXTURESAMPLER0 + n) and
+// sets its sampler states when the state byte or the image's sRGB reads changed and the decoded state differs.
+void R_SetSampler(GfxCmdBufContext context, unsigned int samplerIndex, unsigned char samplerState,
+	const GfxImage *image)
+{
+	GfxCmdBufState *state = context.state;
+	unsigned int index = samplerIndex & 0x7FFFFFFF;
+	bool vertexSampler = samplerIndex >> 31;
+	unsigned int arrayIndex = vertexSampler ? index + 0x10 : index;
+	if (state->samplerImage[arrayIndex] != image)
+	{
+		state->samplerImage[arrayIndex] = image;
+		IDirect3DDevice9 *device = state->prim.device;
+		device->lpVtbl->SetTexture(device, vertexSampler ? index + 0x101 : index, image->texture);
+	}
+	unsigned int srgb = (image->useSrgbReads & 1) << 26;
+	if (state->samplerState[arrayIndex] == samplerState
+		&& (state->decodedSamplerState[arrayIndex] & 0x4000000) == srgb)
+		return;
+	state->samplerState[arrayIndex] = samplerState;
+	unsigned int decoded = ((((samplerState & 0x80) | 0x54) * 2 | (samplerState & 0x40)) * 2 | (samplerState & 0x20)) << 16
+		| s_decodeSamplerFilterState[samplerState & 0x1F] | srgb;
+	unsigned int old = state->decodedSamplerState[arrayIndex];
+	if (old != decoded)
+		state->decodedSamplerState[arrayIndex] = R_HW_SetSamplerState(state->prim.device,
+			vertexSampler ? index + 0x101 : index, decoded, old);
+}
+
+// Store 140200BD0  gfx_d3d/r_state.cpp:1507
+// A sampler's states without an image: forgets the bound image and sets the states when the state byte changed and
+// the decoded state differs (no sRGB reads).
+void R_SetSamplerState(GfxCmdBufState *state, unsigned int samplerIndex, unsigned char samplerState)
+{
+	unsigned int index = samplerIndex & 0x7FFFFFFF;
+	bool vertexSampler = samplerIndex >> 31;
+	unsigned int arrayIndex = vertexSampler ? index + 0x10 : index;
+	state->samplerImage[arrayIndex] = nullptr;
+	if (state->samplerState[arrayIndex] == samplerState)
+		return;
+	state->samplerState[arrayIndex] = samplerState;
+	unsigned int decoded = ((((samplerState & 0x80) | 0x54) * 2 | (samplerState & 0x40)) * 2 | (samplerState & 0x20)) << 16
+		| s_decodeSamplerFilterState[samplerState & 0x1F];
+	unsigned int old = state->decodedSamplerState[arrayIndex];
+	if (old != decoded)
+		state->decodedSamplerState[arrayIndex] = R_HW_SetSamplerState(state->prim.device,
+			vertexSampler ? index + 0x101 : index, decoded, old);
+}

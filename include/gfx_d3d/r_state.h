@@ -122,11 +122,40 @@ inline void R_SetStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 
 	R_SetDoubleStreamSource(state, vb, offset, stride, nullptr, 0, 0);
 }
 
+struct IDirect3DBaseTexture9;
+struct IDirect3DVertexShader9;
+struct IDirect3DPixelShader9;
+
+struct GfxImage
+{
+	IDirect3DBaseTexture9 *texture;  // texture.basemap
+	unsigned char mapType;
+	unsigned char semantic;
+	unsigned char category;
+	bool useSrgbReads;
+};
+static_assert(__builtin_offsetof(GfxImage, useSrgbReads) == 0xB, "GfxImage::useSrgbReads (Store)");
+
+struct MaterialVertexShader
+{
+	const char *name;
+	IDirect3DVertexShader9 *vs;  // prog.vs
+};
+
+struct MaterialPixelShader
+{
+	const char *name;
+	IDirect3DPixelShader9 *ps;  // prog.ps
+};
+
 // The command buffer state, as far as the reconstruction reads it (the Store's x64 offsets; the Xbox 360 reference
 // has the same fields in the same order at its own).
 struct GfxCmdBufState
 {
-	char unknown0[0x110];
+	unsigned char samplerState[20];          // as set, per pixel sampler then vertex sampler (index 16 + n)
+	char unknown14[0x20 - 0x14];
+	unsigned int decodedSamplerState[20];    // as R_HW_SetSamplerState left the device
+	const GfxImage *samplerImage[20];
 	GfxCmdBufPrimState prim;
 	Material *material;
 	char unknown168[0x178 - 0x168];
@@ -136,6 +165,8 @@ struct GfxCmdBufState
 	unsigned char alphaRef;
 	unsigned int refStateBits[2];
 	unsigned int activeStateBits[2];
+	const MaterialPixelShader *pixelShader;
+	const MaterialVertexShader *vertexShader;
 };
 static_assert(__builtin_offsetof(GfxCmdBufState, material) == 0x160, "GfxCmdBufState::material (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, pass) == 0x178, "GfxCmdBufState::pass (Store)");
@@ -146,7 +177,11 @@ struct GfxCmdBufContext
 	GfxCmdBufSourceState *source;
 	GfxCmdBufState *state;
 };
+static_assert(__builtin_offsetof(GfxCmdBufState, decodedSamplerState) == 0x20, "GfxCmdBufState::samplerState (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, samplerImage) == 0x70, "GfxCmdBufState::samplerImage (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, prim) == 0x110, "GfxCmdBufState::prim (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, pixelShader) == 0xBA8, "GfxCmdBufState::pixelShader (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, vertexShader) == 0xBB0, "GfxCmdBufState::vertexShader (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, alphaRef) == 0xB90, "GfxCmdBufState::alphaRef (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, refStateBits) == 0xB94, "GfxCmdBufState::refStateBits (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, activeStateBits) == 0xB9C, "GfxCmdBufState::activeStateBits");
@@ -176,4 +211,11 @@ void R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1);
 void R_SetPassPixelShaderStableArguments(GfxCmdBufContext context, unsigned int argCount,
 	const MaterialShaderArgument *arg);
 void R_SetupPassCriticalPixelShaderArgs(GfxCmdBufContext context);
+extern unsigned int s_decodeSamplerFilterState[32];
+
+void R_SetSampler(GfxCmdBufContext context, unsigned int samplerIndex, unsigned char samplerState,
+	const GfxImage *image);
+void R_SetSamplerState(GfxCmdBufState *state, unsigned int samplerIndex, unsigned char samplerState);
+void R_SetVertexShader(GfxCmdBufState *state, const MaterialVertexShader *vertexShader);
+void R_SetPixelShader(GfxCmdBufState *state, const MaterialPixelShader *pixelShader);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

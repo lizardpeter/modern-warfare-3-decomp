@@ -1,7 +1,8 @@
 """gfx_d3d/r_state.cpp: R_HW_SetFrontStencilOp (Store 140200090), R_HW_SetBackStencilOp (1401FFEC0), sub_140200340
 (the device's render states from a material's two state words), R_HW_SetSamplerState (140200110),
 R_HW_ForceSamplerState (1402018B0), R_HW_SetBlend (1401FFF40), R_ForceSetPolygonOffset (1401FF6E0), R_ChangeState_0
-(1401FE9A0) and R_ChangeState_1 (1401FEBE0). The command buffer state is at STATE in OBJECTS, so its cached state
+(1401FE9A0), R_ChangeState_1 (1401FEBE0), R_SetSampler (140200AC0) and R_SetSamplerState
+(140200BD0). The command buffer state is at STATE in OBJECTS, so its cached state
 words and alpha ref are compared too.
 
 The device is fake_d3d9's: every call it gets is logged with its arguments and compared. R_ForceSetPolygonOffset is a
@@ -152,6 +153,46 @@ def change1_inputs():
     return out
 
 
+DECODE_TABLE = 0x1447FF770
+CONTEXT = D.OBJECTS + 0x1E0000
+DECODE = [rng.randrange(1 << 32) & ~0x4000000 for _ in range(32)]
+
+
+def sampler_setup(cached, image_srgb, same_image):
+    """cached: (byte, decoded) the state holds for the sampler; same_image: the state already has this image."""
+    def run(w):
+        D.make_device(w)
+        w.write(DECODE_TABLE, struct.pack("<32I", *DECODE))
+        image = D.OBJECTS + 0x1D0000
+        w.write(image, struct.pack("<Q", 0x7E570000) + bytes([2, 3, 4, image_srgb]) + bytes(4))
+        state = bytearray(0xBB8)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        for i in range(20):
+            state[i] = cached[0]
+            struct.pack_into("<I", state, 0x20 + 4 * i, cached[1])
+            struct.pack_into("<Q", state, 0x70 + 8 * i, image if same_image else 0x1111)
+        w.write(STATE, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", 0, STATE))
+    return run
+
+
+def decode(byte, srgb):
+    return ((((byte & 0x80) | 0x54) * 2 | (byte & 0x40)) * 2 | (byte & 0x20)) << 16 | DECODE[byte & 0x1F] | (srgb & 1) << 26
+
+
+def set_sampler_inputs():
+    out = []
+    image = D.OBJECTS + 0x1D0000
+    for index in (0, 5, 15, 0x80000000, 0x80000003):
+        for byte in (0, 0x1F, 0x20, 0x40, 0x80, 0xE5, 0xFF):
+            for srgb in (0, 1, 3):
+                for cached in ((byte, decode(byte, srgb)), (byte, decode(byte, srgb ^ 1)), (byte ^ 1, decode(byte, srgb)),
+                               (byte ^ 1, rng.randrange(1 << 32))):
+                    for same in (0, 1):
+                        out.append({"args": [CONTEXT, index, byte, image], "setup": sampler_setup(cached, srgb, same)})
+    return out
+
+
 CASES = [
     {"name": "R_HW_SetFrontStencilOp", "ret": "void", "builds": ["iw5mp_ship"], "inputs": stencil_inputs()},
     {"name": "R_HW_SetBackStencilOp", "ret": "void", "builds": ["iw5mp_ship"], "inputs": stencil_inputs()},
@@ -164,4 +205,10 @@ CASES = [
     {"name": "R_ForceSetPolygonOffset", "ret": "void", "builds": ["iw5mp_ship"], "inputs": offset_inputs()},
     {"name": "R_ChangeState_0", "ret": "void", "builds": ["iw5mp_ship"], "inputs": change0_inputs()},
     {"name": "R_ChangeState_1", "ret": "void", "builds": ["iw5mp_ship"], "inputs": change1_inputs()},
+    {"name": "R_SetSampler", "ret": "void", "builds": ["iw5mp_ship"], "inputs": set_sampler_inputs()},
+    {"name": "R_SetSamplerState", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, index, byte], "setup": sampler_setup(cached, 0, 1)}
+                for index in (0, 15, 0x80000000, 0x80000003) for byte in (0, 0x1F, 0x20, 0x40, 0x80, 0xE5, 0xFF)
+                for cached in ((byte, decode(byte, 0)), (byte ^ 1, decode(byte, 0)), (byte ^ 1, decode(byte, 1)),
+                               (byte ^ 1, rng.randrange(1 << 32)))]},
 ]

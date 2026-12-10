@@ -9,6 +9,9 @@
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
+struct IDirect3DBaseTexture9;
+struct IDirect3DVertexShader9;
+struct IDirect3DPixelShader9;
 struct IDirect3DDevice9Vtbl
 {
 	void *QueryInterface;  // 0
@@ -76,7 +79,7 @@ struct IDirect3DDevice9Vtbl
 	void *SetClipStatus;  // 62
 	void *GetClipStatus;  // 63
 	void *GetTexture;  // 64
-	void *SetTexture;  // 65
+	long(__stdcall *SetTexture)(IDirect3DDevice9 *device, unsigned int stage, IDirect3DBaseTexture9 *texture);  // 65
 	void *GetTextureStageState;  // 66
 	void *SetTextureStageState;  // 67
 	void *GetSamplerState;  // 68
@@ -103,7 +106,7 @@ struct IDirect3DDevice9Vtbl
 	void *SetFVF;  // 89
 	void *GetFVF;  // 90
 	void *CreateVertexShader;  // 91
-	void *SetVertexShader;  // 92
+	long(__stdcall *SetVertexShader)(IDirect3DDevice9 *device, IDirect3DVertexShader9 *shader);  // 92
 	void *GetVertexShader;  // 93
 	long(__stdcall *SetVertexShaderConstantF)(IDirect3DDevice9 *device, unsigned int startRegister, const float *data, unsigned int count);  // 94
 	void *GetVertexShaderConstantF;  // 95
@@ -118,7 +121,7 @@ struct IDirect3DDevice9Vtbl
 	void *SetIndices;  // 104
 	void *GetIndices;  // 105
 	void *CreatePixelShader;  // 106
-	void *SetPixelShader;  // 107
+	long(__stdcall *SetPixelShader)(IDirect3DDevice9 *device, IDirect3DPixelShader9 *shader);  // 107
 	void *GetPixelShader;  // 108
 	long(__stdcall *SetPixelShaderConstantF)(IDirect3DDevice9 *device, unsigned int startRegister, const float *data, unsigned int count);  // 109
 	void *GetPixelShaderConstantF;  // 110
@@ -137,6 +140,9 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetTexture) == 0x208, "IDirect3DDevice9::SetTexture");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexShader) == 0x2E0, "IDirect3DDevice9::SetVertexShader");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShader) == 0x358, "IDirect3DDevice9::SetPixelShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetStreamSource) == 0x320, "IDirect3DDevice9::SetStreamSource");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShaderConstantF) == 0x368, "IDirect3DDevice9::SetPixelShaderConstantF");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetSamplerState) == 0x228, "IDirect3DDevice9::SetSamplerState");

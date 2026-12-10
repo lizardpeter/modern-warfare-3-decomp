@@ -1,5 +1,6 @@
 """gfx_d3d/r_shade.cpp: R_SetPassPixelShaderStableArguments (Store 1401FBD00) and R_SetupPassCriticalPixelShaderArgs
-(1401FC960), the stable pixel shader constants of a material pass.
+(1401FC960), the stable pixel shader constants of a material pass, and R_SetPixelShader (1401FC430) and
+R_SetVertexShader (1401FC6E0).
 
 The device is fake_d3d9's, which logs the values of the registers each SetPixelShaderConstantF sets. The command
 buffer state is in OBJECTS, so its pixel constant cache (+0x390) is compared; the source state, material, constants
@@ -110,4 +111,28 @@ def critical_inputs():
 CASES = [
     {"name": "R_SetPassPixelShaderStableArguments", "ret": "void", "builds": ["iw5mp_ship"], "inputs": stable_inputs()},
     {"name": "R_SetupPassCriticalPixelShaderArgs", "ret": "void", "builds": ["iw5mp_ship"], "inputs": critical_inputs()},
+]
+
+
+SHADERS = D.OBJECTS + 0x1D0000
+
+
+def shader_setup(cached_ps, cached_vs):
+    def run(w):
+        D.make_device(w)
+        w.write(SHADERS, struct.pack("<QQQQ", 0, 0x5A5A0000, 0, 0x7B7B0000))
+        state = bytearray(0xBB8)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        struct.pack_into("<QQ", state, 0xBA8, cached_ps, cached_vs)
+        w.write(STATE, bytes(state))
+    return run
+
+
+CASES += [
+    {"name": "R_SetPixelShader", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, ps], "setup": shader_setup(cached, 0)}
+                for ps in (0, SHADERS) for cached in (0, SHADERS, SHADERS + 16)]},
+    {"name": "R_SetVertexShader", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, vs], "setup": shader_setup(0, cached)}
+                for vs in (SHADERS, SHADERS + 16) for cached in (0, SHADERS, SHADERS + 16)]},
 ]
