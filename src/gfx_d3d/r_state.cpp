@@ -1,9 +1,93 @@
 // gfx_d3d/r_state.cpp: the Store build's code, as far as it is reconstructed.
 #include "gfx_d3d/r_state.h"
+#include "gfx_d3d/r_init.h"
+#include "qcommon/dvar.h"
 
 static inline void SetRenderState(IDirect3DDevice9 *device, unsigned int state, unsigned int value)
 {
 	device->lpVtbl->SetRenderState(device, state, value);
+}
+
+static inline unsigned int FloatBits(float value)
+{
+	unsigned int bits;
+	__builtin_memcpy(&bits, &value, sizeof(bits));
+	return bits;
+}
+
+static inline void SetSamplerState(IDirect3DDevice9 *device, unsigned int sampler, unsigned int type, unsigned int value)
+{
+	device->lpVtbl->SetSamplerState(device, sampler, type, value);
+}
+
+// Store 140200110  gfx_d3d/r_setstate_d3d.h:198
+// Sets the sampler states whose fields differ between the two state words and returns the state the cache should
+// now hold: an anisotropy of 0 or 1 isn't set, so the cache keeps the old one.
+unsigned int R_HW_SetSamplerState(IDirect3DDevice9 *device, unsigned int sampler, unsigned int samplerState,
+	unsigned int oldSamplerState)
+{
+	unsigned int diff = samplerState ^ oldSamplerState;
+	if (diff & 0xF00)
+		SetSamplerState(device, sampler, D3DSAMP_MINFILTER, samplerState >> 8 & 0xF);
+	if (diff & 0xF000)
+		SetSamplerState(device, sampler, D3DSAMP_MAGFILTER, samplerState >> 12 & 0xF);
+	unsigned int result = samplerState;
+	if (diff & 0xFF)
+	{
+		if ((samplerState & 0xFF) < 2)
+			result = (oldSamplerState & 0xFF) | (samplerState & 0xFFFFFF00);
+		else
+			SetSamplerState(device, sampler, D3DSAMP_MAXANISOTROPY, samplerState & 0xFF);
+	}
+	if (diff & 0xF0000)
+		SetSamplerState(device, sampler, D3DSAMP_MIPFILTER, samplerState >> 16 & 0xF);
+	if (diff & 0x3F00000)
+	{
+		if (diff & 0x300000)
+			SetSamplerState(device, sampler, D3DSAMP_ADDRESSU, samplerState >> 20 & 3);
+		if (diff & 0xC00000)
+			SetSamplerState(device, sampler, D3DSAMP_ADDRESSV, samplerState >> 22 & 3);
+		if (diff & 0x3000000)
+			SetSamplerState(device, sampler, D3DSAMP_ADDRESSW, samplerState >> 24 & 3);
+	}
+	if (diff >> 26 & 1)
+		SetSamplerState(device, sampler, D3DSAMP_SRGBTEXTURE, samplerState >> 26 & 1);
+	return result;
+}
+
+// Store 1402018B0  gfx_d3d/r_setstate_d3d.h:289
+// Sets all of a sampler's states regardless of the cache, with the global mip bias; sRGB is left as it is.
+void R_HW_ForceSamplerState(IDirect3DDevice9 *device, unsigned int sampler, unsigned int samplerState)
+{
+	SetSamplerState(device, sampler, D3DSAMP_MINFILTER, samplerState >> 8 & 0xF);
+	SetSamplerState(device, sampler, D3DSAMP_MAGFILTER, samplerState >> 12 & 0xF);
+	if ((samplerState & 0xFF) > 1)
+		SetSamplerState(device, sampler, D3DSAMP_MAXANISOTROPY, samplerState & 0xFF);
+	SetSamplerState(device, sampler, D3DSAMP_MIPFILTER, samplerState >> 16 & 0xF);
+	SetSamplerState(device, sampler, D3DSAMP_MIPMAPLODBIAS, dx.mipBias);
+	SetSamplerState(device, sampler, D3DSAMP_ADDRESSU, samplerState >> 20 & 3);
+	SetSamplerState(device, sampler, D3DSAMP_ADDRESSV, samplerState >> 22 & 3);
+	SetSamplerState(device, sampler, D3DSAMP_ADDRESSW, samplerState >> 24 & 3);
+}
+
+// Store 1401FFF40  gfx_d3d/r_setstate_d3d.h:500
+// Sets the blend states whose fields changed (changedBits), enabling blending first if it was off.
+void R_HW_SetBlend(IDirect3DDevice9 *device, bool blendWasEnabled, unsigned int changedBits, unsigned int stateBits0)
+{
+	if (!blendWasEnabled)
+		SetRenderState(device, D3DRS_ALPHABLENDENABLE, 1);
+	if (changedBits & 0x700)
+		SetRenderState(device, D3DRS_BLENDOP, s_blendOpTable[stateBits0 >> 8 & 7]);
+	if (changedBits & 0xF)
+		SetRenderState(device, D3DRS_SRCBLEND, s_blendTable[stateBits0 & 0xF]);
+	if (changedBits & 0xF0)
+		SetRenderState(device, D3DRS_DESTBLEND, s_blendTable[stateBits0 >> 4 & 0xF]);
+	if (changedBits & 0x7000000)
+		SetRenderState(device, D3DRS_BLENDOPALPHA, s_blendOpTable[stateBits0 >> 24 & 7]);
+	if (changedBits & 0xF0000)
+		SetRenderState(device, D3DRS_SRCBLENDALPHA, s_blendTable[stateBits0 >> 16 & 0xF]);
+	if (changedBits & 0xF00000)
+		SetRenderState(device, D3DRS_DESTBLENDALPHA, s_blendTable[stateBits0 >> 20 & 0xF]);
 }
 
 // Store 140200090  gfx_d3d/r_state.cpp
@@ -63,4 +147,138 @@ void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits)
 	R_HW_SetBackStencilOp(device, bits1 >> 20 & 7, bits1 >> 23 & 7, bits1 >> 26 & 7);
 	SetRenderState(device, D3DRS_STENCILFUNC, s_stencilFuncTable[bits1 >> 17 & 7]);
 	SetRenderState(device, D3DRS_CCW_STENCILFUNC, s_stencilFuncTable[bits1 >> 29]);
+}
+
+// Store 1401FF6E0  gfx_d3d/r_state.cpp:2065
+// The decal polygon offset of the state bits' class (1 or 2; 0 is none). The PC build has no shadow-map class: class
+// 3 sets nothing. Without slope-scaled depth bias the bias is doubled instead.
+void R_ForceSetPolygonOffset(IDirect3DDevice9 *device, unsigned int stateBits1)
+{
+	unsigned int offsetClass = stateBits1 & 0x30;
+	if (offsetClass == 0x30)
+		return;
+	float scale = (float)(offsetClass >> 4);
+	float bias = scale * r_polygonOffsetBias->current.value * r_polygonOffsetBiasMult->current.value * (1.0f / 65536.0f);
+	scale = scale * r_polygonOffsetScale->current.value;
+	if (g_slopeScaleDepthBias)
+		SetRenderState(device, D3DRS_SLOPESCALEDEPTHBIAS, FloatBits(scale));
+	else
+		bias = bias + bias;
+	SetRenderState(device, D3DRS_DEPTHBIAS, FloatBits(bias));
+}
+
+// Store 1401FE9A0  gfx_d3d/r_state.cpp:1055
+// Brings the device's states from the first state word up to date, setting only what changed. Alpha testing keeps
+// the previous alpha function; without blending, the blend fields stay as they were; a blend without separate alpha
+// blends alpha the same way as colour.
+void R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0)
+{
+	unsigned int changed = stateBits0 ^ state->activeStateBits[0];
+	if (!changed && !((stateBits0 ^ state->refStateBits[0]) & 0x7000700))
+		return;
+	IDirect3DDevice9 *device = state->device;
+	if (changed & 0x18000000)
+		SetRenderState(device, D3DRS_COLORWRITEENABLE, ((stateBits0 & 0x8000000) ? 7u : 0u) | (stateBits0 >> 25 & 8));
+	if (changed & 0x800)
+		SetRenderState(state->device, D3DRS_ALPHATESTENABLE, ~(stateBits0 >> 11) & 1);
+	if (stateBits0 & 0x800)
+	{
+		stateBits0 |= state->activeStateBits[0] & 0x3000;
+		changed &= ~0x3000u;
+	}
+	if (changed & 0x3000)
+	{
+		unsigned int func;
+		unsigned char ref;
+		if ((stateBits0 & 0x3000) == 0x1000)
+		{
+			ref = 0;
+			func = 5;  // D3DCMP_GREATER
+		}
+		else
+		{
+			ref = 0x80;
+			func = (stateBits0 & 0x3000) == 0x2000 ? 2u : 7u;  // D3DCMP_LESS, D3DCMP_GREATEREQUAL
+		}
+		IDirect3DDevice9 *alphaDevice = state->device;
+		SetRenderState(alphaDevice, D3DRS_ALPHAFUNC, func);
+		if (state->alphaRef != ref)
+		{
+			SetRenderState(alphaDevice, D3DRS_ALPHAREF, ref);
+			state->alphaRef = ref;
+		}
+	}
+	if (changed & 0xC000)
+		SetRenderState(device, D3DRS_CULLMODE, s_cullTable[stateBits0 >> 14 & 3]);
+	if (changed & 0x80000000)
+		SetRenderState(device, D3DRS_FILLMODE, (~(stateBits0 >> 31) & 1) | 2);
+	if (changed & 0x40000000)
+		SetRenderState(device, D3DRS_SRGBWRITEENABLE, stateBits0 >> 30 & 1);
+	bool blendWasEnabled = (state->refStateBits[0] & 0x700) != 0;
+	if (!(stateBits0 & 0x700))
+	{
+		stateBits0 ^= (stateBits0 ^ state->activeStateBits[0]) & 0x7FF07FF;
+		if (blendWasEnabled)
+			SetRenderState(device, D3DRS_ALPHABLENDENABLE, 0);
+	}
+	else
+	{
+		if (!(stateBits0 & 0x7000000))
+		{
+			stateBits0 = (stateBits0 & 0xF800FFFF) | (stateBits0 & 0x7FF) << 16;
+			changed ^= (changed ^ stateBits0 ^ state->activeStateBits[0]) & 0x7FF0000;
+		}
+		R_HW_SetBlend(device, blendWasEnabled, changed, stateBits0);
+	}
+	state->activeStateBits[0] = stateBits0;
+}
+
+// Store 1401FEBE0  gfx_d3d/r_state.cpp:1195
+// The same for the second state word: depth, polygon offset and stencil. A depth test that's off keeps the previous
+// depth function, stencil off keeps the previous stencil fields, and a one-sided stencil gives the back face the
+// front face's.
+void R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1)
+{
+	unsigned int changed = stateBits1 ^ state->activeStateBits[1];
+	if (!changed)
+		return;
+	IDirect3DDevice9 *device = state->device;
+	if (changed & 1)
+		SetRenderState(device, D3DRS_ZWRITEENABLE, stateBits1 & 1);
+	if (changed & 2)
+		SetRenderState(device, D3DRS_ZENABLE, ~(stateBits1 >> 1) & 1);
+	if (stateBits1 & 2)
+	{
+		stateBits1 |= state->activeStateBits[1] & 0xC;
+		changed &= ~0xCu;
+	}
+	if (changed & 0xC)
+		SetRenderState(device, D3DRS_ZFUNC, s_depthTestTable[stateBits1 >> 2 & 3]);
+	if (changed & 0x30)
+		R_ForceSetPolygonOffset(device, stateBits1);
+	if (!(stateBits1 & 0x40))
+	{
+		if (changed & 0x40)
+			SetRenderState(device, D3DRS_STENCILENABLE, 0);
+		changed = 0;
+		stateBits1 = ((stateBits1 ^ state->activeStateBits[1]) & 0x7F) ^ state->activeStateBits[1];
+	}
+	else if (changed & 0x40)
+	{
+		SetRenderState(device, D3DRS_STENCILENABLE, 1);
+	}
+	if (!(stateBits1 & 0x80))
+	{
+		stateBits1 = (stateBits1 & 0xFFFFF) | (stateBits1 & 0xFFF00) << 12;
+		changed = stateBits1 ^ state->activeStateBits[1];
+	}
+	if (changed & 0x1FF00)
+		R_HW_SetFrontStencilOp(device, stateBits1 >> 8 & 7, stateBits1 >> 11 & 7, stateBits1 >> 14 & 7);
+	if (changed & 0x1FF00000)
+		R_HW_SetBackStencilOp(device, stateBits1 >> 20 & 7, stateBits1 >> 23 & 7, stateBits1 >> 26 & 7);
+	if (changed & 0xE0000)
+		SetRenderState(device, D3DRS_STENCILFUNC, s_stencilFuncTable[stateBits1 >> 17 & 7]);
+	if (changed & 0xE0000000)
+		SetRenderState(device, D3DRS_CCW_STENCILFUNC, s_stencilFuncTable[stateBits1 >> 29]);
+	state->activeStateBits[1] = stateBits1;
 }

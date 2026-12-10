@@ -51,11 +51,14 @@ struct DxGlobals
 	const char *resolutionNameTable[257];
 	const char *refreshRateNameTable[257];
 	char modeText[5120];
+	char unknown3440[0x35C4 - 0x3440];
+	unsigned int mipBias;  // a float's bits, for D3DSAMP_MIPMAPLODBIAS (R_HW_ForceSamplerState)
 };
 static_assert(__builtin_offsetof(DxGlobals, displayModeCount) == 0x2C, "DxGlobals::displayModeCount (Store)");
 static_assert(__builtin_offsetof(DxGlobals, resolutionNameTable) == 0x1030, "DxGlobals::resolutionNameTable");
 static_assert(__builtin_offsetof(DxGlobals, refreshRateNameTable) == 0x1838, "DxGlobals::refreshRateNameTable");
 static_assert(__builtin_offsetof(DxGlobals, modeText) == 0x2040, "DxGlobals::modeText (Store)");
+static_assert(__builtin_offsetof(DxGlobals, mipBias) == 0x35C4, "DxGlobals::mipBias (Store)");
 
 extern DxGlobals dx;
 

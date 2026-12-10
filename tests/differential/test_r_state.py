@@ -1,5 +1,8 @@
-"""gfx_d3d/r_state.cpp: R_HW_SetFrontStencilOp (Store 140200090), R_HW_SetBackStencilOp (1401FFEC0) and sub_140200340,
-the device's render states from a material's two state words.
+"""gfx_d3d/r_state.cpp: R_HW_SetFrontStencilOp (Store 140200090), R_HW_SetBackStencilOp (1401FFEC0), sub_140200340
+(the device's render states from a material's two state words), R_HW_SetSamplerState (140200110),
+R_HW_ForceSamplerState (1402018B0), R_HW_SetBlend (1401FFF40), R_ForceSetPolygonOffset (1401FF6E0), R_ChangeState_0
+(1401FE9A0) and R_ChangeState_1 (1401FEBE0). The command buffer state is at STATE in OBJECTS, so its cached state
+words and alpha ref are compared too.
 
 The device is fake_d3d9's: every call it gets is logged with its arguments and compared. R_ForceSetPolygonOffset is a
 logged fake (its dvars and the slope-scale flag are its own test's business). Inputs: every stencil op triple, and for
@@ -7,6 +10,7 @@ the state words every field at its edges (blend off and on, each blend factor an
 one- and two-sided stencil with each op and function) plus random words.
 """
 import random
+import struct
 
 import fake_d3d9 as D
 
@@ -42,10 +46,122 @@ def state_inputs():
     return out
 
 
+MIP_BIAS = 0x144435C7C  # dx.mipBias
+
+
+def setup_bias(w):
+    D.make_device(w)
+    w.write(MIP_BIAS, (0xBF000000).to_bytes(4, "little"))  # -0.5
+
+
+def sampler_inputs():
+    out = [{"args": [D.DEVICE, 3, 0, 0], "setup": setup}]
+    fields = (0xFF, 0xF00, 0xF000, 0xF0000, 0x300000, 0xC00000, 0x3000000, 0x4000000)
+    for f in fields:
+        for new, old in ((f, 0), (0, f), (f & 0x01010101 | f & 0x4000000, f)):
+            out.append({"args": [D.DEVICE, 5, new, old], "setup": setup})
+    for aniso_new, aniso_old in ((0, 8), (1, 8), (2, 8), (16, 1), (1, 0)):
+        out.append({"args": [D.DEVICE, 1, aniso_new | 0x1200, aniso_old], "setup": setup})
+    out += [{"args": [D.DEVICE, rng.randrange(16), rng.randrange(1 << 32), rng.randrange(1 << 32)], "setup": setup}
+            for _ in range(120)]
+    return out
+
+
+def force_inputs():
+    out = [{"args": [D.DEVICE, s, v], "setup": setup_bias} for s in (0, 15) for v in (0, 1, 2, 0xFFFFFFFF)]
+    return out + [{"args": [D.DEVICE, rng.randrange(16), rng.randrange(1 << 32)], "setup": setup_bias}
+                  for _ in range(60)]
+
+
+def blend_inputs():
+    out = []
+    for enabled in (0, 1):
+        for changed in (0, 0x700, 0xF, 0xF0, 0x7000000, 0xF0000, 0xF00000, 0xFFFFFFFF):
+            out.append({"args": [D.DEVICE, enabled, changed, rng.randrange(1 << 32) & 0xF5FF5FF | 0x100],
+                        "setup": setup})
+    return out + [{"args": [D.DEVICE, rng.randrange(2), rng.randrange(1 << 32),
+                            rng.randrange(1 << 32) & ~0x800 & ~0x8000000 & ~0x6000 & ~0x60000000 | 0x0],
+                   "setup": setup} for _ in range(60)]
+
+
+STATE = D.OBJECTS + 0x180000
+DVARS = {"r_polygonOffsetScale": 0x14442EBC8, "r_polygonOffsetBias": 0x14442EBD0, "r_polygonOffsetBiasMult": 0x14442EBD8}
+SLOPE_SCALE = 0x14442F435
+
+
+def dvar_setup(values, slope):
+    def run(w):
+        D.make_device(w)
+        for (name, va), value in zip(DVARS.items(), values):
+            dvar = w.alloc(bytes(0x10) + struct.pack("<f", value) + bytes(0x40))
+            w.write(va, struct.pack("<Q", dvar))
+        w.write(SLOPE_SCALE, bytes([slope]))
+    return run
+
+
+def offset_inputs():
+    out = []
+    for values in ((-1.0, -1.0, 1.0), (-4.0, -16.0, 0.25), (2.5, 3.0, 7.0), (0.0, 0.0, 0.0)):
+        for slope in (0, 1):
+            for bits in (0, 0x10, 0x20, 0x30, 0xFFFFFFCF, 0xFFFFFFFF):
+                out.append({"args": [D.DEVICE, bits], "setup": dvar_setup(values, slope)})
+    return out
+
+
+def state_setup(active0, active1, ref0, alpha_ref):
+    ref1 = rng.randrange(1 << 32)
+
+    def run(w):
+        dvar_setup((-1.0, -2.0, 1.0), 1)(w)
+        w.write(STATE, bytes(0xBB0))
+        w.write(STATE + 0x110, struct.pack("<Q", D.DEVICE))
+        w.write(STATE + 0xB90, bytes([alpha_ref]))
+        w.write(STATE + 0xB94, struct.pack("<IIII", ref0, ref1, active0, active1))
+    return run
+
+
+def change0_inputs():
+    out = []
+    words = [0, 0x100, 0x800, 0x1000, 0x2000, 0x3000, 0x3800, 0x4000, 0x8000, 0xC000, 0x8000000, 0x10000000,
+             0x40000000, 0x80000000, 0x1000700 | 0x51, 0x0000_0352, 0x7FFFFFF, 0xFFFFFFFF]
+    for new in words:
+        for active in (0, 0x1000, 0x3000 | 0x200 | 0x2000000, 0xFFFFFFFF):
+            for ref in (0, 0x100, 0x7000700):
+                out.append({"args": [STATE, new], "setup": state_setup(active, 0, ref, 0x80)})
+    for _ in range(150):
+        new, active = rng.randrange(1 << 32), rng.randrange(1 << 32)
+        if rng.random() < 0.3:
+            new = active ^ (1 << rng.randrange(32))
+        out.append({"args": [STATE, new], "setup": state_setup(active, 0, rng.randrange(1 << 32),
+                                                               rng.choice((0, 0x80, 0x33)))})
+    return out
+
+
+def change1_inputs():
+    out = []
+    words = [0, 1, 2, 4, 8, 0xC, 0x10, 0x20, 0x30, 0x40, 0x80, 0xC0, 0x40 | 0x1FF00, 0xC0 | 0x1FF00000,
+             0x40 | 0xE0000, 0xC0 | 0xE0000000, 0xFFFFFFFF]
+    for new in words:
+        for active in (0, 0x40, 0xC0 | 0x12345600, 0xFFFFFFFF):
+            out.append({"args": [STATE, new], "setup": state_setup(0, active, 0, 0)})
+    for _ in range(150):
+        new, active = rng.randrange(1 << 32), rng.randrange(1 << 32)
+        if rng.random() < 0.3:
+            new = active ^ (1 << rng.randrange(32))
+        out.append({"args": [STATE, new], "setup": state_setup(0, active, 0, 0)})
+    return out
+
+
 CASES = [
     {"name": "R_HW_SetFrontStencilOp", "ret": "void", "builds": ["iw5mp_ship"], "inputs": stencil_inputs()},
     {"name": "R_HW_SetBackStencilOp", "ret": "void", "builds": ["iw5mp_ship"], "inputs": stencil_inputs()},
     {"name": "sub_140200340", "ret": "void", "builds": ["iw5mp_ship"], "inputs": state_inputs(),
      "fakes": {"R_ForceSetPolygonOffset": lambda mu: None},
      "observe": {"R_ForceSetPolygonOffset": "xi"}},
+    {"name": "R_HW_SetSamplerState", "ret": "uint", "builds": ["iw5mp_ship"], "inputs": sampler_inputs()},
+    {"name": "R_HW_ForceSamplerState", "ret": "void", "builds": ["iw5mp_ship"], "inputs": force_inputs()},
+    {"name": "R_HW_SetBlend", "ret": "void", "builds": ["iw5mp_ship"], "inputs": blend_inputs()},
+    {"name": "R_ForceSetPolygonOffset", "ret": "void", "builds": ["iw5mp_ship"], "inputs": offset_inputs()},
+    {"name": "R_ChangeState_0", "ret": "void", "builds": ["iw5mp_ship"], "inputs": change0_inputs()},
+    {"name": "R_ChangeState_1", "ret": "void", "builds": ["iw5mp_ship"], "inputs": change1_inputs()},
 ]

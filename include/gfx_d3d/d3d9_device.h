@@ -79,7 +79,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetTextureStageState;  // 66
 	void *SetTextureStageState;  // 67
 	void *GetSamplerState;  // 68
-	void *SetSamplerState;  // 69
+	long(__stdcall *SetSamplerState)(IDirect3DDevice9 *device, unsigned int sampler, unsigned int type, unsigned int value);  // 69
 	void *ValidateDevice;  // 70
 	void *SetPaletteEntries;  // 71
 	void *GetPaletteEntries;  // 72
@@ -136,6 +136,7 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetSamplerState) == 0x228, "IDirect3DDevice9::SetSamplerState");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderState) == 0x1C8, "IDirect3DDevice9::SetRenderState");
 static_assert(sizeof(IDirect3DDevice9Vtbl) == 119 * 8, "IDirect3DDevice9's vtable");
 
@@ -173,4 +174,18 @@ enum
 	D3DRS_SRCBLENDALPHA = 207,
 	D3DRS_DESTBLENDALPHA = 208,
 	D3DRS_BLENDOPALPHA = 209,
+};
+
+// D3DSAMPLERSTATETYPE
+enum
+{
+	D3DSAMP_ADDRESSU = 1,
+	D3DSAMP_ADDRESSV = 2,
+	D3DSAMP_ADDRESSW = 3,
+	D3DSAMP_MAGFILTER = 5,
+	D3DSAMP_MINFILTER = 6,
+	D3DSAMP_MIPFILTER = 7,
+	D3DSAMP_MIPMAPLODBIAS = 8,
+	D3DSAMP_MAXANISOTROPY = 10,
+	D3DSAMP_SRGBTEXTURE = 11,
 };

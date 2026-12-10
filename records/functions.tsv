@@ -62,3 +62,9 @@ iw5mp_ship	1400DB5E0	matches	src/client_mp/partyclient.cpp	PartyClient_PreParseP
 iw5mp_ship	140200090	matches	src/gfx_d3d/r_state.cpp	R_HW_SetFrontStencilOp
 iw5mp_ship	1401FFEC0	matches	src/gfx_d3d/r_state.cpp	R_HW_SetBackStencilOp
 iw5mp_ship	140200340	matches	src/gfx_d3d/r_state.cpp	sub_140200340 (material state bits to render states)
+iw5mp_ship	140200110	matches	src/gfx_d3d/r_state.cpp	R_HW_SetSamplerState
+iw5mp_ship	1402018B0	matches	src/gfx_d3d/r_state.cpp	R_HW_ForceSamplerState
+iw5mp_ship	1401FFF40	matches	src/gfx_d3d/r_state.cpp	R_HW_SetBlend
+iw5mp_ship	1401FF6E0	matches	src/gfx_d3d/r_state.cpp	R_ForceSetPolygonOffset
+iw5mp_ship	1401FE9A0	matches	src/gfx_d3d/r_state.cpp	R_ChangeState_0
+iw5mp_ship	1401FEBE0	matches	src/gfx_d3d/r_state.cpp	R_ChangeState_1
