@@ -80,6 +80,13 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    functions, the other ~75 that hold D3D9 objects, and the structures they share (the command buffer state with its
    device at +0x110, images, vertex declarations, techniques and their shaders, the state cache). Roughly 250-350
    functions with their callers' interfaces, tested differentially like everything else.
+
+   How it is tested: `tests/differential/fake_d3d9.py` is a fake `IDirect3DDevice9` whose 119 vtable slots are harness
+   stubs (`Machine.com_stubs`); every call is logged with its arguments into compared memory, so a reconstruction
+   matches only when it makes the same device calls, in the same order, with the same values. The interface is
+   `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done so far: the material state-bits
+   path (`sub_140200340` with `R_HW_SetFrontStencilOp` and `R_HW_SetBackStencilOp`, `src/gfx_d3d/r_state.cpp`):
+   3 functions, 23 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and

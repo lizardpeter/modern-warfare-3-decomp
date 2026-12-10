@@ -59,3 +59,6 @@ iw5mp_ship	1400C9230	matches	src/client_mp/cl_input.cpp	CL_Input
 iw5mp_ship	1402F2B10	matches	src/ui/ui_shared.cpp	UI_ReplaceDirective
 iw5mp_ship	1400A7640	matches	src/cgame_mp/cg_servercmds_mp.cpp	CG_ParseCodInfo
 iw5mp_ship	1400DB5E0	matches	src/client_mp/partyclient.cpp	PartyClient_PreParsePartyState
+iw5mp_ship	140200090	matches	src/gfx_d3d/r_state.cpp	R_HW_SetFrontStencilOp
+iw5mp_ship	1401FFEC0	matches	src/gfx_d3d/r_state.cpp	R_HW_SetBackStencilOp
+iw5mp_ship	140200340	matches	src/gfx_d3d/r_state.cpp	sub_140200340 (material state bits to render states)

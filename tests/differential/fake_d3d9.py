@@ -1,0 +1,93 @@
+"""A fake IDirect3DDevice9 for the differential tests of the Direct3D boundary (docs/vulkan.md).
+
+make_device(w) builds a device at DEVICE (a fixed address in OBJECTS, so a case can pass it as an argument) whose
+vtable slots are the harness's COM stubs
+(Machine.com_stubs): every method the code under test calls is logged, in call order, as a text line with its integer
+arguments (as many as the method takes; float arguments travel as their bits, as Direct3D 9's DWORD states do), into
+LOG in the OBJECTS region, which the harness compares between the original and the reconstruction. The `this` pointer
+is logged as `dev` when it is the fake device. Every method returns S_OK unless the test gives a model for it.
+"""
+import struct
+
+from unicorn import x86_const as X
+
+from harness import OBJECTS
+
+METHODS = [("QueryInterface", 2), ("AddRef", 0), ("Release", 0), ("TestCooperativeLevel", 0),
+    ("GetAvailableTextureMem", 0), ("EvictManagedResources", 0), ("GetDirect3D", 1), ("GetDeviceCaps", 1),
+    ("GetDisplayMode", 2), ("GetCreationParameters", 1), ("SetCursorProperties", 3), ("SetCursorPosition", 3),
+    ("ShowCursor", 1), ("CreateAdditionalSwapChain", 2), ("GetSwapChain", 2), ("GetNumberOfSwapChains", 0),
+    ("Reset", 1), ("Present", 4), ("GetBackBuffer", 4), ("GetRasterStatus", 2), ("SetDialogBoxMode", 1),
+    ("SetGammaRamp", 3), ("GetGammaRamp", 2), ("CreateTexture", 8), ("CreateVolumeTexture", 9),
+    ("CreateCubeTexture", 7), ("CreateVertexBuffer", 6), ("CreateIndexBuffer", 6), ("CreateRenderTarget", 8),
+    ("CreateDepthStencilSurface", 8), ("UpdateSurface", 4), ("UpdateTexture", 2), ("GetRenderTargetData", 2),
+    ("GetFrontBufferData", 2), ("StretchRect", 5), ("ColorFill", 3), ("CreateOffscreenPlainSurface", 6),
+    ("SetRenderTarget", 2), ("GetRenderTarget", 2), ("SetDepthStencilSurface", 1), ("GetDepthStencilSurface", 1),
+    ("BeginScene", 0), ("EndScene", 0), ("Clear", 6), ("SetTransform", 2), ("GetTransform", 2),
+    ("MultiplyTransform", 2), ("SetViewport", 1), ("GetViewport", 1), ("SetMaterial", 1), ("GetMaterial", 1),
+    ("SetLight", 2), ("GetLight", 2), ("LightEnable", 2), ("GetLightEnable", 2), ("SetClipPlane", 2),
+    ("GetClipPlane", 2), ("SetRenderState", 2), ("GetRenderState", 2), ("CreateStateBlock", 2),
+    ("BeginStateBlock", 0), ("EndStateBlock", 1), ("SetClipStatus", 1), ("GetClipStatus", 1), ("GetTexture", 2),
+    ("SetTexture", 2), ("GetTextureStageState", 3), ("SetTextureStageState", 3), ("GetSamplerState", 3),
+    ("SetSamplerState", 3), ("ValidateDevice", 1), ("SetPaletteEntries", 2), ("GetPaletteEntries", 2),
+    ("SetCurrentTexturePalette", 1), ("GetCurrentTexturePalette", 1), ("SetScissorRect", 1), ("GetScissorRect", 1),
+    ("SetSoftwareVertexProcessing", 1), ("GetSoftwareVertexProcessing", 0), ("SetNPatchMode", 1),
+    ("GetNPatchMode", 0), ("DrawPrimitive", 3), ("DrawIndexedPrimitive", 6), ("DrawPrimitiveUP", 4),
+    ("DrawIndexedPrimitiveUP", 8), ("ProcessVertices", 6), ("CreateVertexDeclaration", 2),
+    ("SetVertexDeclaration", 1), ("GetVertexDeclaration", 1), ("SetFVF", 1), ("GetFVF", 1),
+    ("CreateVertexShader", 2), ("SetVertexShader", 1), ("GetVertexShader", 1), ("SetVertexShaderConstantF", 3),
+    ("GetVertexShaderConstantF", 3), ("SetVertexShaderConstantI", 3), ("GetVertexShaderConstantI", 3),
+    ("SetVertexShaderConstantB", 3), ("GetVertexShaderConstantB", 3), ("SetStreamSource", 4),
+    ("GetStreamSource", 4), ("SetStreamSourceFreq", 2), ("GetStreamSourceFreq", 2), ("SetIndices", 1),
+    ("GetIndices", 1), ("CreatePixelShader", 2), ("SetPixelShader", 1), ("GetPixelShader", 1),
+    ("SetPixelShaderConstantF", 3), ("GetPixelShaderConstantF", 3), ("SetPixelShaderConstantI", 3),
+    ("GetPixelShaderConstantI", 3), ("SetPixelShaderConstantB", 3), ("GetPixelShaderConstantB", 3),
+    ("DrawRectPatch", 3), ("DrawTriPatch", 3), ("DeletePatch", 1), ("CreateQuery", 2)]
+assert len(METHODS) == 119 and METHODS[57][0] == "SetRenderState"
+LOG = OBJECTS + 0x100000
+LOG_SIZE = 0x40000
+DEVICE = OBJECTS + 0x1F0000    # the fake device, at a fixed address a case can pass as an argument
+VTABLE = DEVICE + 0x100
+REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
+STATE = {}
+
+
+def _arg(mu, i):
+    """Argument i after `this` (0-based): RDX, R8, R9, then the stack."""
+    if i < 3:
+        return mu.reg_read(REGS[i])
+    return struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 8 * (i + 2), 8)))[0]
+
+
+def _logger(m, name, arity, model):
+    def run(mu):
+        this = mu.reg_read(X.UC_X86_REG_RCX)
+        who = "dev" if this == STATE.get("device") else f"{this:#x}"
+        args = " ".join(f"{_arg(mu, i) & 0xFFFFFFFF:#x}" for i in range(arity))
+        line = f"{who}.{name} {args}\n".encode()
+        used = struct.unpack("<I", bytes(mu.mem_read(LOG, 4)))[0]
+        assert used + len(line) < LOG_SIZE, "fake device log full"
+        m.program_write(LOG + 4 + used, line)
+        m.program_write(LOG, struct.pack("<I", used + len(line)))
+        mu.reg_write(X.UC_X86_REG_RAX, (model(mu) if model else 0) & 0xFFFFFFFFFFFFFFFF)
+    return run
+
+
+def make_device(w, models=None):
+    """The fake device's address; models: {method name: fn(mu) -> HRESULT} for methods that must answer."""
+    m = w.m
+    stubs = m.com_stubs("IDirect3DDevice9", len(METHODS))
+    w.write(VTABLE, struct.pack(f"<{len(METHODS)}Q", *stubs))
+    w.write(DEVICE, struct.pack("<Q", VTABLE) + bytes(56))
+    device = STATE["device"] = DEVICE
+    w.write(LOG, bytes(4))
+    for slot, (name, arity) in enumerate(METHODS):
+        m.on_import(f"IDirect3DDevice9#{slot}", _logger(m, name, arity, (models or {}).get(name)))
+    return device
+
+
+def calls(mu_or_bytes):
+    """The logged lines (for enhanced tests that read the log after a call)."""
+    data = mu_or_bytes
+    used = struct.unpack_from("<I", data, 0)[0]
+    return data[4:4 + used].decode().splitlines()

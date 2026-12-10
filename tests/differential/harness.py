@@ -439,6 +439,23 @@ class Machine:
             self._stub_by_name = {n.lower(): a - 2 for a, n in self._stub_names.items()}
         return self._stub_by_name.get(name.lower())
 
+    def com_stubs(self, interface, count):
+        """Entry addresses of `count` stubs named "<interface>#<slot>", one per vtable slot of a fake COM object (the
+        test builds the vtable from them). Each runs the model on_import("<interface>#<slot>", fn) gives it, or faults
+        naming the slot when there is none: a test sees every method the code under test calls. Made once a machine."""
+        cache = self.__dict__.setdefault("_com_stub_tables", {})
+        if interface not in cache:
+            out = []
+            for slot in range(count):
+                stub = STUBS + 0x10 * len(self._stub_names)
+                assert stub + 0x10 <= FLOAT_RESULT_STUB, "out of import stubs"
+                self._stub_names[stub + 2] = f"{interface}#{slot}"
+                self.mu.mem_write(stub, b"\x31\xc0\xc3")
+                out.append(stub)
+            self.__dict__.pop("_stub_by_name", None)
+            cache[interface] = out
+        return cache[interface]
+
     def on_import(self, name, fn, nargs=0):
         """fn(mu) runs when import `name` is called; it may set the result register. On x86 nargs is the number of
         argument dwords the (stdcall) import pops; give 0 for a cdecl import."""
