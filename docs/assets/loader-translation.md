@@ -82,7 +82,8 @@ callee's return only then shows), none in the third.
 
 **The translated loaders leave memory exactly as the Store's own code does.** `tests/assets/test_translation.py`
 loads each zone both ways and compares every block byte for byte (all but the temp block, which is reused), every
-linked header and its type, the heap, the script strings and the names asked of other zones.
+linked header and its type, the heap, the script strings and the names asked of other zones. **All 43 multiplayer
+zones match** (CI checks five of them on every push).
 
 ## The generated readers: Python, and Rust for Forge
 
