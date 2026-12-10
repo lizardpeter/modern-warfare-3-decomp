@@ -572,3 +572,58 @@ void sub_140200760(GfxCmdBufState *state, const GfxMeshData *mesh)
 {
 	R_SetStreamSourceInline(&state->prim, mesh->vbBuffer, 0, mesh->vertSize);
 }
+
+// Store 1402008D0  gfx_d3d/r_state.cpp:1875
+// Switches render targets: sRGB writes off, the target's image unbound from every sampler (R_UnbindImage), the colour
+// surface (with a full viewport and the depth range reset) and the depth-stencil surface each set when they change,
+// and the view left for the next draw to set up.
+void R_SetRenderTarget(GfxCmdBufContext context, int newTargetId)
+{
+	GfxCmdBufState *state = context.state;
+	if (newTargetId == state->renderTargetId)
+		return;
+	if (state->activeStateBits[0] >> 30 & 1)
+	{
+		state->refStateBits[0] &= 0xBFFFFFFF;
+		state->activeStateBits[0] &= 0xBFFFFFFF;
+		SetRenderState(state->prim.device, D3DRS_SRGBWRITEENABLE, 0);
+	}
+	const GfxImage *image = gfxRenderTargets[newTargetId].image;
+	if (image)
+	{
+		for (unsigned int samplerIndex = 0; samplerIndex < 20; ++samplerIndex)
+		{
+			if (state->samplerImage[samplerIndex] == image)
+			{
+				state->prim.device->lpVtbl->SetTexture(state->prim.device,
+					samplerIndex < 16 ? samplerIndex : samplerIndex + 0xF1, nullptr);
+				state->samplerImage[samplerIndex] = nullptr;
+			}
+		}
+	}
+	int oldTargetId = state->renderTargetId;
+	IDirect3DDevice9 *device = state->prim.device;
+	const GfxRenderTarget *target = &gfxRenderTargets[newTargetId];
+	bool setDepth = false;
+	if (oldTargetId == 16 || gfxRenderTargets[oldTargetId].color != target->color)
+	{
+		device->lpVtbl->SetRenderTarget(device, 0, target->color);
+		oldTargetId = state->renderTargetId;
+		state->viewport.x = 0;
+		state->viewport.y = 0;
+		state->viewport.width = target->width;
+		state->viewport.height = target->height;
+		state->depthRangeType = -1;
+		state->depthRangeNear = 0.0f;
+		state->depthRangeFar = 1.0f;
+		if (oldTargetId == 16)
+			setDepth = true;
+	}
+	if (!setDepth && gfxRenderTargets[oldTargetId].depthStencil != target->depthStencil)
+		setDepth = true;
+	if (setDepth)
+		device->lpVtbl->SetDepthStencilSurface(device, target->depthStencil);
+	state->renderTargetId = newTargetId;
+	context.source->viewMode = 0;
+	context.source->viewportIsDirty = true;
+}

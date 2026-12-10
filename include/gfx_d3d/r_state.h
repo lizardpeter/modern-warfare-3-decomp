@@ -301,6 +301,7 @@ struct GfxCmdBufState
 	int scissorW;
 	int scissorH;
 	GfxViewport viewport;
+	int renderTargetId;  // GfxRenderTargetId; 16 is none
 };
 static_assert(__builtin_offsetof(GfxCmdBufState, material) == 0x160, "GfxCmdBufState::material (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, pass) == 0x178, "GfxCmdBufState::pass (Store)");
@@ -323,6 +324,19 @@ static_assert(__builtin_offsetof(GfxCmdBufState, vertexShader) == 0xBB0, "GfxCmd
 static_assert(__builtin_offsetof(GfxCmdBufState, depthRangeType) == 0x184, "GfxCmdBufState::depthRangeType (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, scissorX) == 0xBB8, "GfxCmdBufState::scissorX (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, viewport) == 0xBC8, "GfxCmdBufState::viewport (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, renderTargetId) == 0xBD8, "GfxCmdBufState::renderTargetId (Store)");
+
+struct IDirect3DSurface9;
+struct GfxRenderTarget
+{
+	const GfxImage *image;
+	IDirect3DSurface9 *color;         // surface.color
+	IDirect3DSurface9 *depthStencil;  // surface.depthStencil
+	unsigned int width;
+	unsigned int height;
+};
+static_assert(sizeof(GfxRenderTarget) == 0x20, "GfxRenderTarget (Store)");
+extern GfxRenderTarget gfxRenderTargets[];
 static_assert(__builtin_offsetof(GfxCmdBufState, alphaRef) == 0xB90, "GfxCmdBufState::alphaRef (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, refStateBits) == 0xB94, "GfxCmdBufState::refStateBits (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, activeStateBits) == 0xB9C, "GfxCmdBufState::activeStateBits");
@@ -407,4 +421,5 @@ void R_UpdateVertexDecl(GfxCmdBufState *state);
 void R_SetupPass(GfxCmdBufContext context, unsigned int passIndex);
 struct GfxCmdBufState;
 void sub_140200760(GfxCmdBufState *state, const GfxMeshData *mesh);
+void R_SetRenderTarget(GfxCmdBufContext context, int newTargetId);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

@@ -99,3 +99,4 @@ iw5mp_ship	1402010F0	matches	src/gfx_d3d/r_state.cpp	R_SetViewport
 iw5mp_ship	1401FF360	matches	src/gfx_d3d/r_state.cpp	sub_1401FF360 (R_Set3D and viewport update)
 iw5mp_ship	1401BA5A0	matches	src/gfx_d3d/r_state.cpp	R_SetStreamSource
 iw5mp_ship	140200760	matches	src/gfx_d3d/r_state.cpp	sub_140200760 (mesh streams)
+iw5mp_ship	1402008D0	matches	src/gfx_d3d/r_state.cpp	R_SetRenderTarget

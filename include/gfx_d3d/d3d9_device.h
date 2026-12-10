@@ -11,6 +11,7 @@
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
+struct IDirect3DSurface9;
 
 struct D3DVIEWPORT9
 {
@@ -64,9 +65,9 @@ struct IDirect3DDevice9Vtbl
 	void *StretchRect;  // 34
 	void *ColorFill;  // 35
 	void *CreateOffscreenPlainSurface;  // 36
-	void *SetRenderTarget;  // 37
+	long(__stdcall *SetRenderTarget)(IDirect3DDevice9 *device, unsigned int index, IDirect3DSurface9 *surface);  // 37
 	void *GetRenderTarget;  // 38
-	void *SetDepthStencilSurface;  // 39
+	long(__stdcall *SetDepthStencilSurface)(IDirect3DDevice9 *device, IDirect3DSurface9 *surface);  // 39
 	void *GetDepthStencilSurface;  // 40
 	void *BeginScene;  // 41
 	void *EndScene;  // 42
@@ -153,6 +154,8 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderTarget) == 0x128, "IDirect3DDevice9::SetRenderTarget");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetDepthStencilSurface) == 0x138, "IDirect3DDevice9::SetDepthStencilSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetScissorRect) == 0x258, "IDirect3DDevice9::SetScissorRect");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawIndexedPrimitive) == 0x290, "IDirect3DDevice9::DrawIndexedPrimitive");

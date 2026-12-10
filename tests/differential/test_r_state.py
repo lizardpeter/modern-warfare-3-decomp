@@ -344,3 +344,48 @@ CASES += [
                  "setup": plain_state(streams_fields(c["s0"], c["s1"]))}
                 for c, vb, offset, stride in stream_cases()]},
 ]
+
+
+# R_SetRenderTarget (1402008D0): gfxRenderTargets filled with targets that share colour or depth surfaces in places,
+# some with an image bound to samplers in the state.
+RENDER_TARGETS = 0x144760E00
+
+
+def render_target_world(targets, old_id, active_bits, bound):
+    def run(w):
+        D.make_device(w)
+        table = b""
+        for i, (image, color, depth) in enumerate(targets):
+            table += struct.pack("<QQQII", image, color, depth, 640 + i, 480 + i)
+        w.write(RENDER_TARGETS, table)
+        source = bytearray(0x1830)
+        struct.pack_into("<i", source, 0x17C0, 1)
+        w.write(SOURCE, bytes(source))
+        state = bytearray(0xBE0)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        struct.pack_into("<iff", state, 0x184, 0, 0.015625, 1.0)
+        struct.pack_into("<IIII", state, 0xB94, active_bits ^ 0x55, 0x77, active_bits, 0x99)
+        struct.pack_into("<20Q", state, 0x70, *bound)
+        struct.pack_into("<4i", state, 0xBC8, 5, 6, 7, 8)
+        struct.pack_into("<i", state, 0xBD8, old_id)
+        w.write(STATE, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", SOURCE, STATE))
+    return run
+
+
+def render_target_inputs():
+    out = []
+    for _ in range(120):
+        colors = [0xC0100000 + rng.randrange(6) for _ in range(20)]
+        depths = [rng.choice((0, 0xD0100000 + rng.randrange(4))) for _ in range(20)]
+        images = [rng.choice((0, 0x1A000000 + i)) for i in range(20)]
+        targets = list(zip(images, colors, depths))
+        new_id = rng.randrange(16)
+        old_id = rng.choice((16, new_id, rng.randrange(16)))
+        bound = [rng.choice((0, images[new_id], 0x1B000000 + k)) for k in range(20)]
+        bits = rng.randrange(1 << 32)
+        out.append({"args": [CONTEXT, new_id], "setup": render_target_world(targets, old_id, bits, bound)})
+    return out
+
+
+CASES += [{"name": "R_SetRenderTarget", "ret": "void", "builds": ["iw5mp_ship"], "inputs": render_target_inputs()}]
