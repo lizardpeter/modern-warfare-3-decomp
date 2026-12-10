@@ -68,3 +68,5 @@ iw5mp_ship	1401FFF40	matches	src/gfx_d3d/r_state.cpp	R_HW_SetBlend
 iw5mp_ship	1401FF6E0	matches	src/gfx_d3d/r_state.cpp	R_ForceSetPolygonOffset
 iw5mp_ship	1401FE9A0	matches	src/gfx_d3d/r_state.cpp	R_ChangeState_0
 iw5mp_ship	1401FEBE0	matches	src/gfx_d3d/r_state.cpp	R_ChangeState_1
+iw5mp_ship	1401FBD00	matches	src/gfx_d3d/r_shade.cpp	R_SetPassPixelShaderStableArguments
+iw5mp_ship	1401FC960	matches	src/gfx_d3d/r_shade.cpp	R_SetupPassCriticalPixelShaderArgs

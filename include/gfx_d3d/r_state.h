@@ -5,16 +5,99 @@
 
 struct dvar_t;
 
+// A material's named constant (MaterialConstantDef) and a shader argument's routing (MaterialShaderArgument).
+struct MaterialConstantDef
+{
+	unsigned int nameHash;
+	char name[12];
+	float literal[4];
+};
+static_assert(sizeof(MaterialConstantDef) == 0x20, "MaterialConstantDef (Store)");
+
+enum MaterialShaderArgumentType
+{
+	MTL_ARG_MATERIAL_VERTEX_CONST = 0,
+	MTL_ARG_LITERAL_VERTEX_CONST = 1,
+	MTL_ARG_MATERIAL_VERTEX_SAMPLER = 2,
+	MTL_ARG_MATERIAL_PIXEL_SAMPLER = 3,
+	MTL_ARG_CODE_VERTEX_CONST = 4,
+	MTL_ARG_CODE_PIXEL_SAMPLER = 5,
+	MTL_ARG_CODE_PIXEL_CONST = 6,
+	MTL_ARG_MATERIAL_PIXEL_CONST = 7,
+	MTL_ARG_LITERAL_PIXEL_CONST = 8,
+};
+
+struct MaterialArgumentCodeConst
+{
+	unsigned short index;
+	unsigned char firstRow;
+	unsigned char rowCount;
+};
+
+struct MaterialShaderArgument
+{
+	unsigned short type;
+	unsigned short dest;
+	union
+	{
+		const float *literalConst;
+		MaterialArgumentCodeConst codeConst;
+		unsigned int nameHash;
+	} u;
+};
+static_assert(sizeof(MaterialShaderArgument) == 0x10, "MaterialShaderArgument (Store)");
+
+struct Material
+{
+	char unknown0[0x70];
+	MaterialConstantDef *constantTable;
+};
+
+struct MaterialPass
+{
+	char unknown0[0x18];
+	unsigned char perPrimArgCount;
+	unsigned char perObjArgCount;
+	unsigned char stableArgCount;
+	char unknown1B[0x20 - 0x1B];
+	MaterialShaderArgument *args;
+};
+static_assert(__builtin_offsetof(MaterialPass, args) == 0x20, "MaterialPass::args (Store)");
+
+// The code constants and their versions, as far as read (GfxCmdBufSourceState).
+struct GfxCmdBufSourceState
+{
+	char unknown0[0xE00];
+	float consts[0x52][4];  // input.consts
+	char unknown1320[0x163C - 0x1320];
+	unsigned short constVersions[0x52];
+};
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, constVersions) == 0x163C, "GfxCmdBufSourceState::constVersions");
+
 // The command buffer state, as far as the reconstruction reads it (the Store's x64 offsets; the Xbox 360 reference
 // has the same fields in the same order at its own).
 struct GfxCmdBufState
 {
 	char unknown0[0x110];
 	IDirect3DDevice9 *device;  // prim.device
-	char unknown118[0xB90 - 0x118];
+	char unknown118[0x160 - 0x118];
+	Material *material;
+	char unknown168[0x178 - 0x168];
+	const MaterialPass *pass;
+	char unknown180[0x390 - 0x180];
+	unsigned long long pixelShaderConstState[256];
 	unsigned char alphaRef;
 	unsigned int refStateBits[2];
 	unsigned int activeStateBits[2];
+};
+static_assert(__builtin_offsetof(GfxCmdBufState, material) == 0x160, "GfxCmdBufState::material (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, pass) == 0x178, "GfxCmdBufState::pass (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, pixelShaderConstState) == 0x390, "GfxCmdBufState::pixelShaderConstState");
+
+struct GfxCmdBufContext
+{
+	GfxCmdBufSourceState *source;
+	GfxCmdBufState *state;
 };
 static_assert(__builtin_offsetof(GfxCmdBufState, device) == 0x110, "GfxCmdBufState::prim.device (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, alphaRef) == 0xB90, "GfxCmdBufState::alphaRef (Store)");
@@ -43,4 +126,7 @@ void R_HW_ForceSamplerState(IDirect3DDevice9 *device, unsigned int sampler, unsi
 void R_HW_SetBlend(IDirect3DDevice9 *device, bool blendWasEnabled, unsigned int changedBits, unsigned int stateBits0);
 void R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0);
 void R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1);
+void R_SetPassPixelShaderStableArguments(GfxCmdBufContext context, unsigned int argCount,
+	const MaterialShaderArgument *arg);
+void R_SetupPassCriticalPixelShaderArgs(GfxCmdBufContext context);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

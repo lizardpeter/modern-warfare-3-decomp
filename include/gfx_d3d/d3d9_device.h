@@ -104,7 +104,7 @@ struct IDirect3DDevice9Vtbl
 	void *CreateVertexShader;  // 91
 	void *SetVertexShader;  // 92
 	void *GetVertexShader;  // 93
-	void *SetVertexShaderConstantF;  // 94
+	long(__stdcall *SetVertexShaderConstantF)(IDirect3DDevice9 *device, unsigned int startRegister, const float *data, unsigned int count);  // 94
 	void *GetVertexShaderConstantF;  // 95
 	void *SetVertexShaderConstantI;  // 96
 	void *GetVertexShaderConstantI;  // 97
@@ -119,7 +119,7 @@ struct IDirect3DDevice9Vtbl
 	void *CreatePixelShader;  // 106
 	void *SetPixelShader;  // 107
 	void *GetPixelShader;  // 108
-	void *SetPixelShaderConstantF;  // 109
+	long(__stdcall *SetPixelShaderConstantF)(IDirect3DDevice9 *device, unsigned int startRegister, const float *data, unsigned int count);  // 109
 	void *GetPixelShaderConstantF;  // 110
 	void *SetPixelShaderConstantI;  // 111
 	void *GetPixelShaderConstantI;  // 112
@@ -136,6 +136,7 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShaderConstantF) == 0x368, "IDirect3DDevice9::SetPixelShaderConstantF");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetSamplerState) == 0x228, "IDirect3DDevice9::SetSamplerState");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderState) == 0x1C8, "IDirect3DDevice9::SetRenderState");
 static_assert(sizeof(IDirect3DDevice9Vtbl) == 119 * 8, "IDirect3DDevice9's vtable");

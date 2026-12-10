@@ -5,7 +5,8 @@ vtable slots are the harness's COM stubs
 (Machine.com_stubs): every method the code under test calls is logged, in call order, as a text line with its integer
 arguments (as many as the method takes; float arguments travel as their bits, as Direct3D 9's DWORD states do), into
 LOG in the OBJECTS region, which the harness compares between the original and the reconstruction. The `this` pointer
-is logged as `dev` when it is the fake device. Every method returns S_OK unless the test gives a model for it.
+is logged as `dev` when it is the fake device. The shader constant setters also log the values of the registers they
+set. Every method returns S_OK unless the test gives a model for it.
 """
 import struct
 
@@ -50,6 +51,9 @@ DEVICE = OBJECTS + 0x1F0000    # the fake device, at a fixed address a case can 
 VTABLE = DEVICE + 0x100
 REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
 STATE = {}
+# Shader constant setters: dwords per register (Direct3D 9's bool registers are one BOOL each).
+CONSTANT_SETTERS = {"SetVertexShaderConstantF": 4, "SetVertexShaderConstantI": 4, "SetVertexShaderConstantB": 1,
+                    "SetPixelShaderConstantF": 4, "SetPixelShaderConstantI": 4, "SetPixelShaderConstantB": 1}
 
 
 def _arg(mu, i):
@@ -64,6 +68,11 @@ def _logger(m, name, arity, model):
         this = mu.reg_read(X.UC_X86_REG_RCX)
         who = "dev" if this == STATE.get("device") else f"{this:#x}"
         args = " ".join(f"{_arg(mu, i) & 0xFFFFFFFF:#x}" for i in range(arity))
+        if name in CONSTANT_SETTERS:  # (start, data, count): log the registers' values, not only where they were
+            data, count = _arg(mu, 1), _arg(mu, 2) & 0xFFFFFFFF
+            assert count <= 256, f"{name} count {count}"
+            words = struct.unpack(f"<{count * CONSTANT_SETTERS[name]}I", bytes(mu.mem_read(data, 4 * count * CONSTANT_SETTERS[name])))
+            args += " [" + " ".join(f"{w:#x}" for w in words) + "]"
         line = f"{who}.{name} {args}\n".encode()
         used = struct.unpack("<I", bytes(mu.mem_read(LOG, 4)))[0]
         assert used + len(line) < LOG_SIZE, "fake device log full"
