@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Load a Store zone with the Store exe's own loaders, decompiled and run as Python (docs/assets/loader-translation.md).
 
-    python3 tools/assets/loaders/load.py <iw5mp_ship.exe> <zone.ff> [...]
+    python3 tools/assets/loaders/load.py <iw5mp_ship.exe or iw5sp_ship.exe> <zone.ff> [...]
 
-Everything that reads the zone is iw5mp_ship's code as Ghidra decompiled it (analysis/iw5mp_ship/pseudocode), run
-with the decompiler's types: by default as the generated reader (analysis/iw5mp_ship/assets/loaders_gen.py, written
+Everything that reads the zone is the given exe's code as Ghidra decompiled it (analysis/<build>/pseudocode), run
+with the decompiler's types: by default as the generated reader (analysis/<build>/assets/loaders_gen.py, written
 by generate.py), or with generated=False as closures compiled at run time by compiler.py, the reference the generated
 reader is checked against (tests/assets/loaders_gen_check.py). Only the stand-ins in stand_ins.py are Python, the same ones
 tests/assets/zone_emu.py uses around the real machine code. Memory starts zeroed: the blocks are allocated at
@@ -25,14 +25,20 @@ from source import pseudocode, recorded_types  # noqa: E402
 import fastfile  # noqa: E402  (tools/assets/fastfile.py)
 from zone import ASSET_TYPES  # noqa: E402
 
-_SOURCE = None
-GENERATED = Path(__file__).resolve().parents[3] / 'analysis' / 'iw5mp_ship' / 'assets' / 'loaders_gen.py'
+_SOURCE = {}
 
 
-def generated_module():
+def generated_path(build='iw5mp_ship'):
+    return Path(__file__).resolve().parents[3] / 'analysis' / build / 'assets' / 'loaders_gen.py'
+
+
+GENERATED = generated_path()
+
+
+def generated_module(build='iw5mp_ship'):
     """A fresh instance of the generated reader (it binds one runtime at a time)."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location('loaders_gen', GENERATED)
+    spec = importlib.util.spec_from_file_location('loaders_gen', generated_path(build))
     gen = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gen)
     return gen
@@ -60,7 +66,8 @@ class WatchedMem(Mem):
 
 
 def image(path):
-    """The exe mapped at its base, for Mem's backing: page address -> bytes."""
+    """The exe mapped at its base, for Mem's backing: page address -> bytes. Its `build` is the target.toml build
+    the exe is (by SHA-256), which picks the loaders and stand-ins ZoneLoad runs."""
     import pefile
     pe = pefile.PE(path, fast_load=True)
     base = pe.OPTIONAL_HEADER.ImageBase
@@ -77,14 +84,17 @@ def image(path):
         if 0 <= o < len(img):
             return img[o:o + size].ljust(size, b'\0')
         return None
+    backing.build = S.build_of(pe.__data__)
     return backing
 
 
 class ZoneLoad:
     def __init__(self, data, backing=None, generated=True):
-        global _SOURCE
-        if _SOURCE is None and not generated:
-            _SOURCE = (pseudocode(), recorded_types())
+        build = getattr(backing, 'build', None) or 'iw5mp_ship'
+        self.build = build
+        self.S = S.for_build(build)
+        if build not in _SOURCE and not generated:
+            _SOURCE[build] = (pseudocode(build), recorded_types(build))
         self.mem = WatchedMem(backing)
         self.field_sizes = {}       # pointer field address -> bytes the loaders loaded for it
         self.allocations = {}       # address -> (size, block) of every allocating Load_Stream
@@ -93,32 +103,32 @@ class ZoneLoad:
         self.block_sizes = fastfile.parse_xfile(data)['blockSize']
         self.assets = []            # (type, header) of each asset-list entry, after loading
         self.linked = []            # (type, header copy) as each loader linked it
-        self.pool = S.LINK_POOL
-        self.heap = S.HEAP
+        self.pool = self.S.LINK_POOL
+        self.heap = self.S.HEAP
         self.script_strings = []
         self.missing = []           # (type, name) asked for by name and not linked by this load
         self.missing_headers = ()   # DB_FindXAssetHeader's stand-in returns null for those: no placeholders
         self.by_name = {}
         self.textures = {}          # image name -> its loaded data (GfxImageLoadDef and pixels), when it has any
-        hooks = {S.READ: self._read, S.LINK_ASSET: self._link, S.FIND_ASSET: self._find,
-                 S.SL_GET_STRING: self._sl, S.LOAD_STREAM: self._load_stream, S.CREATE_TEXTURE: self._texture,
+        hooks = {self.S.READ: self._read, self.S.LINK_ASSET: self._link, self.S.FIND_ASSET: self._find,
+                 self.S.SL_GET_STRING: self._sl, self.S.LOAD_STREAM: self._load_stream, self.S.CREATE_TEXTURE: self._texture,
                  'malloc': self._malloc, 'free': lambda M, a: 0, 'strstr': self._strstr,
                  'strlen': lambda M, a: len(self._cstr(a[0])),
                  'tolower': lambda M, a: (a[0] | 0x20) if 65 <= (a[0] & 0xFF) <= 90 else a[0]}
-        for a in (*S.SKIPPED, *S.NO_OPS):
+        for a in (*self.S.SKIPPED, *self.S.NO_OPS):
             hooks[a] = lambda M, args: 0
 
         self.name_at = None
         if generated:
-            gen = generated_module()
+            gen = generated_module(build)
             self.M = Runtime(self.mem, gen.FUNCS, hooks)
             gen.bind(self.M, hooks)
             self._direct = lambda va, args: gen.FUNCS[va](*args)
         else:
-            src, rec = _SOURCE
+            src, rec = _SOURCE[build]
 
             def translated(va):
-                return va in S.TRANSLATED_OUTSIDE or any(a <= va < b for a, b in S.TRANSLATED_RANGES)
+                return va in self.S.TRANSLATED_OUTSIDE or any(a <= va < b for a, b in self.S.TRANSLATED_RANGES)
             self.M = Machine(self.mem, lambda va: src.get(va) if translated(va) else None, hooks, rec)
             func = self.M.func
 
@@ -149,7 +159,7 @@ class ZoneLoad:
         return bytes(out)
 
     def header_size(self, t):
-        h = self._r(S.SIZE_HANDLERS + 8 * t, '<Q')[0]
+        h = self._r(self.S.SIZE_HANDLERS + 8 * t, '<Q')[0]
         if not h:
             return None
         code = self.mem.read(h, 6)
@@ -158,7 +168,7 @@ class ZoneLoad:
         return int.from_bytes(code[1:5], 'little')
 
     def _name_offset(self, t):
-        h = self._r(S.NAME_HANDLERS + 8 * t, '<Q')[0]
+        h = self._r(self.S.NAME_HANDLERS + 8 * t, '<Q')[0]
         if not h:
             return None
         code = self.mem.read(h, 8)
@@ -191,8 +201,8 @@ class ZoneLoad:
             if field is not None:
                 self.field_sizes[field] = size
             if size:
-                self.allocations[ptr] = (size, self._r(S.G_STREAM_BLOCK, '<I')[0])
-        return self._direct(S.LOAD_STREAM, args)
+                self.allocations[ptr] = (size, self._r(self.S.G_STREAM_BLOCK, '<I')[0])
+        return self._direct(self.S.LOAD_STREAM, args)
 
     def _texture(self, M, args):
         # Load_GfxImage has loaded the image's header and name: key the data by the name, since the header the
@@ -204,7 +214,7 @@ class ZoneLoad:
             if size > 0:
                 name = self._cstr(self._r(img + 0x20, '<Q')[0]).decode('latin-1')
                 self.textures[name] = self.mem.read(ld, 0x10 + size)
-        return self._direct(S.CREATE_TEXTURE, args)
+        return self._direct(self.S.CREATE_TEXTURE, args)
 
     def _link(self, M, args):
         t, header = args[0] & 0xFFFFFFFF, self._r(args[1], '<Q')[0]
@@ -247,42 +257,42 @@ class ZoneLoad:
 
     # --- DB_LoadXFile's tail (1400F4F30), after the XFile is read ---
     def run(self):
-        for i, (at, (_, value)) in enumerate(S.DVARS.items()):   # as zone_emu's: only the current value set
-            dvar = S.DVAR_AT + 0x80 * i
+        for i, (at, (_, value)) in enumerate(self.S.DVARS.items()):   # as zone_emu's: only the current value set
+            dvar = self.S.DVAR_AT + 0x80 * i
             self._w(dvar + 0x10, '<Q', int(value))
             self._w(at, '<Q', dvar)
-        table = S.POOL + 0x1000
-        addr, self.blocks = S.BLOCKS, []
+        table = self.S.POOL + 0x1000
+        addr, self.blocks = self.S.BLOCKS, []
         for i, size in enumerate(self.block_sizes):
             self.blocks.append(addr)
             self._w(table + 16 * i, '<QQ', addr, size)
             addr += (size + 0x10000 + 0xFFFF) & ~0xFFFF
-        self._direct(S.INIT_STREAMS, [table])
-        lst = S.ASSET_LIST
-        self._w(S.G_ASSET_LIST, '<Q', lst)
-        self._read(None, [lst, S.XASSETLIST_SIZE])
-        self._direct(S.PUSH_STREAM, [3])
-        self._w(S.G_SCRIPT_STRING_LIST, '<Q', lst)
-        self._direct(S.LOAD_SCRIPT_STRING_LIST, [0])
-        self._direct(S.POP_STREAM, [])
-        self._direct(S.PUSH_STREAM, [3])
+        self._direct(self.S.INIT_STREAMS, [table])
+        lst = self.S.ASSET_LIST
+        self._w(self.S.G_ASSET_LIST, '<Q', lst)
+        self._read(None, [lst, self.S.XASSETLIST_SIZE])
+        self._direct(self.S.PUSH_STREAM, [3])
+        self._w(self.S.G_SCRIPT_STRING_LIST, '<Q', lst)
+        self._direct(self.S.LOAD_SCRIPT_STRING_LIST, [0])
+        self._direct(self.S.POP_STREAM, [])
+        self._direct(self.S.PUSH_STREAM, [3])
         if self._r(lst + 0x18, '<Q')[0]:
-            p = self._direct(S.ALLOC_STREAM_POS_8, [])
+            p = self._direct(self.S.ALLOC_STREAM_POS_8, [])
             self._w(lst + 0x18, '<Q', p)
             count = self._r(lst + 0x10, '<I')[0]
-            self._direct(S.LOAD_STREAM, [1, p, count << 4])
+            self._direct(self.S.LOAD_STREAM, [1, p, count << 4])
             for k in range(count):
-                self._w(S.G_VAR_XASSET, '<Q', p + 16 * k)
-                self._direct(S.LOAD_XASSET, [0])
+                self._w(self.S.G_VAR_XASSET, '<Q', p + 16 * k)
+                self._direct(self.S.LOAD_XASSET, [0])
                 self.assets.append(self._r(p + 16 * k, '<I4xQ'))
-        self._direct(S.POP_STREAM, [])
+        self._direct(self.S.POP_STREAM, [])
         return self
 
 
 def main():
     backing = image(sys.argv[1])
     for path in sys.argv[2:]:
-        _, data = fastfile.read_zone(Path(path).read_bytes())
+        _, data = fastfile.read_zone(Path(path).read_bytes(), build=backing.build or 'iw5mp_ship')
         z = ZoneLoad(data, backing).run()
         names = {}
         for t, _ in z.assets:

@@ -27,9 +27,10 @@ fn crc32(data: &[u8]) -> u32 {
 fn load(exe: &str, zone_path: &str) -> zone::ZoneLoad {
     let raw = std::fs::read(exe).unwrap_or_else(|e| fail(&format!("{exe}: {e}")));
     let image = Arc::new(Image::parse(&raw).unwrap_or_else(|e| fail(&e)));
+    let build = iw5zone::rt::build_of(&raw).unwrap_or_else(|| fail(&format!("{exe}: not a Store exe this crate reads")));
     let file = std::fs::read(zone_path).unwrap_or_else(|e| fail(&format!("{zone_path}: {e}")));
-    let (_, data) = fastfile::read_zone(&file, None).unwrap_or_else(|e| fail(&e.to_string()));
-    zone::load(image, data).unwrap_or_else(|e| fail(&e.to_string()))
+    let (_, data) = fastfile::read_zone_build(&file, None, build.id).unwrap_or_else(|e| fail(&e.to_string()));
+    zone::load_build(image, build, data).unwrap_or_else(|e| fail(&e.to_string()))
 }
 
 fn view_main(args: &[String]) {
@@ -272,17 +273,18 @@ fn main() {
         return read_main(&args[2..]);
     }
     if args.len() != 3 {
-        eprintln!("usage: iw5zone <iw5mp_ship exe> <zone.ff>");
+        eprintln!("usage: iw5zone <iw5mp_ship or iw5sp_ship exe> <zone.ff>");
         std::process::exit(2);
     }
     let raw = std::fs::read(&args[1]).unwrap_or_else(|e| fail(&format!("{}: {e}", args[1])));
     let image = Arc::new(Image::parse(&raw).unwrap_or_else(|e| fail(&e)));
+    let build = iw5zone::rt::build_of(&raw).unwrap_or_else(|| fail(&format!("{}: not a Store exe this crate reads", args[1])));
     let file = std::fs::read(&args[2]).unwrap_or_else(|e| fail(&format!("{}: {e}", args[2])));
     let t0 = Instant::now();
-    let (_, data) = fastfile::read_zone(&file, None).unwrap_or_else(|e| fail(&e.to_string()));
+    let (_, data) = fastfile::read_zone_build(&file, None, build.id).unwrap_or_else(|e| fail(&e.to_string()));
     let size = data.len();
     let t1 = Instant::now();
-    let z = zone::load(image, data).unwrap_or_else(|e| fail(&e.to_string()));
+    let z = zone::load_build(image, build, data).unwrap_or_else(|e| fail(&e.to_string()));
     let t2 = Instant::now();
     if z.state.pos != size {
         fail(&format!("read {:#x} of {size:#x}", z.state.pos));

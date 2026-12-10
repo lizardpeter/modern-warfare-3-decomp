@@ -10,8 +10,62 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use crate::loaders_gen::{FUNCS, stand_ins as S};
+use crate::loaders_gen::stand_ins as S;
 use crate::pe::Image;
+
+/// A translated function (loaders_gen.rs `FUNCS`).
+pub type Func = fn(&Rt, &[i128]) -> Res;
+
+/// One build's translated loaders and stand-in addresses (stand_ins.for_build): each generated loaders_gen.rs has
+/// its `BUILD`. Multiplayer's and single player's load zones with the same code at different addresses
+/// (docs/assets/single-player.md).
+pub struct Build {
+    pub id: &'static str,
+    /// the exe's SHA-256 in target.toml (lower-case hex): which exe this table belongs to
+    pub exe_sha256: &'static str,
+    pub funcs: &'static [(u64, Func)],
+    pub read: u64,
+    pub link_asset: u64,
+    pub find_asset: u64,
+    pub sl_get_string: u64,
+    pub init_streams: u64,
+    pub push_stream: u64,
+    pub pop_stream: u64,
+    pub load_stream: u64,
+    pub create_texture: u64,
+    pub alloc_stream_pos_8: u64,
+    pub load_script_string_list: u64,
+    pub load_xasset: u64,
+    pub size_handlers: u64,
+    pub name_handlers: u64,
+    pub g_asset_list: u64,
+    pub g_script_string_list: u64,
+    pub g_var_xasset: u64,
+    pub g_block_pos: u64,
+    pub g_stream_pos: u64,
+    pub g_stream_block: u64,
+    pub asset_list: u64,
+    /// functions answered with 0 (thread priority only)
+    pub skipped: &'static [u64],
+    /// (dvar_t * global, current value) of the dvars load.py gives values, in DVAR_AT order
+    pub dvars: &'static [(u64, u64)],
+}
+
+impl Build {
+    /// A translated function by address.
+    pub fn func(&self, va: u64) -> Option<Func> {
+        self.funcs.binary_search_by_key(&va, |&(a, _)| a).ok().map(|k| self.funcs[k].1)
+    }
+}
+
+/// The builds this crate reads, and which one an exe is (by its SHA-256).
+pub static BUILDS: &[&Build] = &[&crate::loaders_gen::BUILD, &crate::loaders_gen_sp::BUILD];
+
+pub fn build_of(exe: &[u8]) -> Option<&'static Build> {
+    use sha2::{Digest, Sha256};
+    let hex: String = Sha256::digest(exe).iter().map(|b| format!("{b:02x}")).collect();
+    BUILDS.iter().copied().find(|b| b.exe_sha256 == hex)
+}
 
 #[derive(Debug)]
 pub enum Error {
@@ -220,14 +274,15 @@ pub struct Rt<'h> {
     strings: RefCell<(HashMap<Vec<u8>, i128>, u64)>,
     placed: RefCell<HashSet<u64>>,
     hooks: &'h dyn Hooks,
+    pub build: &'static Build,
 }
 
 impl<'h> Rt<'h> {
     pub const STACK: i128 = 0x7FFE_0000_0000;
     const STRINGS: u64 = 0x7FF1_0000_0000;
 
-    pub fn new(mem: Mem, hooks: &'h dyn Hooks) -> Rt<'h> {
-        Rt { mem: RefCell::new(mem), sp: Cell::new(Self::STACK), strings: RefCell::new((HashMap::new(), 0)), placed: RefCell::new(HashSet::new()), hooks }
+    pub fn new(mem: Mem, hooks: &'h dyn Hooks, build: &'static Build) -> Rt<'h> {
+        Rt { mem: RefCell::new(mem), sp: Cell::new(Self::STACK), strings: RefCell::new((HashMap::new(), 0)), placed: RefCell::new(HashSet::new()), hooks, build }
     }
 
     #[inline]
@@ -304,9 +359,9 @@ impl<'h> Rt<'h> {
         if let Some(r) = self.hooks.hook(self, t, args) {
             return r;
         }
-        match FUNCS.binary_search_by_key(&t, |&(va, _)| va) {
-            Ok(i) => (FUNCS[i].1)(self, args),
-            Err(_) => self.untranslated(target),
+        match self.build.func(t) {
+            Some(f) => f(self, args),
+            None => self.untranslated(target),
         }
     }
 

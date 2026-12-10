@@ -3,6 +3,9 @@
 //! hash block and up to 256 data pieces of 0x2000 bytes, every one checked against its SHA-256. The data pieces in
 //! order are one zlib stream; inflated, it is the zone: the XFile header (0x2C bytes), then the XAssetList and the
 //! assets.
+//!
+//! Single player (iw5sp_ship) ships its zones unsigned (`IWffu100`): its DB_LoadXFile (14008E700) inflates
+//! everything after the 0x15-byte header as one zlib stream, with no hash blocks ([`read_zone_build`]).
 
 use std::fmt;
 
@@ -64,6 +67,71 @@ pub fn parse_xfile(data: &[u8]) -> XFile {
     }
 }
 
+/// Read a fastfile as a build reads it (fastfile.py `read_zone`): multiplayer's signed zones ([`read_zone`]),
+/// single player's unsigned ones. Single player's signed-block layer is not checked, so a signed zone with
+/// "iw5sp_ship" is an error.
+pub fn read_zone_build(raw: &[u8], zone_name: Option<&str>, build: &str) -> Result<(Header, Vec<u8>), Error> {
+    if build != "iw5sp_ship" {
+        return read_zone(raw, zone_name);
+    }
+    if raw.len() < HEADER_SIZE {
+        return err("file shorter than the 0x15-byte header");
+    }
+    if &raw[..8] == MAGIC {
+        return err("a signed zone: iw5sp_ship's signed-block layer is not checked (its zones are unsigned)");
+    }
+    if &raw[..8] != MAGIC_UNSIGNED {
+        return err(format!("not an IW5 fastfile: magic {:02x?}", &raw[..8]));
+    }
+    let version = u32le(raw, 8);
+    if version != VERSION {
+        return err(format!("version {version}, expected {VERSION}"));
+    }
+    let header = Header {
+        allow_online_update: raw[12],
+        filetime: u64::from_le_bytes(raw[13..21].try_into().unwrap()),
+        name: String::new(),
+    };
+    let data = inflate_whole(&raw[HEADER_SIZE..])?;
+    checked_xfile(&data)?;
+    Ok((header, data))
+}
+
+/// One zlib stream that must end exactly at the end of the input.
+fn inflate_whole(input: &[u8]) -> Result<Vec<u8>, Error> {
+    use miniz_oxide::inflate::stream::{InflateState, inflate};
+    use miniz_oxide::{DataFormat, MZFlush, MZStatus};
+    let mut st = InflateState::new_boxed(DataFormat::Zlib);
+    let (mut out, mut at) = (Vec::new(), 0usize);
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let r = inflate(&mut st, &input[at..], &mut buf, MZFlush::None);
+        at += r.bytes_consumed;
+        out.extend_from_slice(&buf[..r.bytes_written]);
+        match r.status {
+            Ok(MZStatus::StreamEnd) => break,
+            Ok(_) if r.bytes_consumed == 0 && r.bytes_written == 0 => return err("zlib stream does not end"),
+            Ok(_) => {}
+            Err(e) => return err(format!("inflate: {e:?}")),
+        }
+    }
+    if at != input.len() {
+        return err(format!("{} bytes after the zlib stream", input.len() - at));
+    }
+    Ok(out)
+}
+
+fn checked_xfile(data: &[u8]) -> Result<(), Error> {
+    if data.len() < XFILE_SIZE {
+        return err("zone data shorter than the XFile header");
+    }
+    let x = parse_xfile(data);
+    if x.size as usize != data.len() - XFILE_SIZE {
+        return err(format!("XFile.size {} but {} bytes follow it", x.size, data.len() - XFILE_SIZE));
+    }
+    Ok(())
+}
+
 /// Read a whole fastfile: the header, every hash checked, the zone data inflated and its XFile size checked.
 /// `zone_name`, when given, must be the name the zone was signed for.
 pub fn read_zone(raw: &[u8], zone_name: Option<&str>) -> Result<(Header, Vec<u8>), Error> {
@@ -72,7 +140,7 @@ pub fn read_zone(raw: &[u8], zone_name: Option<&str>) -> Result<(Header, Vec<u8>
     }
     let magic = &raw[..8];
     if magic == MAGIC_UNSIGNED {
-        return err("IWffu100: the Store build refuses unsigned fastfiles ('file not supported')");
+        return err("IWffu100: the Store multiplayer build refuses unsigned fastfiles (1400F5230: 'file not supported')");
     }
     if magic != MAGIC {
         return err(format!("not an IW5 fastfile: magic {magic:02x?}"));

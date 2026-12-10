@@ -107,6 +107,10 @@ jobs:
         run: cargo build --release --manifest-path tools/assets/rust/iw5zone/Cargo.toml
       - name: The generated readers (Python, Rust) leave the same memory as the closures, and are up to date
         run: python3 tests/assets/loaders_gen_check.py /tmp/originals/iw5mp_ship.exe /tmp/zones --rust tools/assets/rust/iw5zone/target/release/iw5zone
+      - name: Single player's translated loaders (Python and Rust) leave memory as its exe's do
+        run: |
+          python3 tests/assets/test_translation.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+          python3 tests/assets/loaders_gen_check.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp --rust tools/assets/rust/iw5zone/target/release/iw5zone
       - name: Every asset views with no layout mismatch (docs/assets/layouts.md)
         run: python3 tests/assets/test_views.py /tmp/originals/iw5mp_ship.exe /tmp/zones
       - name: The Rust views give the same JSON as view.py, and layouts_gen.rs is up to date

@@ -4,7 +4,7 @@ Store's own loaders do (tests/assets/zone_emu.py): every block byte for byte, ev
 the heap the sound system fills, the script strings and the names asked for from other zones
 (docs/assets/loader-translation.md).
 
-    python3 tests/assets/test_translation.py <iw5mp_ship.exe> <zone dir> [zone ...]
+    python3 tests/assets/test_translation.py <iw5mp_ship.exe or iw5sp_ship.exe> <zone dir> [zone ...]
 """
 import sys
 import time
@@ -14,14 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
 sys.path.insert(0, str(ROOT / "tools" / "assets" / "loaders"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fastfile  # noqa: E402
 import load  # noqa: E402
 import test_zones  # noqa: E402
 import zone_emu  # noqa: E402
 
 
 def compare(exe, backing, name, folder):
-    _, data = fastfile.read_zone(test_zones.fetch(name, folder).read_bytes(), name)
+    data = test_zones.read(name, folder, backing.build)
     t0 = time.time()
     emu = zone_emu.ZoneEmu(exe, data)
     emu.load()
@@ -58,8 +57,9 @@ def compare(exe, backing, name, folder):
 
 
 def main():
-    exe, folder, names = sys.argv[1], sys.argv[2], sys.argv[3:] or test_zones.DEFAULT
+    exe, folder = sys.argv[1], sys.argv[2]
     backing = load.image(exe)
+    names = sys.argv[3:] or (test_zones.DEFAULT_SP if backing.build == "iw5sp_ship" else test_zones.DEFAULT)
     bad = 0
     for name in names:
         try:

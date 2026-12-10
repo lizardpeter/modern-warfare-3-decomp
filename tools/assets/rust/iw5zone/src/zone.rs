@@ -9,9 +9,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::fastfile::{XFILE_BLOCKS, XFILE_SIZE, parse_xfile};
-use crate::loaders_gen::{FUNCS, stand_ins as S};
+use crate::loaders_gen::stand_ins as S;
 use crate::pe::Image;
-use crate::rt::{Error, Hooks, Mem, Res, Rt};
+use crate::rt::{Build, Error, Hooks, Mem, Res, Rt};
 
 /// A C string of at most about 4 KiB (load.py `_cstr`: 64-byte reads until a terminator or 4096 bytes).
 pub fn cstr(m: &mut Mem, mut a: u64) -> Vec<u8> {
@@ -73,9 +73,9 @@ fn arg(args: &[i128], k: usize) -> i128 {
 
 /// A translated function called directly, as load.py's `_direct` (not through the stand-ins).
 fn direct(r: &Rt, va: u64, args: &[i128]) -> Res {
-    match FUNCS.binary_search_by_key(&va, |&(a, _)| a) {
-        Ok(k) => (FUNCS[k].1)(r, args),
-        Err(_) => r.untranslated(va as i128),
+    match r.build.func(va) {
+        Some(f) => f(r, args),
+        None => r.untranslated(va as i128),
     }
 }
 
@@ -99,7 +99,7 @@ impl Loader {
         let size = (arg(args, 2) & 0xFFFF_FFFF) as u64;
         if start != 0 && size < 0x8000_0000 {
             let mut m = r.mem.borrow_mut();
-            let block = m.d(S::G_STREAM_BLOCK);
+            let block = m.d(r.build.g_stream_block);
             // an empty array's pointer is only where the stream was: the store is used up either way
             let field = m.last_store.remove(&ptr);
             drop(m);
@@ -111,7 +111,7 @@ impl Loader {
                 st.allocations.insert(ptr, (size, block));
             }
         }
-        direct(r, S::LOAD_STREAM, args)
+        direct(r, r.build.load_stream, args)
     }
 
     /// Load_Texture's creation (stand_ins.CREATE_TEXTURE): records the image's loaded data, keyed by its name, then
@@ -133,12 +133,12 @@ impl Loader {
         if let Some((name, data)) = found {
             self.state.borrow_mut().textures.insert(name, data);
         }
-        direct(r, S::CREATE_TEXTURE, args)
+        direct(r, r.build.create_texture, args)
     }
 
     /// DB_GetXAssetTypeSize's handler for the type: `mov eax, <size>; ret` (B8 imm32 C3).
-    fn header_size(m: &mut Mem, t: u32) -> Result<u64, Error> {
-        let f = m.q(S::SIZE_HANDLERS + 8 * t as u64);
+    fn header_size(m: &mut Mem, b: &Build, t: u32) -> Result<u64, Error> {
+        let f = m.q(b.size_handlers + 8 * t as u64);
         let code = m.read(f, 6);
         if f == 0 || code[0] != 0xB8 || code[5] != 0xC3 {
             return Err(Error::Other(format!("size handler of type {t} is not mov eax, imm32; ret: {code:02x?}")));
@@ -147,8 +147,8 @@ impl Loader {
     }
 
     /// Where DB_GetXAssetName's handler for the type reads the name (stand_ins.name_offsets).
-    fn name_offset(m: &mut Mem, t: u32) -> Option<u64> {
-        let h = m.q(S::NAME_HANDLERS + 8 * t as u64);
+    fn name_offset(m: &mut Mem, b: &Build, t: u32) -> Option<u64> {
+        let h = m.q(b.name_handlers + 8 * t as u64);
         if h == 0 {
             return None;
         }
@@ -166,7 +166,7 @@ impl Loader {
         let t = (arg(args, 0) & 0xFFFF_FFFF) as u32;
         let mut m = r.mem.borrow_mut();
         let header = m.q(i(arg(args, 1)));
-        let size = Self::header_size(&mut m, t)?;
+        let size = Self::header_size(&mut m, r.build, t)?;
         let mut st = self.state.borrow_mut();
         // as zone_emu's: 16-aligned, a 0x10-byte entry (type, copy) and the copy right after it
         st.pool = (st.pool + 15) & !15;
@@ -233,14 +233,15 @@ impl Loader {
 
 impl Hooks for Loader {
     fn hook(&self, r: &Rt, target: u64, args: &[i128]) -> Option<Res> {
+        let b = r.build;
         Some(match target {
-            S::READ => self.read(r, i(arg(args, 0)), (arg(args, 1) & 0xFFFF_FFFF) as u32),
-            S::LOAD_STREAM => self.load_stream(r, args),
-            S::CREATE_TEXTURE => self.texture(r, args),
-            S::LINK_ASSET => self.link(r, args),
-            S::FIND_ASSET => self.find(r, args),
-            S::SL_GET_STRING => self.sl(r, args),
-            _ if S::SKIPPED.contains(&target) => Ok(0),
+            t if t == b.read => self.read(r, i(arg(args, 0)), (arg(args, 1) & 0xFFFF_FFFF) as u32),
+            t if t == b.load_stream => self.load_stream(r, args),
+            t if t == b.create_texture => self.texture(r, args),
+            t if t == b.link_asset => self.link(r, args),
+            t if t == b.find_asset => self.find(r, args),
+            t if t == b.sl_get_string => self.sl(r, args),
+            _ if b.skipped.contains(&target) => Ok(0),
             _ => return None,
         })
     }
@@ -269,8 +270,14 @@ pub struct ZoneLoad {
     pub mem: Mem,
 }
 
-/// Load zone data (the inflated fastfile: XFile header first) with the translated loaders.
+/// Load zone data (the inflated fastfile: XFile header first) with multiplayer's translated loaders.
 pub fn load(image: Arc<Image>, data: Vec<u8>) -> Result<ZoneLoad, Error> {
+    load_build(image, &crate::loaders_gen::BUILD, data)
+}
+
+/// Load zone data with a build's translated loaders (`rt::build_of` names the build of an exe); the image must be
+/// that build's exe.
+pub fn load_build(image: Arc<Image>, build: &'static Build, data: Vec<u8>) -> Result<ZoneLoad, Error> {
     if data.len() < XFILE_SIZE {
         return Err(Error::Eof("zone data shorter than the XFile header".into()));
     }
@@ -285,10 +292,10 @@ pub fn load(image: Arc<Image>, data: Vec<u8>) -> Result<ZoneLoad, Error> {
             ..Default::default()
         }),
     };
-    let r = Rt::new(Mem::new(Some(image)), &loader);
+    let r = Rt::new(Mem::new(Some(image)), &loader, build);
     {
         let mut m = r.mem.borrow_mut();
-        let name_at = (0..S::ASSET_TYPES.len() as u32).map(|t| Loader::name_offset(&mut m, t)).collect();
+        let name_at = (0..S::ASSET_TYPES.len() as u32).map(|t| Loader::name_offset(&mut m, build, t)).collect();
         loader.state.borrow_mut().name_at = name_at;
     }
     run(&r, &loader)?;
@@ -303,7 +310,7 @@ fn run(r: &Rt, loader: &Loader) -> Result<(), Error> {
     let mut blocks = Vec::new();
     {
         let mut m = r.mem.borrow_mut();
-        for (k, &(at, v)) in S::DVARS.iter().enumerate() {
+        for (k, &(at, v)) in r.build.dvars.iter().enumerate() {
             // a dvar_t with only its current value set
             let dvar = S::DVAR_AT + 0x80 * k as u64;
             m.set_q(dvar + 0x10, v);
@@ -318,28 +325,28 @@ fn run(r: &Rt, loader: &Loader) -> Result<(), Error> {
         }
     }
     loader.state.borrow_mut().blocks = blocks;
-    direct(r, S::INIT_STREAMS, &[table as i128])?;
-    let lst = S::ASSET_LIST;
-    r.mem.borrow_mut().set_q(S::G_ASSET_LIST, lst);
+    direct(r, r.build.init_streams, &[table as i128])?;
+    let lst = r.build.asset_list;
+    r.mem.borrow_mut().set_q(r.build.g_asset_list, lst);
     loader.read(r, lst, S::XASSETLIST_SIZE as u32)?;
-    direct(r, S::PUSH_STREAM, &[3])?;
-    r.mem.borrow_mut().set_q(S::G_SCRIPT_STRING_LIST, lst);
-    direct(r, S::LOAD_SCRIPT_STRING_LIST, &[0])?;
-    direct(r, S::POP_STREAM, &[])?;
-    direct(r, S::PUSH_STREAM, &[3])?;
+    direct(r, r.build.push_stream, &[3])?;
+    r.mem.borrow_mut().set_q(r.build.g_script_string_list, lst);
+    direct(r, r.build.load_script_string_list, &[0])?;
+    direct(r, r.build.pop_stream, &[])?;
+    direct(r, r.build.push_stream, &[3])?;
     let assets_ptr = r.mem.borrow_mut().q(lst + 0x18);
     if assets_ptr != 0 {
-        let p = i(direct(r, S::ALLOC_STREAM_POS_8, &[])?);
+        let p = i(direct(r, r.build.alloc_stream_pos_8, &[])?);
         let count = {
             let mut m = r.mem.borrow_mut();
             m.set_q(lst + 0x18, p);
             m.d(lst + 0x10) as u64
         };
-        direct(r, S::LOAD_STREAM, &[1, p as i128, (count << 4) as i128])?;
+        direct(r, r.build.load_stream, &[1, p as i128, (count << 4) as i128])?;
         for k in 0..count {
             let a = p + 16 * k;
-            r.mem.borrow_mut().set_q(S::G_VAR_XASSET, a);
-            direct(r, S::LOAD_XASSET, &[0])?;
+            r.mem.borrow_mut().set_q(r.build.g_var_xasset, a);
+            direct(r, r.build.load_xasset, &[0])?;
             let entry = {
                 let mut m = r.mem.borrow_mut();
                 (m.d(a), m.q(a + 8))
@@ -347,6 +354,6 @@ fn run(r: &Rt, loader: &Loader) -> Result<(), Error> {
             loader.state.borrow_mut().assets.push(entry);
         }
     }
-    direct(r, S::POP_STREAM, &[])?;
+    direct(r, r.build.pop_stream, &[])?;
     Ok(())
 }

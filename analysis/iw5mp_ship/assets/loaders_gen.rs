@@ -16723,29 +16723,38 @@ pub static FUNCS: &[(u64, Func)] = &[
     (0x1403597e0, f_1403597E0 as Func),
 ];
 
-/// stand_ins.py: what the loaders call that is not stream loading, and where load.py puts things.
+/// This build's stand-ins (stand_ins.for_build("iw5mp_ship")): what the loaders call that is not stream loading.
+pub static BUILD: crate::rt::Build = crate::rt::Build {
+    id: "iw5mp_ship",
+    exe_sha256: "62ed2611dc422b9c0667d5ed390a79ee3d0e79fb88ee6a7ffa6bf638aa352a95",
+    funcs: FUNCS,
+    read: 0x1400f54f0,
+    link_asset: 0x14010cf50,
+    find_asset: 0x14010bef0,
+    sl_get_string: 0x140295990,
+    init_streams: 0x1401110a0,
+    push_stream: 0x1401111f0,
+    pop_stream: 0x1401111b0,
+    load_stream: 0x140111350,
+    create_texture: 0x1401db500,
+    alloc_stream_pos_8: 0x1400f5890,
+    load_script_string_list: 0x1400fca10,
+    load_xasset: 0x140102120,
+    size_handlers: 0x1405527d0,
+    name_handlers: 0x1405524f0,
+    g_asset_list: 0x141287158,
+    g_script_string_list: 0x1412880a0,
+    g_var_xasset: 0x1412870a8,
+    g_block_pos: 0x1418fdd30,
+    g_stream_pos: 0x1418fdd88,
+    g_stream_block: 0x1418fdd78,
+    asset_list: 0x141206d70,
+    skipped: &[0x1402898d0, 0x140289910],
+    dvars: &[(0x14442eca0, 0), (0x14442ec00, 0)],
+};
+
+/// stand_ins.py: where load.py puts things (the same in every build), and the names it gives.
 pub mod stand_ins {
-    pub const READ: u64 = 0x1400f54f0;
-    pub const LINK_ASSET: u64 = 0x14010cf50;
-    pub const FIND_ASSET: u64 = 0x14010bef0;
-    pub const SL_GET_STRING: u64 = 0x140295990;
-    pub const INIT_STREAMS: u64 = 0x1401110a0;
-    pub const PUSH_STREAM: u64 = 0x1401111f0;
-    pub const POP_STREAM: u64 = 0x1401111b0;
-    pub const LOAD_STREAM: u64 = 0x140111350;
-    pub const CREATE_TEXTURE: u64 = 0x1401db500;
-    pub const ALLOC_STREAM_POS_8: u64 = 0x1400f5890;
-    pub const LOAD_SCRIPT_STRING_LIST: u64 = 0x1400fca10;
-    pub const LOAD_XASSET: u64 = 0x140102120;
-    pub const SIZE_HANDLERS: u64 = 0x1405527d0;
-    pub const NAME_HANDLERS: u64 = 0x1405524f0;
-    pub const G_ASSET_LIST: u64 = 0x141287158;
-    pub const G_SCRIPT_STRING_LIST: u64 = 0x1412880a0;
-    pub const G_VAR_XASSET: u64 = 0x1412870a8;
-    pub const G_BLOCK_POS: u64 = 0x1418fdd30;
-    pub const G_STREAM_POS: u64 = 0x1418fdd88;
-    pub const G_STREAM_BLOCK: u64 = 0x1418fdd78;
-    pub const ASSET_LIST: u64 = 0x141206d70;
     pub const XASSETLIST_SIZE: u64 = 0x20;
     pub const BLOCKS: u64 = 0x200000000;
     pub const POOL: u64 = 0x300000000;
@@ -16753,10 +16762,6 @@ pub mod stand_ins {
     pub const LINK_POOL: u64 = 0x300100000;
     pub const HEAP: u64 = 0x400000000;
     pub const HEAP_SIZE: u64 = 0x40000000;
-    /// functions answered with 0 (thread priority only)
-    pub const SKIPPED: &[u64] = &[0x1402898d0, 0x140289910];
-    /// (dvar_t * global, current value) of the dvars load.py gives values, in DVAR_AT order
-    pub const DVARS: &[(u64, u64)] = &[(0x14442eca0, 0), (0x14442ec00, 0)];
     /// imports called by name that do nothing for a single reader (lock brackets, waits)
     pub const NO_OPS: &[&str] = &["Sleep", "LOCK", "UNLOCK"];
     /// tools/assets/zone.py ASSET_TYPES: the type names, by number
