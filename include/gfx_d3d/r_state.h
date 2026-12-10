@@ -97,6 +97,14 @@ struct MaterialTechnique
 };
 static_assert(__builtin_offsetof(MaterialTechnique, passArray) == 0x10, "MaterialTechnique::passArray (Store)");
 
+struct GfxViewport
+{
+	int x;
+	int y;
+	int width;
+	int height;
+};
+
 // The code constants, matrices' versions and code images, as far as read (GfxCmdBufSourceState). The PC has 0x54
 // code constants (the Xbox 360 0x52): code matrices are numbered from 0x54.
 struct GfxImage;
@@ -110,9 +118,19 @@ struct GfxCmdBufSourceState
 	unsigned short constVersions[0x54];
 	char unknown16E4[0x1754 - 0x16E4];
 	unsigned short matrixVersions[16];
-	char unknown1774[0x17CC - 0x1774];
+	char unknown1774[0x17C0 - 0x1774];
+	int viewMode;                                // GfxViewMode: 2 is 2D
+	char unknown17C4[0x17CC - 0x17C4];
 	float sceneFloatTime;                        // sceneDef.floatTime
-	char unknown17D0[0x181E - 0x17D0];
+	char unknown17D0[0x17F8 - 0x17D0];
+	GfxViewport sceneViewport;
+	char unknown1808[0x180C - 0x1808];
+	int viewportBehavior;                        // 1: GFX_USE_VIEWPORT_FULL
+	int renderTargetWidth;
+	int renderTargetHeight;
+	char unknown1818[0x181C - 0x1818];
+	bool viewportIsDirty;
+	char unknown181D;
 	bool useTextureOverrides;
 };
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImages) == 0x1340, "GfxCmdBufSourceState::codeImages");
@@ -120,6 +138,10 @@ static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImageSamplerStates) =
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, matrixVersions) == 0x1754, "GfxCmdBufSourceState::matrixVersions");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, sceneFloatTime) == 0x17CC, "GfxCmdBufSourceState::sceneDef.floatTime");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, useTextureOverrides) == 0x181E, "useTextureOverrides (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, viewMode) == 0x17C0, "GfxCmdBufSourceState::viewMode (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, sceneViewport) == 0x17F8, "sceneViewport (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, renderTargetWidth) == 0x1810, "renderTargetWidth (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, viewportIsDirty) == 0x181C, "viewportIsDirty (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, constVersions) == 0x163C, "GfxCmdBufSourceState::constVersions");
 
 // The device, index buffer, vertex declaration and streams last given to the device (GfxCmdBufPrimState).
@@ -164,11 +186,28 @@ inline void R_SetDoubleStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBu
 		R_ChangeStreamSource(state, 1, vb1, offset1, stride1);
 }
 
-inline void R_SetStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 *vb, unsigned int offset,
+// Store 1401BA5A0 is an out-of-line copy (gfx_d3d/r_state.h:808); the rest of the build inlines it.
+void R_SetStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 *vb, unsigned int offset, unsigned int stride);
+inline void R_SetStreamSourceInline(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 *vb, unsigned int offset,
 	unsigned int stride)
 {
 	R_SetDoubleStreamSource(state, vb, offset, stride, nullptr, 0, 0);
 }
+
+// A dynamic mesh (GfxMeshData, the Store's x64 layout, as far as read).
+struct GfxMeshData
+{
+	unsigned int indexCount;
+	unsigned int totalIndexCount;
+	unsigned short *indices;
+	int vbUsed;      // vb.used
+	int vbTotal;     // vb.total
+	IDirect3DVertexBuffer9 *vbBuffer;  // vb.buffer
+	unsigned char *vbVerts;            // vb.verts
+	unsigned int vertSize;
+};
+static_assert(__builtin_offsetof(GfxMeshData, vbBuffer) == 0x18, "GfxMeshData::vb.buffer (Store)");
+static_assert(__builtin_offsetof(GfxMeshData, vertSize) == 0x28, "GfxMeshData::vertSize (Store)");
 
 struct IDirect3DBaseTexture9;
 struct IDirect3DVertexShader9;
@@ -196,13 +235,6 @@ struct MaterialPixelShader
 	IDirect3DPixelShader9 *ps;  // prog.ps
 };
 
-struct GfxViewport
-{
-	int x;
-	int y;
-	int width;
-	int height;
-};
 
 struct GfxDrawPrimArgs
 {
@@ -339,6 +371,9 @@ void R_ChangeDepthRange(GfxCmdBufState *state, int depthRangeType);
 void R_HW_SetScissor(GfxCmdBufState *state, const GfxViewport *scissor);
 void R_HW_DisableScissor(GfxCmdBufState *state);
 void R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor);
+extern float data_14418F160;  // r_scaleViewport's value, cached
+void R_Set3D(GfxCmdBufSourceState *source);
+void R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport);
 void sub_1401FF360(GfxCmdBufContext context);
 void R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor);
 void sub_140200660(IDirect3DDevice9 *device);
@@ -370,4 +405,6 @@ void R_SetPassShaderObjectArguments(GfxCmdBufContext context, unsigned int argCo
 void R_SetPassShaderStableArguments(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *arg);
 void R_UpdateVertexDecl(GfxCmdBufState *state);
 void R_SetupPass(GfxCmdBufContext context, unsigned int passIndex);
+struct GfxCmdBufState;
+void sub_140200760(GfxCmdBufState *state, const GfxMeshData *mesh);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

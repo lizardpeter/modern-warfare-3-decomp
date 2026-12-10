@@ -266,3 +266,81 @@ CASES += [
     {"name": "sub_140200660", "ret": "void", "builds": ["iw5mp_ship"],
      "inputs": [{"args": [D.DEVICE], "setup": plain_state([])}]},
 ]
+
+
+# R_SetViewport (1402010F0) and the viewport update sub_1401FF360: the source state (its viewport fields and code
+# constants) and the state in OBJECTS, so the constants, their versions and the cached viewport are compared.
+# R_Set3D is a logging fake.
+SOURCE = D.OBJECTS + 0x1B0000
+
+
+def viewport_world(source_fields, state_viewport, scale):
+    scissor = tuple(rng.randrange(0, 2000) for _ in range(4))
+    depth = rng.choice(((0.015625, 1.0), (0.0, 0.015625)))
+    versions = [rng.randrange(0x10000) for _ in range(0x54)]
+
+    def run(w):
+        D.make_device(w)
+        w.write(0x14418F160, struct.pack("<f", scale))
+        source = bytearray(0x1830)
+        struct.pack_into("<84H", source, 0x163C, *versions)
+        for offset, fmt, value in source_fields:
+            struct.pack_into(fmt, source, offset, *value)
+        w.write(SOURCE, bytes(source))
+        state = bytearray(0xBE0)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        struct.pack_into("<ff", state, 0x188, *depth)
+        struct.pack_into("<4i", state, 0xBB8, *scissor)
+        struct.pack_into("<4i", state, 0xBC8, *state_viewport)
+        w.write(STATE, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", SOURCE, STATE))
+    return run
+
+
+def viewport_update_inputs():
+    out = []
+    for _ in range(150):
+        width, height = rng.choice(((1920, 1080), (1280, 720), (2560, 1440), (640, 480), (1, 1)))
+        scene = (rng.randrange(0, 300), rng.randrange(0, 300), rng.randrange(1, width + 1), rng.randrange(1, height + 1))
+        fields = [(0x17C0, "<i", (rng.choice((0, 1, 2, 3)),)), (0x17F8, "<4i", scene),
+                  (0x180C, "<iii", (rng.choice((0, 1, 2)), width, height)), (0x181C, "<B", (rng.choice((0, 1, 1)),))]
+        scale = rng.choice((1.0, 0.5, 0.75, 0.333, 0.0, 0.01, float("nan")))
+        state_viewport = rng.choice((scene, (0, 0, width, height), (1, 2, 3, 4)))
+        out.append({"args": [CONTEXT], "setup": viewport_world(fields, state_viewport, scale)})
+    return out
+
+
+def fake_set3d(mu):
+    D.log_line(mu, f"R_Set3D {mu.reg_read(UX.UC_X86_REG_RCX):#x}")
+
+
+from unicorn import x86_const as UX
+
+CASES += [
+    {"name": "R_SetViewport", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, struct.pack("<4i", *v)], "setup": viewport_world([], cached, 1.0)}
+                for v in ((0, 0, 1920, 1080), (10, 20, 300, 400), (-5, 7, 1, 1))
+                for cached in ((0, 0, 1920, 1080), (10, 20, 300, 400), (9, 9, 9, 9))]},
+    {"name": "sub_1401FF360", "ret": "void", "builds": ["iw5mp_ship"], "fakes": {"R_Set3D": fake_set3d},
+     "inputs": viewport_update_inputs()},
+]
+
+
+def stream_cases():
+    out = []
+    for s0 in ((0, 0, 0), (0x20, 0x5000, 0), (0x20, 0x5000, 0x40)):
+        for s1 in ((0, 0, 0), (8, 0x6000, 0)):
+            for vb, offset, stride in ((0x5000, 0, 0x20), (0x5000, 0x40, 0x20), (0, 0, 0), (0x7000, 4, 0x2C)):
+                out.append(({"s0": s0, "s1": s1}, vb, offset, stride))
+    return out
+
+
+CASES += [
+    {"name": "R_SetStreamSource", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE + 0x110, vb, offset, stride], "setup": plain_state(streams_fields(c["s0"], c["s1"]))}
+                for c, vb, offset, stride in stream_cases()]},
+    {"name": "sub_140200760", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, struct.pack("<IIQiiQQI4x", 0, 0, 0, 0, 0, vb, 0, stride)],
+                 "setup": plain_state(streams_fields(c["s0"], c["s1"]))}
+                for c, vb, offset, stride in stream_cases()]},
+]

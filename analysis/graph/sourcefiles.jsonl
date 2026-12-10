@@ -1021,6 +1021,7 @@
 {"path": "gfx_d3d/r_spotshadow.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_stages.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_state.cpp", "subsystem": "gfx_d3d"}
+{"path": "gfx_d3d/r_state.h", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_state_utils.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_state_vertex.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_staticmodel.cpp", "subsystem": "gfx_d3d"}

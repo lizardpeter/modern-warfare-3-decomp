@@ -459,3 +459,116 @@ void R_TextureFromCodeError(GfxCmdBufSourceState *source, unsigned int codeTextu
 	(void)source;
 	Com_Error(ERR_DROP, "Tried to use '%s' when it isn't valid\n", data_144432508[codeTexture]);
 }
+
+// Sets the device viewport with the state's depth range, then puts the scissor rectangle back (both PC viewport
+// changes do this).
+static inline void R_HW_SetViewportAndScissor(GfxCmdBufState *state, IDirect3DDevice9 *device, int x, int y, int width,
+	int height)
+{
+	int scissorX = state->scissorX, scissorY = state->scissorY, scissorW = state->scissorW, scissorH = state->scissorH;
+	D3DVIEWPORT9 viewport;
+	viewport.X = x;
+	viewport.Y = y;
+	viewport.Width = width;
+	viewport.Height = height;
+	viewport.MinZ = state->depthRangeNear;
+	viewport.MaxZ = state->depthRangeFar;
+	device->lpVtbl->SetViewport(device, &viewport);
+	RECT rect;
+	rect.left = scissorX;
+	rect.top = scissorY;
+	rect.right = scissorX + scissorW;
+	rect.bottom = scissorY + scissorH;
+	device->lpVtbl->SetScissorRect(device, &rect);
+}
+
+// Store 1402010F0  gfx_d3d/r_state.cpp:1684
+void R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport)
+{
+	if (viewport->x == state->viewport.x && viewport->y == state->viewport.y && viewport->width == state->viewport.width
+		&& viewport->height == state->viewport.height)
+		return;
+	state->viewport = *viewport;
+	R_HW_SetViewportAndScissor(state, state->prim.device, viewport->x, viewport->y, viewport->width, viewport->height);
+}
+
+// Store 1401FF360  gfx_d3d/r_state.cpp (R_HW_EnableScissor's R_Set3D and viewport update, r_state.cpp:2416, as a
+// function of its own; R_GetViewport, R_SetViewport and R_UpdateViewport inlined)
+// After R_Set3D, a dirty viewport: the full render target or the scene viewport, shrunk about its centre by
+// r_scaleViewport outside 2D, given to the device, and its shader constants updated (the render target size and its
+// reciprocal, and the viewport's scale and offset in texture space).
+void sub_1401FF360(GfxCmdBufContext context)
+{
+	GfxCmdBufSourceState *source = context.source;
+	R_Set3D(source);
+	if (!source->viewportIsDirty)
+		return;
+	GfxViewport viewport;
+	if (source->viewportBehavior == 1)
+	{
+		viewport.x = 0;
+		viewport.y = 0;
+		viewport.width = source->renderTargetWidth;
+		viewport.height = source->renderTargetHeight;
+	}
+	else
+	{
+		viewport = source->sceneViewport;
+	}
+	float scale = data_14418F160;
+	if (source->viewMode != 2 && scale != 1.0f)
+	{
+		float border = 1.0f - scale;
+		float width = (float)viewport.width;
+		int scaledWidth = (int)(width * scale);
+		viewport.x += (int)(width * border * 0.5f);
+		viewport.y += (int)((float)viewport.height * border * 0.5f);
+		viewport.width = scaledWidth > 1 ? scaledWidth : 1;
+		int scaledHeight = (int)((float)viewport.height * scale);
+		viewport.height = scaledHeight > 1 ? scaledHeight : 1;
+	}
+	GfxCmdBufState *state = context.state;
+	if (viewport.x != state->viewport.x || viewport.y != state->viewport.y || viewport.width != state->viewport.width
+		|| viewport.height != state->viewport.height)
+	{
+		state->viewport = viewport;
+		R_HW_SetViewportAndScissor(state, state->prim.device, viewport.x, viewport.y, viewport.width, viewport.height);
+	}
+	source->viewportIsDirty = false;
+	float targetHeight = (float)source->renderTargetHeight;
+	float targetWidth = (float)source->renderTargetWidth;
+	source->consts[0x1B][1] = targetHeight;  // CONST_SRC_CODE_RENDER_TARGET_SIZE
+	source->consts[0x1B][0] = targetWidth;
+	float invHeight = 1.0f / targetHeight;
+	float invWidth = 1.0f / targetWidth;
+	source->consts[0x1B][3] = invHeight;
+	source->consts[0x1B][2] = invWidth;
+	++source->constVersions[0x1B];
+	source->consts[0x47][2] = 0.0f;
+	source->consts[0x47][3] = 1.0f;
+	float halfHeight = (float)viewport.height * invHeight * 0.5f;
+	float offsetY = (float)viewport.y * invHeight + halfHeight + invHeight * 0.5f;
+	source->consts[0x47][1] = -halfHeight;
+	float halfWidth = (float)viewport.width * invWidth * 0.5f;
+	float offsetX = (float)viewport.x * invWidth + halfWidth + invWidth * 0.5f;
+	source->consts[0x47][0] = halfWidth;
+	++source->constVersions[0x47];
+	source->consts[0x48][1] = offsetY;
+	source->consts[0x48][2] = 0.0f;
+	source->consts[0x48][3] = 0.0f;
+	source->consts[0x48][0] = offsetX;
+	++source->constVersions[0x48];
+}
+
+// Store 1401BA5A0  gfx_d3d/r_state.h:808
+void R_SetStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 *vb, unsigned int offset, unsigned int stride)
+{
+	R_SetDoubleStreamSource(state, vb, offset, stride, nullptr, 0, 0);
+}
+
+// Store 140200760  gfx_d3d (R_DrawQuadMesh's streams, r_meshdata.cpp:138)
+// A dynamic mesh's vertices on stream 0 from its start, nothing on stream 1.
+void sub_140200760(GfxCmdBufState *state, const GfxMeshData *mesh)
+{
+	R_SetStreamSourceInline(&state->prim, mesh->vbBuffer, 0, mesh->vertSize);
+}
