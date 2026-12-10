@@ -4,6 +4,108 @@
 
 #include <string.h>
 
+// Whether a vertex register holds this code constant or matrix at its current version; if not, records it (a matrix
+// also marks the registers of its other rows unknown). R_IsShaderConstantUpToDate and R_IsShaderMatrixUpToDate.
+static inline bool R_VertexConstantUpToDate(GfxCmdBufContext context, const MaterialShaderArgument *arg)
+{
+	unsigned int index = arg->u.codeConst.index;
+	unsigned int routing = index | arg->u.codeConst.firstRow << 16 | (unsigned int)arg->u.codeConst.rowCount << 24;
+	unsigned long long *cache = &context.state->vertexShaderConstState[arg->dest];
+	if (index < 0x54)
+	{
+		unsigned long long version = (unsigned long long)context.source->constVersions[index] << 32 | routing;
+		if (*cache == version)
+			return true;
+		*cache = version;
+		return false;
+	}
+	unsigned long long version = (unsigned long long)context.source->matrixVersions[(int)(index - 0x54) >> 2] << 32 | routing;
+	if (*cache == version)
+		return true;
+	*cache = version;
+	for (unsigned int rows = arg->u.codeConst.rowCount; --rows;)
+		*++cache = ~0ull;
+	return false;
+}
+
+static inline void R_SetVertexConstantFromCodeInline(GfxCmdBufContext context, const MaterialShaderArgument *arg)
+{
+	if (R_VertexConstantUpToDate(context, arg))
+		return;
+	unsigned int index = arg->u.codeConst.index;
+	const float *data = index < 0x54 ? context.source->consts[index]
+		: R_GetCodeMatrix(context.source, index, arg->u.codeConst.firstRow);
+	IDirect3DDevice9 *device = context.state->prim.device;
+	device->lpVtbl->SetVertexShaderConstantF(device, arg->dest, data, arg->u.codeConst.rowCount);
+}
+
+// Store 1401FC720  gfx_d3d/r_shade.cpp:123
+void R_SetVertexShaderConstantFromCode(GfxCmdBufContext context, const MaterialShaderArgument *arg)
+{
+	R_SetVertexConstantFromCodeInline(context, arg);
+}
+
+// Store 1401FC290  gfx_d3d/r_shade.cpp:330
+// The stable code vertex constants: past the material and sampler arguments, the code constants.
+void R_SetPassVertexShaderStableArguments(GfxCmdBufContext context, unsigned int argCount,
+	const MaterialShaderArgument *arg)
+{
+	while (arg->type < MTL_ARG_CODE_VERTEX_CONST)
+	{
+		++arg;
+		if (!--argCount)
+			return;
+	}
+	while (arg->type == MTL_ARG_CODE_VERTEX_CONST)
+	{
+		R_SetVertexConstantFromCodeInline(context, arg);
+		if (!--argCount)
+			return;
+		++arg;
+	}
+}
+
+// Store 1401FC9F0  gfx_d3d/r_shade.cpp:260 (R_SetPassShaderPrimArguments, r_shade.cpp:200, inlined: code vertex
+// constants only)
+void R_SetupPassPerPrimArgs(GfxCmdBufContext context)
+{
+	const MaterialPass *pass = context.state->pass;
+	unsigned int argCount = pass->perPrimArgCount;
+	if (!argCount)
+		return;
+	for (const MaterialShaderArgument *arg = pass->args; arg->type == MTL_ARG_CODE_VERTEX_CONST; ++arg)
+	{
+		R_SetVertexConstantFromCodeInline(context, arg);
+		if (!--argCount)
+			return;
+	}
+}
+
+// Store 1401FBEA0  gfx_d3d/r_shade.cpp:215
+// A pass's per-object arguments: code vertex constants, then code images (an image the frame hasn't set is an error).
+void R_SetPassShaderObjectArguments(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *arg)
+{
+	while (arg->type == MTL_ARG_CODE_VERTEX_CONST)
+	{
+		R_SetVertexConstantFromCodeInline(context, arg);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+	if (arg->type != MTL_ARG_CODE_PIXEL_SAMPLER)
+		return;
+	GfxCmdBufSourceState *source = context.source;
+	do
+	{
+		unsigned char samplerState;
+		const GfxImage *image = R_GetTextureFromCode(source, arg->u.nameHash, &samplerState);
+		if (!image)
+			R_TextureFromCodeError(source, arg->u.nameHash);
+		R_SetSampler(context, arg->dest, samplerState, image);
+		++arg;
+	} while (--argCount && arg->type == MTL_ARG_CODE_PIXEL_SAMPLER);
+}
+
 // Store 1401FBD00  gfx_d3d/r_shade.cpp (PC only: IW4 PC's R_SetPassPixelShaderStableArguments, which the Xbox 360
 // reference folds into R_SetPassShaderStableArguments)
 // Sets a pass's stable pixel shader constants: past the vertex arguments, code constants (skipped when the register

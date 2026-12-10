@@ -162,6 +162,7 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetTexture) == 0x208, "ID
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexShader) == 0x2E0, "IDirect3DDevice9::SetVertexShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShader) == 0x358, "IDirect3DDevice9::SetPixelShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetStreamSource) == 0x320, "IDirect3DDevice9::SetStreamSource");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexShaderConstantF) == 0x2F0, "IDirect3DDevice9::SetVertexShaderConstantF");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShaderConstantF) == 0x368, "IDirect3DDevice9::SetPixelShaderConstantF");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetSamplerState) == 0x228, "IDirect3DDevice9::SetSamplerState");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderState) == 0x1C8, "IDirect3DDevice9::SetRenderState");

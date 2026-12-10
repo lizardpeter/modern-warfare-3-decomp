@@ -85,14 +85,23 @@ struct MaterialTechnique
 };
 static_assert(__builtin_offsetof(MaterialTechnique, passArray) == 0x10, "MaterialTechnique::passArray (Store)");
 
-// The code constants and their versions, as far as read (GfxCmdBufSourceState).
+// The code constants, matrices' versions and code images, as far as read (GfxCmdBufSourceState). The PC has 0x54
+// code constants (the Xbox 360 0x52): code matrices are numbered from 0x54.
+struct GfxImage;
 struct GfxCmdBufSourceState
 {
 	char unknown0[0xE00];
-	float consts[0x52][4];  // input.consts
-	char unknown1320[0x163C - 0x1320];
-	unsigned short constVersions[0x52];
+	float consts[0x54][4];                      // input.consts
+	const GfxImage *codeImages[30];             // input.codeImages
+	unsigned char codeImageSamplerStates[30];   // input.codeImageSamplerStates
+	char unknown144E[0x163C - 0x144E];
+	unsigned short constVersions[0x54];
+	char unknown16E4[0x1754 - 0x16E4];
+	unsigned short matrixVersions[16];
 };
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImages) == 0x1340, "GfxCmdBufSourceState::codeImages");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImageSamplerStates) == 0x1430, "codeImageSamplerStates");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, matrixVersions) == 0x1754, "GfxCmdBufSourceState::matrixVersions");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, constVersions) == 0x163C, "GfxCmdBufSourceState::constVersions");
 
 // The device, index buffer, vertex declaration and streams last given to the device (GfxCmdBufPrimState).
@@ -200,7 +209,7 @@ struct GfxCmdBufState
 	int depthRangeType;  // GfxDepthRangeType: 0 the scene, otherwise the view model's
 	float depthRangeNear;
 	float depthRangeFar;
-	char unknown190[0x390 - 0x190];
+	unsigned long long vertexShaderConstState[64];
 	unsigned long long pixelShaderConstState[256];
 	unsigned char alphaRef;
 	unsigned int refStateBits[2];
@@ -215,6 +224,7 @@ struct GfxCmdBufState
 };
 static_assert(__builtin_offsetof(GfxCmdBufState, material) == 0x160, "GfxCmdBufState::material (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, pass) == 0x178, "GfxCmdBufState::pass (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, vertexShaderConstState) == 0x190, "GfxCmdBufState::vertexShaderConstState");
 static_assert(__builtin_offsetof(GfxCmdBufState, pixelShaderConstState) == 0x390, "GfxCmdBufState::pixelShaderConstState");
 
 struct GfxCmdBufContext
@@ -281,4 +291,14 @@ void R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor);
 void sub_1401FF360(GfxCmdBufContext context);
 void R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor);
 void sub_140200660(IDirect3DDevice9 *device);
+extern const char *data_144432508[];  // rg.codeImageNames
+
+const float *R_GetCodeMatrix(GfxCmdBufSourceState *source, unsigned int sourceIndex, unsigned int firstRow);
+const GfxImage *R_GetTextureFromCode(GfxCmdBufSourceState *source, unsigned int codeTexture, unsigned char *samplerState);
+void R_TextureFromCodeError(GfxCmdBufSourceState *source, unsigned int codeTexture);
+void R_SetVertexShaderConstantFromCode(GfxCmdBufContext context, const MaterialShaderArgument *arg);
+void R_SetPassVertexShaderStableArguments(GfxCmdBufContext context, unsigned int argCount,
+	const MaterialShaderArgument *arg);
+void R_SetupPassPerPrimArgs(GfxCmdBufContext context);
+void R_SetPassShaderObjectArguments(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *arg);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

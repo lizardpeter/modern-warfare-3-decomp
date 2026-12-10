@@ -2,6 +2,7 @@
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
+#include "universal/q_shared.h"
 
 static inline void SetRenderState(IDirect3DDevice9 *device, unsigned int state, unsigned int value)
 {
@@ -443,4 +444,18 @@ void sub_140200660(IDirect3DDevice9 *device)
 	SetRenderState(device, D3DRS_SEPARATEALPHABLENDENABLE, 1);
 	SetRenderState(device, D3DRS_TWOSIDEDSTENCILMODE, 1);
 	SetRenderState(device, D3DRS_ZENABLE, 0);
+}
+
+// Store 1401FFCE0  gfx_d3d/r_state.cpp:715
+const GfxImage *R_GetTextureFromCode(GfxCmdBufSourceState *source, unsigned int codeTexture, unsigned char *samplerState)
+{
+	*samplerState = source->codeImageSamplerStates[codeTexture];
+	return source->codeImages[codeTexture];
+}
+
+// Store 140201260  gfx_d3d/r_state.cpp:735
+void R_TextureFromCodeError(GfxCmdBufSourceState *source, unsigned int codeTexture)
+{
+	(void)source;
+	Com_Error(ERR_DROP, "Tried to use '%s' when it isn't valid\n", data_144432508[codeTexture]);
 }

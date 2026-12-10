@@ -196,3 +196,121 @@ def warm_inputs():
 
 
 CASES += [{"name": "sub_1401BC4A0", "ret": "uint", "builds": ["iw5mp_ship"], "inputs": warm_inputs()}]
+
+
+# The vertex side: R_SetVertexShaderConstantFromCode (1401FC720), R_SetPassVertexShaderStableArguments (1401FC290),
+# R_SetupPassPerPrimArgs (1401FC9F0), R_SetPassShaderObjectArguments (1401FBEA0), R_GetTextureFromCode (1401FFCE0)
+# and R_TextureFromCodeError (140201260). R_GetCodeMatrix is a fake that logs its arguments and returns rows at
+# MATRIX_ROWS (filled per case); Com_Error is a fake that logs its arguments.
+from unicorn import x86_const as UX
+
+MATRIX_ROWS = D.OBJECTS + 0x1A0000
+SOURCE = D.OBJECTS + 0x1B0000
+CODE_IMAGES = D.OBJECTS + 0x1D8000
+
+
+def fake_code_matrix(mu):
+    index, row = mu.reg_read(UX.UC_X86_REG_RDX) & 0xFFFFFFFF, mu.reg_read(UX.UC_X86_REG_R8) & 0xFFFFFFFF
+    D.log_line(mu, f"R_GetCodeMatrix {index:#x} {row:#x}")
+    return MATRIX_ROWS + (((index - 0x54) & 0x3F) * 4 + (row & 3)) * 0x10
+
+
+def fake_com_error(mu):
+    D.log_line(mu, f"Com_Error {mu.reg_read(UX.UC_X86_REG_RCX) & 0xFFFFFFFF:#x} "
+                   + bytes(mu.mem_read(mu.reg_read(UX.UC_X86_REG_R8), 16)).split(b"\0")[0].decode("latin1"))
+
+
+def vertex_setup(args, cache, null_images=()):
+    """args: [(type, dest, (index, firstRow, rowCount) or code image index)]; cache: {dest: "current"|"stale"|value}."""
+    versions = [rng.randrange(1, 0x10000) for _ in range(0x54)]
+    matrix_versions = [rng.randrange(1, 0x10000) for _ in range(16)]
+    consts = floats(0x54 * 4)
+    rows = floats(64 * 4 * 4)
+    image_states = bytes(rng.randrange(256) for _ in range(30))
+    decode = struct.pack("<32I", *(rng.randrange(1 << 26) for _ in range(32)))
+    cache = {d: v for d, v in cache.items() if any(a[1] == d and isinstance(a[2], tuple) for a in args)}
+
+    def run(w):
+        D.make_device(w)
+        w.write(DECODE_TABLE, decode)
+        w.write(MATRIX_ROWS, rows)
+        source = bytearray(0x1780)
+        source[0xE00:0xE00 + len(consts)] = consts
+        for i in range(30):
+            if i not in null_images:
+                struct.pack_into("<Q", source, 0x1340 + 8 * i, CODE_IMAGES + 0x10 * i)
+        source[0x1430:0x1430 + 30] = image_states
+        struct.pack_into("<84H", source, 0x163C, *versions)
+        struct.pack_into("<16H", source, 0x1754, *matrix_versions)
+        w.write(SOURCE, bytes(source))
+        for i in range(30):
+            w.write(CODE_IMAGES + 0x10 * i, struct.pack("<Q", 0x1A6E0000 + i) + bytes([0, 0, 0, i & 1]) + bytes(4))
+        names = w.alloc(b"".join(f"code{i:02}".encode() + b"\0" for i in range(30)))
+        w.write(0x144432508, struct.pack("<30Q", *(names + 7 * i for i in range(30))))
+        arg_bytes = b""
+        for t, dest, payload in args:
+            u = struct.pack("<HBB", *payload) if isinstance(payload, tuple) else struct.pack("<I", payload)
+            arg_bytes += struct.pack("<HH4x", t, dest) + u + bytes(4)
+        w.write(ARGS, arg_bytes + bytes(16))
+        state = bytearray(0xBE0)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        struct.pack_into("<Q", state, 0x178, w.alloc(bytes(0x18) + bytes([len(args), 0, 0]) + bytes(5)
+                                                    + struct.pack("<Q", ARGS)))
+        for dest, value in cache.items():
+            t, d, payload = next(a for a in args if a[1] == dest and isinstance(a[2], tuple))
+            index, first, count = payload
+            routing = index | first << 16 | count << 24
+            version = versions[index] if index < 0x54 else matrix_versions[(index - 0x54) >> 2]
+            if value == "current":
+                value = version << 32 | routing
+            elif value == "stale":
+                value = (version ^ 1) << 32 | routing
+            struct.pack_into("<Q", state, 0x190 + 8 * dest, value)
+        w.write(STATE, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", SOURCE, STATE))
+    return run
+
+
+def code_arg(dest=None):
+    if rng.random() < 0.5:
+        index, first, count = rng.randrange(0x54), rng.randrange(4), rng.randrange(1, 5)
+    else:
+        index, first, count = rng.randrange(0x54, 0x54 + 64), rng.randrange(4), rng.randrange(1, 5)
+    return (4, rng.randrange(60) if dest is None else dest, (index, first, count))
+
+
+def vertex_specs(with_skipped, with_samplers):
+    out = []
+    for _ in range(70):
+        args = [(rng.randrange(4), rng.randrange(60), (0, 0, 1)) for _ in range(rng.randrange(3) if with_skipped else 0)]
+        dests = rng.sample(range(56), rng.randrange(1, 6))
+        args += [code_arg(d) for d in dests]
+        if with_samplers:
+            args += [(5, rng.randrange(16), rng.randrange(30)) for _ in range(rng.randrange(4))]
+        if rng.random() < 0.3:
+            args.append((6, 1, (0, 0, 1)))
+        cache = {d: rng.choice(("current", "stale", 0)) for d in dests}
+        out.append((args, cache))
+    return out
+
+
+VERTEX_FAKES = {"R_GetCodeMatrix": fake_code_matrix, "Com_Error": fake_com_error}
+
+CASES += [
+    {"name": "R_SetVertexShaderConstantFromCode", "ret": "void", "builds": ["iw5mp_ship"], "fakes": VERTEX_FAKES,
+     "inputs": [{"args": [CONTEXT, ARGS], "setup": vertex_setup(a[:1], c)}
+                for a, c in vertex_specs(False, False) if a[0][0] == 4]},
+    {"name": "R_SetPassVertexShaderStableArguments", "ret": "void", "builds": ["iw5mp_ship"], "fakes": VERTEX_FAKES,
+     "inputs": [{"args": [CONTEXT, n, ARGS], "setup": vertex_setup(a, c)}
+                for a, c in vertex_specs(True, False) for n in sorted({1, len(a)})]},
+    {"name": "R_SetupPassPerPrimArgs", "ret": "void", "builds": ["iw5mp_ship"], "fakes": VERTEX_FAKES,
+     "inputs": [{"args": [CONTEXT], "setup": vertex_setup(a, c)} for a, c in vertex_specs(False, False)]},
+    {"name": "R_SetPassShaderObjectArguments", "ret": "void", "builds": ["iw5mp_ship"], "fakes": VERTEX_FAKES,
+     "inputs": [{"args": [CONTEXT, n, ARGS], "setup": vertex_setup(a, c, nulls)}
+                for a, c in vertex_specs(False, True) for n in sorted({1, len(a)})
+                for nulls in ((), tuple(range(0, 30, 3)))]},
+    {"name": "R_GetTextureFromCode", "ret": "uint64", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [SOURCE, i, D.OBJECTS + 0x1E8000], "setup": vertex_setup([], {})} for i in range(30)]},
+    {"name": "R_TextureFromCodeError", "ret": "void", "builds": ["iw5mp_ship"], "fakes": VERTEX_FAKES,
+     "inputs": [{"args": [SOURCE, i], "setup": vertex_setup([], {})} for i in range(30)]},
+]

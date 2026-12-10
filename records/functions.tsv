@@ -85,3 +85,9 @@ iw5mp_ship	1401FFDD0	matches	src/gfx_d3d/r_state.cpp	R_HW_DisableScissor
 iw5mp_ship	1401FFE20	matches	src/gfx_d3d/r_state.cpp	R_HW_EnableScissor2D
 iw5mp_ship	1401FFE60	matches	src/gfx_d3d/r_state.cpp	R_HW_EnableScissor
 iw5mp_ship	140200660	matches	src/gfx_d3d/r_state.cpp	sub_140200660 (PC render state defaults)
+iw5mp_ship	1401FC720	matches	src/gfx_d3d/r_shade.cpp	R_SetVertexShaderConstantFromCode
+iw5mp_ship	1401FC290	matches	src/gfx_d3d/r_shade.cpp	R_SetPassVertexShaderStableArguments
+iw5mp_ship	1401FC9F0	matches	src/gfx_d3d/r_shade.cpp	R_SetupPassPerPrimArgs
+iw5mp_ship	1401FBEA0	matches	src/gfx_d3d/r_shade.cpp	R_SetPassShaderObjectArguments
+iw5mp_ship	1401FFCE0	matches	src/gfx_d3d/r_state.cpp	R_GetTextureFromCode
+iw5mp_ship	140201260	matches	src/gfx_d3d/r_state.cpp	R_TextureFromCodeError
