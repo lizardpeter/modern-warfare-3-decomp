@@ -104,6 +104,16 @@ state. The Store build added a size clamp to the same function but not this chec
 - **Reach:** the host of a party or lobby the player is in.
 - **Fix (P0038):** a part outside the 7 is dropped. `tests/enhanced/test_party_state.py`.
 
+## A party state member index wasn't bounded (B0033, fixed by P0039)
+
+The party state's member list (`PartyClient_ParseMemberListFromPacket`, Store `1400DA500`) gives each member's index
+as a byte from the host's message and checks only that it's greater than the last one parsed, in the reference too.
+An index past the 18 member slots was used to write that member's data past the member array.
+
+- **Reach:** the host of a party or lobby the player is in.
+- **Fix (P0039):** at that one read (`1400DA5B7`), an index outside the 18 slots reads as -1, which the parse's own
+  invalid-index check rejects. `tests/enhanced/test_party_members.py`.
+
 ## Checked, not affected
 
 - **Display mode enumeration** (Ghosts' DXGI mode list, its P0040): MW3 enumerates through D3D9 and stops at 256

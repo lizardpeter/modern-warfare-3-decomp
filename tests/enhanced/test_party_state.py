@@ -36,3 +36,4 @@ def check_valid_parts_unchanged(ctx):
 
 
 CHECKS = [check_part_seven_dropped, check_valid_parts_unchanged]
+

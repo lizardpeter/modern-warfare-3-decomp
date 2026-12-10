@@ -47,6 +47,9 @@ CALL_HOOKS = [
              "enhanced/universal/dvar_hooks.cpp"),
     # P0032: CG_DrawActiveFrame's call to CalcViewValues, the finished view moved on to the render time
     CallHook(0x70054, 0x74E60, "?CalcViewValues@@YAXH@Z", "Enhanced_CalcViewValues", "enhanced/cgame_mp/cg_view_hook.cpp"),
+    # P0039: the party state member list's read of a member index, kept to the 18 member slots
+    CallHook(0xDA5B7, 0x281170, "?MSG_ReadByte@@YAHPEAUmsg_t@@@Z", "Enhanced_ReadPartyMemberIndex",
+             "enhanced/client_mp/partyclient.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

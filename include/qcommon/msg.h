@@ -20,3 +20,4 @@ static_assert(__builtin_offsetof(msg_t, cursize) == 0x1C, "msg_t::cursize");
 
 int MSG_ReadLong(msg_t *msg);
 int MSG_ReadBits(msg_t *msg, unsigned int numBits);
+int MSG_ReadByte(msg_t *msg);

@@ -144,8 +144,9 @@ from the sister repos, each to confirm in MW3:
   reference: `PartyAtomic_ReadAndVerifyJoinIdentifier`, `PartyAtomicHost_AddAnonymousMember`,
   `PartyHost_AddPartyMemberToLobby`), a challenge and response with members added from session data. Its message
   reads are the audit. Checked so far: `Party_ReadMemberInfo` bounds its strings; the party state's part index
-  wasn't checked (B0032, fixed by P0038). Still to read: the rest of the party state parse
-  (`PartyClient_ParsePartyStatePacket` and what it reads into member slots) and the join and migration messages.
+  wasn't checked (B0032, fixed by P0038), nor the member index in its member list (B0033, fixed by P0039). Still to
+  read: the match rules part of the party state (`PartyClient_ParseMatchRulesFromPacket`), the header data
+  (1400DAC00) and the join and migration messages.
 
 ## Later
 
