@@ -74,13 +74,60 @@ struct GfxCmdBufSourceState
 };
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, constVersions) == 0x163C, "GfxCmdBufSourceState::constVersions");
 
+// The device, index buffer, vertex declaration and streams last given to the device (GfxCmdBufPrimState).
+struct IDirect3DVertexBuffer9;
+struct IDirect3DIndexBuffer9;
+struct IDirect3DVertexDeclaration9;
+struct GfxCmdBufPrimStream
+{
+	unsigned int stride;
+	IDirect3DVertexBuffer9 *vb;
+	unsigned int offset;
+};
+struct GfxCmdBufPrimState
+{
+	IDirect3DDevice9 *device;
+	IDirect3DIndexBuffer9 *indexBuffer;
+	int vertDeclType;
+	unsigned int primType;
+	GfxCmdBufPrimStream streams[2];
+	IDirect3DVertexDeclaration9 *vertexDecl;
+};
+static_assert(__builtin_offsetof(GfxCmdBufPrimState, streams) == 0x18, "GfxCmdBufPrimState::streams (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufPrimState, streams[1].offset) == 0x40, "GfxCmdBufPrimState::streams[1]");
+static_assert(sizeof(GfxCmdBufPrimState) == 0x50, "GfxCmdBufPrimState (Store)");
+
+// Sets a stream if it differs from the one the device has (R_ChangeStreamSource and its callers, r_state.h).
+inline void R_ChangeStreamSource(GfxCmdBufPrimState *state, unsigned int streamIndex, IDirect3DVertexBuffer9 *vb,
+	unsigned int offset, unsigned int stride)
+{
+	state->streams[streamIndex].vb = vb;
+	state->streams[streamIndex].offset = offset;
+	state->streams[streamIndex].stride = stride;
+	state->device->lpVtbl->SetStreamSource(state->device, streamIndex, vb, offset, stride);
+}
+
+inline void R_SetDoubleStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 *vb0, unsigned int offset0,
+	unsigned int stride0, IDirect3DVertexBuffer9 *vb1, unsigned int offset1, unsigned int stride1)
+{
+	if (state->streams[0].vb != vb0 || state->streams[0].offset != offset0 || state->streams[0].stride != stride0)
+		R_ChangeStreamSource(state, 0, vb0, offset0, stride0);
+	if (state->streams[1].vb != vb1 || state->streams[1].offset != offset1 || state->streams[1].stride != stride1)
+		R_ChangeStreamSource(state, 1, vb1, offset1, stride1);
+}
+
+inline void R_SetStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBuffer9 *vb, unsigned int offset,
+	unsigned int stride)
+{
+	R_SetDoubleStreamSource(state, vb, offset, stride, nullptr, 0, 0);
+}
+
 // The command buffer state, as far as the reconstruction reads it (the Store's x64 offsets; the Xbox 360 reference
 // has the same fields in the same order at its own).
 struct GfxCmdBufState
 {
 	char unknown0[0x110];
-	IDirect3DDevice9 *device;  // prim.device
-	char unknown118[0x160 - 0x118];
+	GfxCmdBufPrimState prim;
 	Material *material;
 	char unknown168[0x178 - 0x168];
 	const MaterialPass *pass;
@@ -99,7 +146,7 @@ struct GfxCmdBufContext
 	GfxCmdBufSourceState *source;
 	GfxCmdBufState *state;
 };
-static_assert(__builtin_offsetof(GfxCmdBufState, device) == 0x110, "GfxCmdBufState::prim.device (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, prim) == 0x110, "GfxCmdBufState::prim (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, alphaRef) == 0xB90, "GfxCmdBufState::alphaRef (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, refStateBits) == 0xB94, "GfxCmdBufState::refStateBits (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, activeStateBits) == 0xB9C, "GfxCmdBufState::activeStateBits");

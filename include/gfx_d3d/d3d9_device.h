@@ -8,6 +8,7 @@
 
 struct IDirect3DDevice9;
 
+struct IDirect3DVertexBuffer9;
 struct IDirect3DDevice9Vtbl
 {
 	void *QueryInterface;  // 0
@@ -110,7 +111,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetVertexShaderConstantI;  // 97
 	void *SetVertexShaderConstantB;  // 98
 	void *GetVertexShaderConstantB;  // 99
-	void *SetStreamSource;  // 100
+	long(__stdcall *SetStreamSource)(IDirect3DDevice9 *device, unsigned int streamNumber, IDirect3DVertexBuffer9 *vb, unsigned int offset, unsigned int stride);  // 100
 	void *GetStreamSource;  // 101
 	void *SetStreamSourceFreq;  // 102
 	void *GetStreamSourceFreq;  // 103
@@ -136,6 +137,7 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetStreamSource) == 0x320, "IDirect3DDevice9::SetStreamSource");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShaderConstantF) == 0x368, "IDirect3DDevice9::SetPixelShaderConstantF");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetSamplerState) == 0x228, "IDirect3DDevice9::SetSamplerState");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderState) == 0x1C8, "IDirect3DDevice9::SetRenderState");

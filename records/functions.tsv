@@ -70,3 +70,4 @@ iw5mp_ship	1401FE9A0	matches	src/gfx_d3d/r_state.cpp	R_ChangeState_0
 iw5mp_ship	1401FEBE0	matches	src/gfx_d3d/r_state.cpp	R_ChangeState_1
 iw5mp_ship	1401FBD00	matches	src/gfx_d3d/r_shade.cpp	R_SetPassPixelShaderStableArguments
 iw5mp_ship	1401FC960	matches	src/gfx_d3d/r_shade.cpp	R_SetupPassCriticalPixelShaderArgs
+iw5mp_ship	1401D3B00	matches	src/gfx_d3d/r_draw_bsp.cpp	R_SetStreamsForBspSurface

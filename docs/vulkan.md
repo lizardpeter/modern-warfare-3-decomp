@@ -88,8 +88,8 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done so far: in `src/gfx_d3d/r_state.cpp`, the material state path (`sub_140200340`,
    `R_ChangeState_0`, `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters) and the
    sampler states (`R_HW_SetSamplerState`, `R_HW_ForceSamplerState`); in `src/gfx_d3d/r_shade.cpp`, the stable pixel
-   shader constants (`R_SetPassPixelShaderStableArguments`, `R_SetupPassCriticalPixelShaderArgs`): 10 functions,
-   65 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
+   shader constants (`R_SetPassPixelShaderStableArguments`, `R_SetupPassCriticalPixelShaderArgs`); in `src/gfx_d3d/r_draw_bsp.cpp`,
+   the world's vertex streams (`R_SetStreamsForBspSurface`): 11 functions, 69 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and

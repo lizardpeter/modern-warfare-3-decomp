@@ -27,7 +27,7 @@ void R_SetPassPixelShaderStableArguments(GfxCmdBufContext context, unsigned int 
 		if (context.state->pixelShaderConstState[arg->dest] != version)
 		{
 			context.state->pixelShaderConstState[arg->dest] = version;
-			IDirect3DDevice9 *device = context.state->device;
+			IDirect3DDevice9 *device = context.state->prim.device;
 			device->lpVtbl->SetPixelShaderConstantF(device, arg->dest, context.source->consts[index], routing >> 24);
 		}
 		++arg;
@@ -41,7 +41,7 @@ void R_SetPassPixelShaderStableArguments(GfxCmdBufContext context, unsigned int 
 		while (constant->nameHash != arg->u.nameHash)
 			++constant;
 		state->pixelShaderConstState[arg->dest] = ~0ull;
-		state->device->lpVtbl->SetPixelShaderConstantF(state->device, arg->dest, constant->literal, 1);
+		state->prim.device->lpVtbl->SetPixelShaderConstantF(state->prim.device, arg->dest, constant->literal, 1);
 		++arg;
 		if (!--argCount)
 			return;
@@ -50,7 +50,7 @@ void R_SetPassPixelShaderStableArguments(GfxCmdBufContext context, unsigned int 
 	while (type == MTL_ARG_LITERAL_PIXEL_CONST)
 	{
 		state->pixelShaderConstState[arg->dest] = ~0ull;
-		state->device->lpVtbl->SetPixelShaderConstantF(state->device, arg->dest, arg->u.literalConst, 1);
+		state->prim.device->lpVtbl->SetPixelShaderConstantF(state->prim.device, arg->dest, arg->u.literalConst, 1);
 		++arg;
 		if (!--argCount)
 			return;

@@ -176,11 +176,11 @@ void R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0)
 	unsigned int changed = stateBits0 ^ state->activeStateBits[0];
 	if (!changed && !((stateBits0 ^ state->refStateBits[0]) & 0x7000700))
 		return;
-	IDirect3DDevice9 *device = state->device;
+	IDirect3DDevice9 *device = state->prim.device;
 	if (changed & 0x18000000)
 		SetRenderState(device, D3DRS_COLORWRITEENABLE, ((stateBits0 & 0x8000000) ? 7u : 0u) | (stateBits0 >> 25 & 8));
 	if (changed & 0x800)
-		SetRenderState(state->device, D3DRS_ALPHATESTENABLE, ~(stateBits0 >> 11) & 1);
+		SetRenderState(state->prim.device, D3DRS_ALPHATESTENABLE, ~(stateBits0 >> 11) & 1);
 	if (stateBits0 & 0x800)
 	{
 		stateBits0 |= state->activeStateBits[0] & 0x3000;
@@ -200,7 +200,7 @@ void R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0)
 			ref = 0x80;
 			func = (stateBits0 & 0x3000) == 0x2000 ? 2u : 7u;  // D3DCMP_LESS, D3DCMP_GREATEREQUAL
 		}
-		IDirect3DDevice9 *alphaDevice = state->device;
+		IDirect3DDevice9 *alphaDevice = state->prim.device;
 		SetRenderState(alphaDevice, D3DRS_ALPHAFUNC, func);
 		if (state->alphaRef != ref)
 		{
@@ -242,7 +242,7 @@ void R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1)
 	unsigned int changed = stateBits1 ^ state->activeStateBits[1];
 	if (!changed)
 		return;
-	IDirect3DDevice9 *device = state->device;
+	IDirect3DDevice9 *device = state->prim.device;
 	if (changed & 1)
 		SetRenderState(device, D3DRS_ZWRITEENABLE, stateBits1 & 1);
 	if (changed & 2)
