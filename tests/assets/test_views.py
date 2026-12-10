@@ -35,7 +35,9 @@ def check(exe, path):
 
 
 def main():
-    exe, folder, names = sys.argv[1], sys.argv[2], sys.argv[3:] or test_zones.DEFAULT
+    exe, folder = sys.argv[1], sys.argv[2]
+    build = test_zones.stand_ins.build_of(Path(exe).read_bytes())
+    names = sys.argv[3:] or (test_zones.DEFAULT_SP if build == "iw5sp_ship" else test_zones.DEFAULT)
     bad = 0
     for name in names:
         counts, errors, mismatches = check(exe, test_zones.fetch(name, folder))

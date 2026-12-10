@@ -304,6 +304,7 @@ impl<'z> View<'z> {
             S_XANIMPARTS => return self.xanim_parts(a, depth),
             S_FXELEMDEF => return self.fx_elem_def(a, depth),
             S_ITEMDEF_T => return self.item_def(a, depth),
+            S_PATHNODE_TREE_T => return self.pathnode_tree(a, depth),
             _ => {}
         }
         let st = &STRUCTS[s as usize];
@@ -470,6 +471,30 @@ impl<'z> View<'z> {
         } else {
             let v = self.struct_(S_STREAMEDSOUND, a + 8, depth);
             Value::map(vec![("streamSnd", v)])
+        };
+        Self::push(&mut out, "u", u);
+        out
+    }
+
+    /// view.py `pathnode_tree`: axis 0 or more splits into two child trees, a negative axis is a leaf whose union
+    /// holds its nodes (1401056D0).
+    fn pathnode_tree(&mut self, a: u64, depth: i64) -> Value {
+        let mut out = self.plain_struct(S_PATHNODE_TREE_T, a, depth, &["u"]);
+        let u = if Self::get_int(&out, "axis") >= 0 {
+            let kids = (0..2u64)
+                .map(|k| {
+                    let (at, p) = (a + 8 + 8 * k, self.u64(a + 8 + 8 * k));
+                    if p != 0 && !self.z.field_sizes.contains_key(&at) {
+                        // an alias to a tree already loaded: a reference, not the rest of its array
+                        return Value::map(vec![("ref", hex(p))]);
+                    }
+                    self.pointer(T_PATHNODE_TREE, p, depth - 1, Some(("pathnode_tree_t", "child")), Some(at))
+                })
+                .collect();
+            Value::map(vec![("child", Value::List(kids))])
+        } else {
+            let v = self.struct_(S_PATHNODE_TREE_NODES_T, a + 8, depth);
+            Value::map(vec![("s", v)])
         };
         Self::push(&mut out, "u", u);
         out

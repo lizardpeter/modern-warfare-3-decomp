@@ -396,7 +396,28 @@ def item_def(v, a, depth):
     return out
 
 
-SPECIAL = {'itemDef_t': item_def, 'FxElemDef': fx_elem_def, 'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
+def pathnode_tree(v, a, depth):
+    """pathnode_tree_t: axis 0 or more splits into two child trees, a negative axis is a leaf whose union holds
+    its nodes (nodeCount, then a u16 array): 1401056D0 (single player's 14009EDF0 is the same code: tools/match/parallel.py).
+    A child is one tree: loaded where the stream is (-1 in the zone) or, already loaded, an alias (1401112F0), which
+    is a reference here rather than the rest of the array it points into."""
+    out = v.plain_struct('pathnode_tree_t', a, depth, skip={'u'})
+    if out['axis'] >= 0:
+        t = ('struct', 'pathnode_tree_t')
+        kids = []
+        for k in range(2):
+            at, p = a + 8 + 8 * k, v.u64(a + 8 + 8 * k)
+            if p and at not in v.z.field_sizes:
+                kids.append({'ref': f'{p:X}'})
+            else:
+                kids.append(v.pointer(t, p, depth - 1, ('pathnode_tree_t', 'child'), at))
+        out['u'] = {'child': kids}
+    else:
+        out['u'] = {'s': v.struct('pathnode_tree_nodes_t', a + 8, depth)}
+    return out
+
+
+SPECIAL = {'pathnode_tree_t': pathnode_tree, 'itemDef_t': item_def, 'FxElemDef': fx_elem_def, 'XAnimParts': xanim_parts, 'MaterialTechnique': material_technique, 'MaterialShaderArgument': shader_argument,
            'MaterialTextureDef': texture_def, 'SoundFile': sound_file}
 
 

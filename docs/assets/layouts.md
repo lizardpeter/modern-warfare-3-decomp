@@ -24,7 +24,8 @@ run). Either way the same layouts read it.
 3. **Unions and variable-length data** are read the way their loaders read them (`view.py` `SPECIAL`): a material's
    texture (image or water map by semantic), a shader argument (a literal for types 1 and 8), a technique's passes, a
    sound file (loaded or streamed), an effect element's visuals and extended definition (by element type), an
-   animation's indices and delta tracks (by frame count and track size), a menu item's type data (by item type).
+   animation's indices and delta tracks (by frame count and track size), a menu item's type data (by item type), an
+   AI path tree node (two child trees for an axis of 0 or more, else its nodes; a child already loaded is a reference).
 
 ## How they are checked
 

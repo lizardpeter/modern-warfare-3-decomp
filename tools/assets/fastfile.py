@@ -109,9 +109,12 @@ def parse_xfile(data: bytes) -> dict:
     return {"size": size, "externalSize": external_size, "blockSize": blocks}
 
 
-def read_zone(raw: bytes, zone_name: str | None = None, build: str = "iw5mp_ship") -> tuple[dict, bytes]:
+def read_zone(raw: bytes, zone_name: str | None = None, build: str | None = None) -> tuple[dict, bytes]:
     """Read a whole fastfile as `build` reads it; returns (header, zone data) after checking every hash (a signed
-    zone) and the XFile size."""
+    zone) and the XFile size. With no build, the build that ships zones of its kind: single player's for an unsigned
+    zone, multiplayer's for a signed one."""
+    if build is None:
+        build = "iw5sp_ship" if raw[:8] == MAGIC_UNSIGNED else "iw5mp_ship"
     header = read_header(raw, build)
     inflater = zlib.decompressobj()
     if header["signed"]:
@@ -144,7 +147,7 @@ def main(argv: list[str]) -> int:
         return 2
     with open(argv[1], "rb") as f:
         raw = f.read()
-    header, data = read_zone(raw, build="iw5sp_ship" if raw[:8] == MAGIC_UNSIGNED else "iw5mp_ship")
+    header, data = read_zone(raw)
     xfile = parse_xfile(data)
     name = header["signed"]["name"] if header["signed"] else "(unsigned: no name)"
     print(f"{argv[1]}: zone {name!r}, {len(data)} bytes of zone data")

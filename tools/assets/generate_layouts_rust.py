@@ -25,7 +25,7 @@ SPECIAL_STRUCTS = ['MaterialTechnique', 'MaterialPass', 'MaterialShaderArgument'
                    'GfxImage', 'SoundFile', 'LoadedSound', 'StreamedSound', 'XAnimParts', 'FxElemDef',
                    'FxElemMarkVisuals', 'XModel', 'GfxLightDef', 'Material', 'FxTrailDef', 'FxSparkFountainDef',
                    'FxSpotLightDef', 'itemDef_t', 'listBoxDef_s', 'multiDef_s', 'newsTickerDef_s',
-                   'textScrollDef_s', 'editFieldDef_s']
+                   'textScrollDef_s', 'editFieldDef_s', 'pathnode_tree_t', 'pathnode_tree_nodes_t']
 # Types the special readers use by value
 SPECIAL_TYPES = {
     'CHAR': ('int', 1, True), 'U8': ('int', 1, False),
@@ -35,6 +35,7 @@ SPECIAL_TYPES = {
     'SPARKFOUNTAINDEF': ('struct', 'FxSparkFountainDef'), 'SPOTLIGHTDEF': ('struct', 'FxSpotLightDef'),
     'LISTBOX': ('struct', 'listBoxDef_s'), 'MULTI': ('struct', 'multiDef_s'), 'NEWSTICKER': ('struct', 'newsTickerDef_s'),
     'TEXTSCROLL': ('struct', 'textScrollDef_s'), 'EDITFIELD': ('struct', 'editFieldDef_s'),
+    'PATHNODE_TREE': ('struct', 'pathnode_tree_t'),
 }
 
 

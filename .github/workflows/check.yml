@@ -115,6 +115,10 @@ jobs:
         run: python3 tests/assets/test_views.py /tmp/originals/iw5mp_ship.exe /tmp/zones
       - name: The Rust views give the same JSON as view.py, and layouts_gen.rs is up to date
         run: python3 tests/assets/views_check.py /tmp/originals/iw5mp_ship.exe /tmp/zones tools/assets/rust/iw5zone/target/release/iw5zone
+      - name: Single player's zones view with no layout mismatch, the same in Rust
+        run: |
+          python3 tests/assets/test_views.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+          python3 tests/assets/views_check.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp tools/assets/rust/iw5zone/target/release/iw5zone
 
   assets:
     # the readers on top of the views (docs/assets/images.md ... cards.md): each rule checked against the data, and
