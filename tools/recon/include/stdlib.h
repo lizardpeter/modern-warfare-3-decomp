@@ -11,6 +11,9 @@ int atoi(const char *str);
 double atof(const char *str);
 __int64 _atoi64(const char *str);
 void qsort(void *base, __SIZE_TYPE__ count, __SIZE_TYPE__ size, int (*compare)(const void *, const void *));
+void *malloc(unsigned long long size);
+void *realloc(void *block, unsigned long long size);
+void free(void *block);
 
 #ifdef __cplusplus
 }

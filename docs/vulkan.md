@@ -11,7 +11,8 @@ talks to D3D9, to talk to Vulkan, which needs that code reconstructed first. Thi
   D3D9; it stays as it is. The Xbox 360 reference's `gfx_d3d/` has 2,185 functions in 115 files, but its back end is
   Xenos-specific, so only the front end matches by name (120 Store functions matched so far, docs/matching.md).
 - **The D3D9 device boundary** (`tools/renderer/d3d9_calls.py` → `analysis/iw5mp_ship/renderer/d3d9_calls.tsv`):
-  217 device call sites in 87 functions (32 KB). It is narrow:
+  217 device call sites in 87 functions (31,575 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
+  is rebuilt and verified, as the Black Ops 3 repo's tool reports; kept current by CI). It is narrow:
   - **Draws:** one `DrawIndexedPrimitive` site (1401FF320) for everything indexed, plus five `DrawPrimitiveUP` and one
     `DrawPrimitive`.
   - **State:** 64 `SetRenderState` and 18 `SetSamplerState` sites behind the engine's state cache; stream, index,
@@ -38,6 +39,41 @@ The plan, as for Ghosts and BO3: our own converter from D3D9 shader model 3 to S
 files, cached), then the shaders decompiled and rewritten one at a time over time. D3D9's numbered constant
 registers become uniform buffers or push constants; its texture and sampler slots become descriptors.
 
+## The device layer (exists)
+
+`enhanced/gfx_vk` is the Black Ops 3 repo's Vulkan device layer, ported (lizardpeter/black-ops-3-decomp,
+docs/vulkan.md there for each design choice): plain Vulkan 1.3 called through its own function table (`vk_api.h`), the
+loader (`vulkan-1.dll`, which the GPU driver installs) opened by name at start-up, no SDK and no import library.
+Instance and device, a block memory allocator, frames with fences, a per-frame upload ring, retire lists, the swap
+chain (immediate present with V-Sync off, then mailbox, then FIFO), shaders with per-stage descriptor set layouts,
+state objects, a pipeline cache keyed by what is in force, and `GfxDevice`, the device the rebuilt back end will draw
+with. It is built into the enhanced DLL (its malloc, realloc, free, LoadLibraryA, GetProcAddress and
+OutputDebugStringA resolve through the Store exe's own imports); nothing in the game calls it yet.
+
+Written there for Direct3D 11's binding model, it takes Direct3D 9's as follows:
+
+| Direct3D 9 | GfxDevice |
+| --- | --- |
+| Render states set one at a time (`SetRenderState`), combined by the driver at each draw | Blend, depth-stencil and rasterizer state objects built from the render states in force; a draw looks up its pipeline by them |
+| Float constant registers per stage (`c0-c255` vertex, `c0-c223` pixel), set by range | One constant block per stage in the frame's upload ring: the registers a draw's shader reads, copied when they changed |
+| Samplers and textures `s0-s15`, sampler states per sampler | Samplers and textures by slot; sampler objects made from the sampler states in force, cached |
+| Vertex declarations, `SetStreamSource` with strides, `SetStreamSourceFreq` | Vertex layouts, vertex buffers per stream (strides dynamic), instancing from the stream frequencies |
+| `Lock`/`Unlock` with `D3DLOCK_DISCARD` | Writes into the upload ring, bound by offset; static buffers uploaded once |
+| `BeginScene`/`EndScene`, `SetRenderTarget`, `Clear`, `StretchRect` | Dynamic rendering passes, clears and copies with tracked image layouts |
+| Pixel centres at integer coordinates (the half-pixel offset) | The rebuilt functions add Direct3D 9's half-pixel offset where the original's shaders and screen-space quads expect it: checked against the original's output, not assumed |
+| Device loss (`TestCooperativeLevel`, `Reset`) | No loss in Vulkan: a resize recreates the swap chain; the device-lost paths go |
+| Clip space y up, clockwise front | Kept: the viewport is flipped (negative height) |
+
+Engine structures don't change shape: where the original stores an `IDirect3D...` pointer, the Vulkan build stores its
+own object in the same field.
+
+**Tested on a real driver** (`tests/vulkan/run.py`, in CI): the same sources, built natively with clang, run on this
+machine's Vulkan (Mesa's llvmpipe in CI) under the Khronos validation layer, where any validation message fails the
+run. A dispatch fills a texture and a buffer, three draws with different constants, depth and blend states sample it,
+and the frame is read back and compared pixel for pixel; a swap chain on a headless surface is presented to and
+resized; the upload ring's overflow is checked. (Ported with the layer; in Black Ops 3 a mutation check caught 8 of 8.)
+The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apache-2.0).
+
 ## The work, in stages
 
 1. **Reconstruct the back end and verify it against the original**, still on D3D9: the 87 device-calling
@@ -45,7 +81,7 @@ registers become uniform buffers or push constants; its texture and sampler slot
    device at +0x110, images, vertex declarations, techniques and their shaders, the state cache). Roughly 250-350
    functions with their callers' interfaces, tested differentially like everything else.
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
-3. **The Vulkan back end** in `enhanced/`: pipelines built from D3D9's loose render state (with a cache), descriptors,
+3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and
    screenshot paths. Switched in as a whole behind a setting, with D3D9 kept until Vulkan matches it.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware

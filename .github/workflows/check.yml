@@ -66,8 +66,15 @@ jobs:
         run: |
           python3 tools/status.py >/dev/null
           python3 tools/graph/sync.py >/dev/null
-          git status --porcelain STATUS.md analysis/graph
-          git diff --exit-code STATUS.md analysis/graph
+          python3 tools/renderer/d3d9_calls.py >/dev/null
+          git status --porcelain STATUS.md analysis/graph analysis/*/renderer
+          git diff --exit-code STATUS.md analysis/graph analysis/*/renderer || {
+            echo "::error::generated files are stale: run tools/status.py, tools/graph/sync.py and tools/renderer/d3d9_calls.py"; exit 1; }
+      - name: Vulkan device on a software driver, under the validation layer
+        run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q clang mesa-vulkan-drivers libvulkan1 vulkan-tools vulkan-validationlayers glslang-tools >/dev/null
+          python3 tests/vulkan/run.py
 
   zones:
     # the Store exe's own loaders, in Unicorn, read MP zones to their end and fill every block (docs/assets/zones.md);

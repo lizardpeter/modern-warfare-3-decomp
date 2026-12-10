@@ -503,3 +503,9 @@ WINUSERAPI BOOL WINAPI CloseClipboard(void);
 WINUSERAPI HANDLE WINAPI GetClipboardData(UINT uFormat);
 WINBASEAPI void *WINAPI GlobalLock(HANDLE hMem);
 WINBASEAPI BOOL WINAPI GlobalUnlock(HANDLE hMem);
+// The Vulkan loader, opened by name (enhanced/gfx_vk/vk_platform_win32.cpp); all imported by the Store exe already.
+typedef struct HINSTANCE__ *HMODULE;
+typedef __INTPTR_TYPE__(WINAPI *FARPROC)(void);
+WINBASEAPI HMODULE WINAPI LoadLibraryA(const char *lpLibFileName);
+WINBASEAPI FARPROC WINAPI GetProcAddress(HMODULE hModule, const char *lpProcName);
+WINBASEAPI void WINAPI OutputDebugStringA(const char *lpOutputString);

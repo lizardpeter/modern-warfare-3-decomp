@@ -2,8 +2,12 @@
 """Every Direct3D 9 device call in a build's disassembly: the boundary a native renderer replaces (docs/vulkan.md).
 
     python3 tools/renderer/d3d9_calls.py [--build iw5mp_ship]
+    python3 tools/renderer/d3d9_calls.py [--build iw5mp_ship] --progress   # how much of the boundary is rebuilt
 
-Writes analysis/<build>/renderer/d3d9_calls.tsv (generated: re-run, never edit). A call site is an indirect call
+Writes analysis/<build>/renderer/d3d9_calls.tsv (one row per call site) and d3d9_functions.tsv (one row per function:
+its size, sites and methods) (generated: re-run, never edit). --progress reads them with records/functions.tsv and
+prints how many of the functions, bytes and sites are rebuilt and verified (status matches or integrated), as the
+Black Ops 3 repo's boundary tool does. A call site is an indirect call
 through a vtable slot only IDirect3DDevice9 has (0xA8-0x3B0: no other D3D9 interface is that long); its object is the
 device when the this-pointer is loaded from the device global (1444326C0, also 1441911A0) or from a command buffer
 state's device field (+0x110), or when the function lies in the renderer's code (1401A8000-14020C570) and the
@@ -85,8 +89,39 @@ def main():
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
         w.writerow(["function", "site", "method", "this_from", "evidence"])
         w.writerows(sites)
+    size = {r["va"]: int(r["size"]) for r in csv.DictReader(open(base / "functions.tsv"), delimiter="\t")}
+    per_fn = {}
+    for func, _, method, _, _ in sites:
+        per_fn.setdefault(func, []).append(method)
+    with (base / "renderer" / "d3d9_functions.tsv").open("w", newline="") as f:
+        w = csv.writer(f, delimiter="\t", lineterminator="\n")
+        w.writerow(["function", "size", "sites", "methods"])
+        for func in sorted(per_fn):
+            counts = {}
+            for m in per_fn[func]:
+                counts[m] = counts.get(m, 0) + 1
+            w.writerow([func, size.get(func, ""), len(per_fn[func]),
+                        " ".join(f"{m}:{n}" for m, n in sorted(counts.items()))])
     print(f"{out.relative_to(ROOT)}: {len(sites)} call sites in {len({s[0] for s in sites})} functions")
 
 
+def progress(build):
+    base = ROOT / "analysis" / build
+    rows = list(csv.DictReader(open(base / "renderer" / "d3d9_functions.tsv"), delimiter="\t"))
+    done = {r["va"] for r in csv.DictReader(open(ROOT / "records" / "functions.tsv"), delimiter="\t")
+            if r["build"] == build and r["status"] in ("matches", "integrated")}
+    total = sum(int(r["size"] or 0) for r in rows)
+    sites = sum(int(r["sites"]) for r in rows)
+    rebuilt = [r for r in rows if r["function"] in done]
+    got = sum(int(r["size"] or 0) for r in rebuilt)
+    got_sites = sum(int(r["sites"]) for r in rebuilt)
+    print(f"{build}: {len(rows)} functions on the Direct3D 9 device boundary, {total} bytes, {sites} call sites")
+    print(f"rebuilt and verified: {len(rebuilt)} functions ({100.0 * len(rebuilt) / len(rows):.1f}%), {got} bytes "
+          f"({100.0 * got / total:.1f}%), {got_sites} sites ({100.0 * got_sites / sites:.1f}%)")
+
+
 if __name__ == "__main__":
-    main()
+    if "--progress" in sys.argv:
+        progress(sys.argv[sys.argv.index("--build") + 1] if "--build" in sys.argv else "iw5mp_ship")
+    else:
+        main()
