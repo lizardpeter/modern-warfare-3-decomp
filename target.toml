@@ -74,6 +74,27 @@ pdb_path = 'C:\trees\iw5\game\pc\iw5sp_ship.pdb'
 pdb_guid = "A68BFB67-BC2F-4EA2-B5C6-FBF1413A7244"
 pdb_age = 37
 exe = { key = "mw3/DUMP/iw5sp_ship.exe", sha256 = "f2d3c7152b06ebceb95a0b16001fb39a3eb882d6933e178575aa92bf9b151f17" }
+# The same as iw5mp_ship's, at this build's addresses (analysis/iw5sp_ship/match/parallel.tsv pairs every one with
+# multiplayer's: tools/match/parallel.py), plus 140171410, which only single player's Load_PathData calls
+# (docs/assets/single-player.md).
+commit_signatures = [
+  { start = "14008DF20", end = "1400AAA42" },
+  { start = "140004150", end = "140004153" },
+  { start = "1401A5A60", end = "1401A5AD6" },
+  { start = "1401BF020", end = "1401BF39F" },
+  { start = "1401C9D50", end = "1401C9E56" },
+  { start = "1401C9E60", end = "1401C9F87" },
+  { start = "1401E6BB0", end = "1401E6DE7" },
+  { start = "1401ED720", end = "1401ED8E4" },
+  { start = "140236690", end = "140236694" },
+  { start = "14025BD50", end = "14025BD7A" },
+  { start = "1402C23D0", end = "1402C241E" },
+  { start = "1402C3740", end = "1402C3745" },
+  { start = "1402C37D0", end = "1402C37D5" },
+  { start = "1402C3C90", end = "1402C3CD2" },
+  { start = "14030F9C0", end = "14030F9F5" },
+  { start = "140171410", end = "140171606" },
+]
 
 # Primary reference: Xbox 360 multiplayer, development configuration (asserts, dev GUI and source paths kept, so the
 # most names and strings). Full private PDB, linker MAP and XDB. The upload's numbered file order is kept in the keys.
