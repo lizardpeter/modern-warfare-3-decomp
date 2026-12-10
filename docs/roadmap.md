@@ -143,8 +143,9 @@ from the sister repos, each to confirm in MW3:
   isn't in MW3. MW3 joins through the "PartyAtomic" protocol (client_mp/partyjoining.cpp, partyhost.cpp in the
   reference: `PartyAtomic_ReadAndVerifyJoinIdentifier`, `PartyAtomicHost_AddAnonymousMember`,
   `PartyHost_AddPartyMemberToLobby`), a challenge and response with members added from session data. Its message
-  reads are the next audit: every `MSG_Read*` into a fixed buffer on the host's side of a join, against the
-  Store build's versions.
+  reads are the audit. Checked so far: `Party_ReadMemberInfo` bounds its strings; the party state's part index
+  wasn't checked (B0032, fixed by P0038). Still to read: the rest of the party state parse
+  (`PartyClient_ParsePartyStatePacket` and what it reads into member slots) and the join and migration messages.
 
 ## Later
 

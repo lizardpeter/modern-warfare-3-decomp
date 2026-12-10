@@ -94,6 +94,16 @@ is the Store's; the Xbox reference has none.
 - **Fix (P0037):** the game-state path applies the same check as the Store's own update path;
   `tests/enhanced/test_codinfo.py` requires the same decision for each name as the Store's `CG_ParseSingleCodInfo`.
 
+## A party state part index wasn't checked (B0032, fixed by P0038)
+
+A party host sends its party state to members in parts. `PartyClient_PreParsePartyState` (Store `1400DB5E0`) takes
+the part index from 3 bits of the message (0..7), but the Store build holds 7 parts (0..6); the Xbox reference only
+asserted the index, and ship builds drop asserts. A part numbered 7 was written past the end of the client's party
+state. The Store build added a size clamp to the same function but not this check.
+
+- **Reach:** the host of a party or lobby the player is in.
+- **Fix (P0038):** a part outside the 7 is dropped. `tests/enhanced/test_party_state.py`.
+
 ## Checked, not affected
 
 - **Display mode enumeration** (Ghosts' DXGI mode list, its P0040): MW3 enumerates through D3D9 and stops at 256

@@ -252,3 +252,19 @@ void MSG_SetDefaultUserCmd(playerState_s *ps, usercmd_s *cmd);
 usercmd_s CreateCmd(LocalClientNum_t localClientNum);
 void CL_CreateNewCommands(LocalClientNum_t localClientNum);
 void CL_Input(LocalClientNum_t localClientNum);
+
+// client_mp/partyclient.cpp: a host's party state, sent in parts. The Store build holds 7 parts of 0x4EE bytes (the
+// reference 6 of 1264): times at +4, the parts' messages from +0x20, their buffers from +0x1A8.
+#include "qcommon/msg.h"
+#define PARTYSTATE_MAX_PARTS 7
+#define PARTYSTATE_PART_SIZE 0x4EE
+struct PartyStateData
+{
+	int packetCount;
+	int unfinishedPartServerTimes[PARTYSTATE_MAX_PARTS];
+	msg_t partMsgs[PARTYSTATE_MAX_PARTS];
+	unsigned char partMsgBufs[PARTYSTATE_MAX_PARTS][PARTYSTATE_PART_SIZE];
+};
+static_assert(__builtin_offsetof(PartyStateData, partMsgs) == 0x20, "PartyStateData::partMsgs");
+static_assert(__builtin_offsetof(PartyStateData, partMsgBufs) == 0x1A8, "PartyStateData::partMsgBufs");
+void PartyClient_PreParsePartyState(PartyStateData *partyStateData, msg_t *msg);
