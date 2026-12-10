@@ -35,3 +35,6 @@ or for a one-frame animation, the last key.
 ## Not covered
 
 Notetracks are read (name and time 0-1); blending, additive animations and the model-part mapping are runtime.
+
+Rust: `xanim.rs` in the `iw5zone` crate (`read`, `sample`, `sample_delta`), checked against xanim.py, samples
+included, by `tests/assets/readers_check.py`.

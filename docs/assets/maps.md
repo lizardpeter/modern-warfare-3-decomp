@@ -31,3 +31,5 @@ Rendered from above, with the static models placed by their axes and scale, it i
   (bounds, as midpoint and half size, contents, sides as planes with a material; `brush_polygons` clips the six
   bounding planes and the sides into faces), the static models' collision (origin, inverse scaled axes) and the
   submodels. 83% of the collision vertices are world vertices.
+
+Rust: `mapdata.rs` in the `iw5zone` crate, checked against mapdata.py by `tests/assets/readers_check.py`.

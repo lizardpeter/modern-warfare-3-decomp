@@ -14,3 +14,5 @@ named only by its table: no MP zone and no archive has it); names come from the
 localize entries (PLAYERCARDS_TITLE_FNG is "FNG").
 
     python3 tools/assets/cards.py <exe> <zone dir> <install> --png DIR --json cards.json
+
+Rust: `misc::cards` in the `iw5zone` crate, checked against cards.py by `tests/assets/readers_check.py`.

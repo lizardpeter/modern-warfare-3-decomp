@@ -35,3 +35,5 @@ vertices of 1, 2, 3 and 4 bones ([b0], [b0, b1, w1], ...; weights / 65536, the f
 
 A textured render of mp_seatown's crates and the whole town with its 4,099 placed static models were used to look
 at the result (docs/assets/maps.md).
+
+Rust: `xmodel.rs` in the `iw5zone` crate, checked against xmodel.py by `tests/assets/readers_check.py`.

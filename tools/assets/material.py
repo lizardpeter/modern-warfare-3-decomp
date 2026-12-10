@@ -156,11 +156,18 @@ def read(view, header, techsets=None):
            'surfaceTypeBits': info['surfaceTypeBits'], 'stateFlags': m['stateFlags'],
            'cameraRegion': m['cameraRegion'], 'textureAtlas': [info['textureAtlasRowCount'],
                                                                 info['textureAtlasColumnCount']]}
-    ts = m['techniqueSet']
-    out['techset'] = _name(ts)
-    if isinstance(ts, dict) and (ts.get('name') or '').startswith(','):
-        out['techset'] = ts['name'][1:]
-        ts = techsets.get(ts['name'][1:]) if techsets else None
+    # the technique set is a linked asset: the view gives its name; read it from this zone, or for a stub (',name')
+    # from the zones `techsets` covers
+    ref = _name(m['techniqueSet'])
+    out['techset'] = ref.lstrip(',') if ref else None
+    ts = None
+    if ref:
+        if ref.startswith(','):
+            ts = techsets.get(ref[1:]) if techsets else None
+        else:
+            if not hasattr(view, 'techsets'):
+                view.techsets = Techsets([view])
+            ts = view.techsets.get(ref)
         if ts is None:
             out['techset_missing'] = True
     textures = []

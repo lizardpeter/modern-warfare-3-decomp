@@ -68,3 +68,6 @@ buffers, level by level and face by face, and requires the same bytes for all 23
 
 `dds_bytes` writes a DDS with every level and face (Direct3D 9 header: FourCC for DXT, masks otherwise), `to_rgba`
 one mip as RGBA8, `to_png` the top level. `python3 tools/assets/image.py <exe> <zone.ff> <install> --png DIR`.
+
+Rust: `tools/assets/rust/iw5zone/src/iwd.rs` and `image.rs`, checked against these readers by
+`tests/assets/readers_check.py`.

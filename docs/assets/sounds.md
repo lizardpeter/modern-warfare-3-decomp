@@ -21,3 +21,5 @@ table a later zone loads replaces the earlier one of the same name.
 Reader: `tools/assets/rawdata.py`. RawFile and ScriptFile buffers with compressedLen > 0 are zlib streams inflating
 to len (every one in patch_mp and common_mp does); ScriptFile's bytecode follows as it is. LocalizeEntry: key and
 text.
+
+Rust: `misc.rs` in the `iw5zone` crate, checked against these readers by `tests/assets/readers_check.py`.

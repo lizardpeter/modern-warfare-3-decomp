@@ -131,7 +131,14 @@ each checked (CI job `assets`): images (docs/assets/images.md), materials (mater
 animations (animations.md), maps (maps.md), sounds, string tables and raw files (sounds.md), calling cards and
 emblems (cards.md).
 
+The readers are in Rust too, in the same crate (`iw5zone`): `iwd.rs` (archives, from a folder or any byte-range
+`Source`), `image.rs` (IWI, the wavelet decoder, loaded data, DDS), `material.rs`, `xmodel.rs`, `xanim.rs` (with
+`sample` and `sample_delta`), `mapdata.rs`, `misc.rs` (sounds, string tables, raw and script files, localized
+strings, cards). `iw5zone read <kind> <exe> <zone.ff>... [--install DIR|URL]` prints what each reads as JSON lines,
+and `tests/assets/readers_check.py` (CI) requires the same values as the Python readers: every model, material and
+animation (with its samples) of common_mp and mp_seatown, the map, the images (and the 23 wavelet IWIs), the
+sounds, tables and raw files, the cards.
+
 ## What is still to do
 
-1. The readers in Rust for Forge (image, material, model, animation, map, sound), each checked against the Python.
-2. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.
+1. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.

@@ -44,3 +44,5 @@ blending when bits 8-10 are set (ops from 1404995A0, factors from 140499570 for 
 24-26), sRGB write (30), wireframe (31); depth write (loadBits[1] bit 0), depth test (bit 1 off; 2-3: always, less,
 equal, less or equal), polygon offset (4-5), stencil (bit 6; front ops and function from bits 8-19, back from 20-31
 when bit 7 says two-sided).
+
+Rust: `material.rs` in the `iw5zone` crate, checked against material.py by `tests/assets/readers_check.py`.

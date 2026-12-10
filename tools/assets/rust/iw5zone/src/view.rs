@@ -35,7 +35,7 @@ pub enum Value {
 }
 
 impl Value {
-    fn map(pairs: Vec<(&str, Value)>) -> Value {
+    pub fn map(pairs: Vec<(&str, Value)>) -> Value {
         Value::Map(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
     }
 
@@ -44,6 +44,34 @@ impl Value {
             Value::Map(m) => m.iter().find(|(k, _)| k == key).map(|(_, v)| v),
             _ => None,
         }
+    }
+
+    pub fn as_list(&self) -> Vec<&Value> {
+        match self {
+            Value::List(v) => v.iter().collect(),
+            Value::Null => vec![],
+            x => vec![x],
+        }
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Value::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Value::Float(x) => Some(*x),
+            Value::Int(v) => Some(*v as f64),
+            _ => None,
+        }
+    }
+
+    /// `get(key)` as an integer (0 when absent).
+    pub fn int(&self, key: &str) -> i128 {
+        self.get(key).and_then(Value::as_int).unwrap_or(0)
     }
 
     pub fn as_int(&self) -> Option<i128> {
@@ -134,6 +162,11 @@ pub fn sizeof(t: u16) -> u64 {
     TYPES[t as usize].1 as u64
 }
 
+/// A struct's field by name.
+pub fn field(s: u16, name: &str) -> &'static Field {
+    STRUCTS[s as usize].fields.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("{}.{name}", STRUCTS[s as usize].name))
+}
+
 pub fn struct_id(name: &str) -> Option<u16> {
     STRUCTS.iter().position(|s| s.name == name).map(|i| i as u16)
 }
@@ -169,7 +202,7 @@ impl<'z> View<'z> {
     }
 
     // --- memory ---
-    fn rd(&mut self, a: u64, n: usize) -> Vec<u8> {
+    pub fn rd(&mut self, a: u64, n: usize) -> Vec<u8> {
         self.mem.read(a, n)
     }
 
@@ -177,7 +210,7 @@ impl<'z> View<'z> {
         self.mem.q(a)
     }
 
-    fn cstr(&mut self, a: u64) -> String {
+    pub fn cstr(&mut self, a: u64) -> String {
         latin1(&cstr(self.mem, a))
     }
 

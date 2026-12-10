@@ -127,6 +127,10 @@ jobs:
         run: python3 tests/assets/test_maps.py /tmp/originals/iw5mp_ship.exe /tmp/zones
       - name: Sounds, tables, raw files, calling cards and emblems; token names up to date
         run: python3 tests/assets/test_misc.py /tmp/originals/iw5mp_ship.exe /tmp/zones https://r2.houseofkublai.com/mw3/DUMP
+      - name: Build the Rust readers
+        run: cargo build --release --manifest-path tools/assets/rust/iw5zone/Cargo.toml
+      - name: The Rust readers give what the Python ones give (models, materials, animations and their samples, maps, images, the wavelet IWIs, sounds, tables, raw files, cards)
+        run: python3 tests/assets/readers_check.py /tmp/originals/iw5mp_ship.exe /tmp/zones tools/assets/rust/iw5zone/target/release/iw5zone --install https://r2.houseofkublai.com/mw3/DUMP
 
   reconstruction:
     runs-on: ubuntu-24.04
