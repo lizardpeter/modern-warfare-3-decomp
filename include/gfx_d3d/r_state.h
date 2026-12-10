@@ -470,4 +470,20 @@ extern int data_14418F0CC;                // tess.vertexCount
 extern unsigned char data_143F64780[];    // tess.verts (GfxVertex, 0x20 bytes each)
 extern unsigned short data_143F8F0C0[];   // tess.indices
 void RB_EndTessSurface();
+IDirect3DSurface9 *Image_GetSurface(const GfxImage *image);
+void sub_1401B0120(GfxCmdBufContext context, const GfxImage *image);
+
+// The occlusion queries (16 pairs, 0x38 bytes apart, from 1441905C0), as far as read.
+struct GfxOcclusionQueries
+{
+	bool issued[2];
+	char unknown2[8 - 2];
+	IDirect3DQuery9 *query[2];
+	char unknown18[0x38 - 0x18];
+};
+static_assert(sizeof(GfxOcclusionQueries) == 0x38, "occlusion query pair (Store)");
+extern GfxOcclusionQueries data_1441905C0[16];
+void Sys_EnterCriticalSection(int critSect);
+void Sys_LeaveCriticalSection(int critSect);
+void sub_1401B7110();
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

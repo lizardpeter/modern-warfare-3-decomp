@@ -198,6 +198,56 @@ def make_buffers(w, count, lock_result=0, create_result=0):
     return out
 
 
+# Other COM objects the device hands out (queries, textures, surfaces, shaders, declarations): their methods are
+# logged by slot (QueryInterface, AddRef and Release by name), each taking up to four arguments.
+OBJECTS_AT = OBJECTS + 0x1FA000  # 0x40 bytes each
+OBJECT_SLOTS = 32
+CREATORS = {"CreateQuery": 1, "CreateTexture": 6, "CreateVolumeTexture": 7, "CreateCubeTexture": 5,
+            "CreateRenderTarget": 6, "CreateDepthStencilSurface": 6, "CreateOffscreenPlainSurface": 4,
+            "CreateVertexShader": 1, "CreatePixelShader": 1, "CreateVertexDeclaration": 1}
+
+
+def make_objects(w, count, create_result=0):
+    """`count` fake objects at OBJECTS_AT + 0x40 * i, handed out in order by the device's Create* methods (the
+    out-parameter's index after `this` is in CREATORS), or every creation fails with create_result. Returns them."""
+    m = w.m
+    stubs = m.com_stubs("IDirect3DObject9", OBJECT_SLOTS)
+    vtable = OBJECTS_AT - 0x100
+    w.write(vtable, struct.pack(f"<{OBJECT_SLOTS}Q", *stubs))
+    out = [OBJECTS_AT + 0x40 * i for i in range(count)]
+    for i, o in enumerate(out):
+        w.write(o, struct.pack("<QI", vtable, i) + bytes(0x34))
+    names = {0: ("QueryInterface", 2), 1: ("AddRef", 0), 2: ("Release", 0),
+             18: ("GetSurfaceLevel", 2)}  # IDirect3DTexture9's: the out-parameter gets the next object
+    handed = [0]
+
+    def surface_level(mu):
+        assert handed[0] < count, "the fake device ran out of objects"
+        m.program_write(_arg(mu, 1), struct.pack("<Q", out[handed[0]]))
+        handed[0] += 1
+        return 0
+
+    for slot in range(OBJECT_SLOTS):
+        name, arity = names.get(slot, (f"method{slot}", 4))
+        m.on_import(f"IDirect3DObject9#{slot}", _logger(m, name, arity, surface_level if slot == 18 else None))
+
+    def create_at(index):
+        def create(mu):
+            if create_result:
+                return create_result
+            assert handed[0] < count, "the fake device ran out of objects"
+            m.program_write(_arg(mu, index), struct.pack("<Q", out[handed[0]]))
+            handed[0] += 1
+            return 0
+        return create
+
+    for slot, (name, arity) in enumerate(METHODS):
+        if name in CREATORS:
+            m.on_import(f"IDirect3DDevice9#{slot}", _logger(m, name, arity, create_at(CREATORS[name])))
+            OUT_ARGS.setdefault(name, (CREATORS[name],))
+    return out
+
+
 def calls(mu_or_bytes):
     """The logged lines (for enhanced tests that read the log after a call)."""
     data = mu_or_bytes

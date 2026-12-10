@@ -127,3 +127,6 @@ iw5mp_ship	1403130D0	matches	src/universal/dvar.cpp	Dvar_ClearModified
 iw5mp_ship	1401D7100	matches	src/gfx_d3d/rb_backend.cpp	R_CheckDvarModified
 iw5mp_ship	1401A8B60	matches	src/gfx_d3d/rb_backend.cpp	RB_BeginFrame
 iw5mp_ship	1401DE540	matches	src/gfx_d3d/rb_backend.cpp	sub_1401DE540 (frame end)
+iw5mp_ship	1401DB2C0	matches	src/gfx_d3d/r_state.cpp	Image_GetSurface
+iw5mp_ship	1401B0120	matches	src/gfx_d3d/r_state.cpp	sub_1401B0120 (render target into an image)
+iw5mp_ship	1401B7110	matches	src/gfx_d3d/r_state.cpp	sub_1401B7110 (occlusion queries)

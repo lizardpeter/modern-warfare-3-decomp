@@ -775,3 +775,43 @@ int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, in
 	data_14419D1A8->used = offset + bytes;
 	return offset;
 }
+
+// Store 1401DB2C0  gfx_d3d/r_image.cpp (PC: Image_GetSurface)
+// The image's top mip surface (with a reference the caller releases).
+IDirect3DSurface9 *Image_GetSurface(const GfxImage *image)
+{
+	IDirect3DSurface9 *surface;
+	(*(IDirect3DTexture9Vtbl **)image->texture)->GetSurfaceLevel(image->texture, 0, &surface);
+	return surface;
+}
+
+// Store 1401B0120  gfx_d3d (PC)
+// Copies the current render target into an image (linear filtering, whole surfaces).
+void sub_1401B0120(GfxCmdBufContext context, const GfxImage *image)
+{
+	IDirect3DSurface9 *surface = Image_GetSurface(image);
+	IDirect3DDevice9 *device = context.state->prim.device;
+	device->lpVtbl->StretchRect(device, gfxRenderTargets[context.state->renderTargetId].color, nullptr, surface, nullptr,
+		2);  // D3DTEXF_LINEAR
+	(*(IUnknownVtbl **)surface)->Release(surface);
+}
+
+// Store 1401B7110  gfx_d3d (PC)
+// Creates the occlusion queries (16 pairs; one that can't be made is null), none issued.
+void sub_1401B7110()
+{
+	Sys_EnterCriticalSection(0x26);
+	for (GfxOcclusionQueries *pair = data_1441905C0; pair != data_1441905C0 + 16; ++pair)
+	{
+		for (int i = 0; i < 2; ++i)
+		{
+			IDirect3DQuery9 *query;
+			IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+			if (device->lpVtbl->CreateQuery(device, 9, &query) < 0)  // D3DQUERYTYPE_OCCLUSION
+				query = nullptr;
+			pair->query[i] = query;
+			pair->issued[i] = false;
+		}
+	}
+	Sys_LeaveCriticalSection(0x26);
+}

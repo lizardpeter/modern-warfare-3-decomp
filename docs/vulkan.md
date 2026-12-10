@@ -93,7 +93,9 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    (`R_AllocDynamicVertexBuffer`, `R_AllocStaticVertexBuffer`, `sub_1401C1FE0`, `R_InitDynamicVertexBufferState` and
    the per-frame buffers' `R_CreateDynamicBuffers`, in `src/gfx_d3d/r_buffers.cpp`), the dynamic index and vertex
    buffers (`R_SetIndexData`, `R_SetVertexData`, `R_LockIndexBuffer` and `R_UnlockIndexBuffer`, against fake buffers
-   whose locked memory is compared), render target switching (`R_SetRenderTarget`), the viewport (`R_SetViewport`,
+   whose locked memory is compared; other device objects, such as queries, textures and surfaces, are generic fakes
+   whose method calls are logged), render target switching and copying (`R_SetRenderTarget`, `sub_1401B0120`,
+   `Image_GetSurface`), the occlusion queries' creation (`sub_1401B7110`), the viewport (`R_SetViewport`,
    `R_GetViewport`, `R_UpdateViewport`, and `sub_1401FF360`, the viewport update with the PC's `r_scaleViewport`),
    the depth range, scissor, stream and draw helpers (`R_SetStreamSource`, `sub_140200760` for dynamic meshes,
    `R_ChangeDepthRange`, `R_HW_SetScissor`, `R_HW_EnableScissor`, `R_HW_EnableScissor2D`, `R_HW_DisableScissor`,
@@ -109,7 +111,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    (`R_SetupPass`, `R_UpdateVertexDecl`, `R_SetupPassPerObjectArgs`) and the 2D batch draw that runs all of it
    (`RB_EndTessSurface`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams (`R_SetStreamsForBspSurface`);
    in `src/gfx_d3d/r_draw_staticmodel.cpp`, a static model surface's buffers (`sub_1401D6FE0`, with the PC's per-zone
-   vertex and index buffers from `src/database/db_registry.cpp`): 49 functions, 133 of the 217 call sites
+   vertex and index buffers from `src/database/db_registry.cpp`): 51 functions, 135 of the 217 call sites
    (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,

@@ -11,6 +11,7 @@
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
+struct IDirect3DQuery9;
 struct IDirect3DIndexBuffer9;
 struct IDirect3DSurface9;
 
@@ -63,7 +64,7 @@ struct IDirect3DDevice9Vtbl
 	void *UpdateTexture;  // 31
 	void *GetRenderTargetData;  // 32
 	void *GetFrontBufferData;  // 33
-	void *StretchRect;  // 34
+	long(__stdcall *StretchRect)(IDirect3DDevice9 *device, IDirect3DSurface9 *source, const RECT *sourceRect, IDirect3DSurface9 *dest, const RECT *destRect, unsigned int filter);  // 34
 	void *ColorFill;  // 35
 	void *CreateOffscreenPlainSurface;  // 36
 	long(__stdcall *SetRenderTarget)(IDirect3DDevice9 *device, unsigned int index, IDirect3DSurface9 *surface);  // 37
@@ -147,7 +148,7 @@ struct IDirect3DDevice9Vtbl
 	void *DrawRectPatch;  // 115
 	void *DrawTriPatch;  // 116
 	void *DeletePatch;  // 117
-	void *CreateQuery;  // 118
+	long(__stdcall *CreateQuery)(IDirect3DDevice9 *device, unsigned int type, IDirect3DQuery9 **query);  // 118
 };
 
 struct IDirect3DDevice9
@@ -160,6 +161,8 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexBuffer) == 0x
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateIndexBuffer) == 0xD8, "IDirect3DDevice9::CreateIndexBuffer");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, BeginScene) == 0x148, "IDirect3DDevice9::BeginScene");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, EndScene) == 0x150, "IDirect3DDevice9::EndScene");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, StretchRect) == 0x110, "IDirect3DDevice9::StretchRect");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateQuery) == 0x3B0, "IDirect3DDevice9::CreateQuery");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderTarget) == 0x128, "IDirect3DDevice9::SetRenderTarget");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetDepthStencilSurface) == 0x138, "IDirect3DDevice9::SetDepthStencilSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");
@@ -225,4 +228,18 @@ enum
 	D3DSAMP_MIPMAPLODBIAS = 8,
 	D3DSAMP_MAXANISOTROPY = 10,
 	D3DSAMP_SRGBTEXTURE = 11,
+};
+
+// The COM methods the reconstruction calls on objects other than the device, by vtable slot (IUnknown's first).
+struct IUnknownVtbl
+{
+	long(__stdcall *QueryInterface)(void *object, const void *iid, void **out);
+	unsigned long(__stdcall *AddRef)(void *object);
+	unsigned long(__stdcall *Release)(void *object);
+};
+
+struct IDirect3DTexture9Vtbl
+{
+	void *methods[18];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
+	long(__stdcall *GetSurfaceLevel)(void *texture, unsigned int level, IDirect3DSurface9 **surface);
 };

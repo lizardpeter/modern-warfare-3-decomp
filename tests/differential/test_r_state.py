@@ -499,3 +499,41 @@ CASES += [
      "inputs": [dict(i, args=[SOURCE, struct.pack("<4i", *(rng.randrange(-100, 3000) for _ in range(4)))])
                 for i in viewport_update_inputs()[:60]]},
 ]
+
+
+# Image_GetSurface (1401DB2C0), sub_1401B0120 (the render target copied into an image) and sub_1401B7110 (the
+# occlusion queries), against fake_d3d9's objects. The critical section calls are logging fakes.
+QUERIES = 0x1441905C0
+
+
+def objects_world(create_result=0, target_id=3):
+    def run(w):
+        D.make_device(w)
+        objects = D.make_objects(w, 40, create_result)
+        w.write(0x1444326C0, struct.pack("<Q", D.DEVICE))
+        w.write(RENDER_TARGETS, b"".join(struct.pack("<QQQII", 0, 0xC0100000 + i, 0, 640, 480) for i in range(20)))
+        image = D.OBJECTS + 0x1E8000
+        w.write(image, struct.pack("<Q", objects[-1]) + bytes(8))
+        state = bytearray(0xBE0)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        struct.pack_into("<i", state, 0xBD8, target_id)
+        w.write(STATE, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", 0, STATE))
+        w.write(QUERIES, bytes(range(256)) * 2 + bytes(0x380 - 512))
+    return run
+
+
+def crit(name):
+    return lambda mu: D.log_line(mu, f"{name} {mu.reg_read(UX.UC_X86_REG_RCX) & 0xFFFFFFFF:#x}")
+
+
+CASES += [
+    {"name": "Image_GetSurface", "ret": "uint64", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [D.OBJECTS + 0x1E8000], "setup": objects_world()}]},
+    {"name": "sub_1401B0120", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [CONTEXT, D.OBJECTS + 0x1E8000], "setup": objects_world(0, t)} for t in (0, 3, 15)]},
+    {"name": "sub_1401B7110", "ret": "void", "builds": ["iw5mp_ship"],
+     "fakes": {"Sys_EnterCriticalSection": crit("Sys_EnterCriticalSection"),
+               "Sys_LeaveCriticalSection": crit("Sys_LeaveCriticalSection")},
+     "inputs": [{"args": [], "setup": objects_world(r)} for r in (0, 0x8876086C)]},
+]
