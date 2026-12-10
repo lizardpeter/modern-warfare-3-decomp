@@ -160,6 +160,7 @@ jobs:
           python3 tests/assets/test_xanims.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
           python3 tests/assets/test_maps.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
           python3 tests/assets/test_misc.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp https://r2.houseofkublai.com/mw3/DUMP
+          python3 tests/assets/test_export.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
           python3 tests/assets/readers_check.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp tools/assets/rust/iw5zone/target/release/iw5zone --install https://r2.houseofkublai.com/mw3/DUMP
 
   reconstruction:
