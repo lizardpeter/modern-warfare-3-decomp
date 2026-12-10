@@ -331,3 +331,116 @@ void R_SetSamplerState(GfxCmdBufState *state, unsigned int samplerIndex, unsigne
 		state->decodedSamplerState[arrayIndex] = R_HW_SetSamplerState(state->prim.device,
 			vertexSampler ? index + 0x101 : index, decoded, old);
 }
+
+// Store 1401FE7D0  gfx_d3d/r_state.cpp:830
+// The PC's depth ranges are viewport depth ranges: the scene draws in [1/64, 1], the view model in front of it in
+// [0, 1/64]. Sets the viewport with the new range and puts the scissor rectangle back.
+void R_ChangeDepthRange(GfxCmdBufState *state, int depthRangeType)
+{
+	state->depthRangeType = depthRangeType;
+	float depthNear, depthFar;
+	if (depthRangeType == 0)
+	{
+		depthNear = 0.015625f;
+		depthFar = 1.0f;
+	}
+	else
+	{
+		depthFar = 0.015625f;
+		depthNear = 0.0f;
+	}
+	IDirect3DDevice9 *device = state->prim.device;
+	state->depthRangeNear = depthNear;
+	state->depthRangeFar = depthFar;
+	D3DVIEWPORT9 viewport;
+	viewport.X = state->viewport.x;
+	viewport.Y = state->viewport.y;
+	viewport.Width = state->viewport.width;
+	viewport.Height = state->viewport.height;
+	viewport.MinZ = depthNear;
+	viewport.MaxZ = depthFar;
+	device->lpVtbl->SetViewport(device, &viewport);
+	RECT rect;
+	rect.left = state->scissorX;
+	rect.top = state->scissorY;
+	rect.right = state->scissorX + state->scissorW;
+	rect.bottom = state->scissorY + state->scissorH;
+	device->lpVtbl->SetScissorRect(device, &rect);
+}
+
+// Store 1401FEDF0  gfx_d3d/r_state.cpp:866
+void R_ClearAllStreamSources(GfxCmdBufPrimState *state)
+{
+	if (state->streams[0].vb || state->streams[0].offset || state->streams[0].stride)
+		R_ChangeStreamSource(state, 0, nullptr, 0, 0);
+	if (state->streams[1].vb || state->streams[1].offset || state->streams[1].stride)
+		R_ChangeStreamSource(state, 1, nullptr, 0, 0);
+}
+
+// Store 1401FF230  gfx_d3d/r_state.cpp:1801
+// Samplers 16-19 are the vertex samplers (D3DVERTEXTEXTURESAMPLER0 + n).
+void R_DisableSampler(GfxCmdBufState *state, unsigned int samplerIndex)
+{
+	IDirect3DDevice9 *device = state->prim.device;
+	device->lpVtbl->SetTexture(device, samplerIndex < 16 ? samplerIndex : samplerIndex + 0xF1, nullptr);
+	state->samplerImage[samplerIndex] = nullptr;
+}
+
+// Store 1401FF320  gfx_d3d/r_state.cpp:875
+void R_DrawIndexedPrimitive(GfxCmdBufPrimState *state, const GfxDrawPrimArgs *args)
+{
+	state->device->lpVtbl->DrawIndexedPrimitive(state->device, 4, 0, 0, args->vertexCount, args->baseIndex,
+		args->triCount);  // D3DPT_TRIANGLELIST
+}
+
+// Store 1402002A0  gfx_d3d/r_state.cpp:2390
+void R_HW_SetScissor(GfxCmdBufState *state, const GfxViewport *scissor)
+{
+	RECT rect;
+	rect.left = scissor->x;
+	rect.top = scissor->y;
+	rect.right = scissor->x + scissor->width;
+	rect.bottom = scissor->height + scissor->y;
+	state->prim.device->lpVtbl->SetScissorRect(state->prim.device, &rect);
+	state->scissorX = scissor->x;
+	state->scissorY = scissor->y;
+	state->scissorW = scissor->width;
+	state->scissorH = scissor->height;
+}
+
+// Store 1401FFDD0  gfx_d3d/r_state.cpp:2441
+void R_HW_DisableScissor(GfxCmdBufState *state)
+{
+	SetRenderState(state->prim.device, D3DRS_SCISSORTESTENABLE, 0);
+	state->scissorW = 0x1000;
+	state->scissorX = 0;
+	state->scissorY = 0;
+	state->scissorH = 0x1000;
+}
+
+// Store 1401FFE20  gfx_d3d/r_state.cpp:2462
+void R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor)
+{
+	SetRenderState(state->prim.device, D3DRS_SCISSORTESTENABLE, 1);
+	R_HW_SetScissor(state, scissor);
+}
+
+// Store 1401FFE60  gfx_d3d/r_state.cpp:2416
+// sub_1401FF360 does what the reference does inline here: R_Set3D and the viewport update.
+void R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor)
+{
+	GfxCmdBufState *state = context.state;
+	sub_1401FF360(context);
+	SetRenderState(state->prim.device, D3DRS_SCISSORTESTENABLE, 1);
+	R_HW_SetScissor(state, scissor);
+}
+
+// Store 140200660  gfx_d3d/r_state.cpp (PC only)
+// The render states the PC renderer keeps on for good: separate alpha blending and two-sided stencil, and the depth
+// test off until a material turns it on.
+void sub_140200660(IDirect3DDevice9 *device)
+{
+	SetRenderState(device, D3DRS_SEPARATEALPHABLENDENABLE, 1);
+	SetRenderState(device, D3DRS_TWOSIDEDSTENCILMODE, 1);
+	SetRenderState(device, D3DRS_ZENABLE, 0);
+}

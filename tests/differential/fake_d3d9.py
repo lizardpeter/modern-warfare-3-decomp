@@ -7,7 +7,8 @@ arguments (as many as the method takes; float arguments travel as their bits, as
 LOG in the OBJECTS region, which the harness compares between the original and the reconstruction. The `this` pointer
 is logged as `dev` when it is the fake device. The shader constant setters also log the values of the registers they
 set, and
-DrawPrimitiveUP logs its vertices' bytes instead of their address. Every method returns S_OK unless the test gives a model for it.
+DrawPrimitiveUP logs its vertices' bytes instead of their address, as the methods in POINTED do with the structure
+they're given (viewports, rectangles). Every method returns S_OK unless the test gives a model for it.
 """
 import struct
 
@@ -52,6 +53,9 @@ DEVICE = OBJECTS + 0x1F0000    # the fake device, at a fixed address a case can 
 VTABLE = DEVICE + 0x100
 REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
 STATE = {}
+# Methods taking a structure by pointer: (argument index after `this`, size).
+POINTED = {"SetViewport": (0, 24), "SetScissorRect": (0, 16), "SetTransform": (1, 64), "SetMaterial": (0, 68),
+           "SetLight": (1, 104), "SetClipPlane": (1, 16)}
 # Shader constant setters: dwords per register (Direct3D 9's bool registers are one BOOL each).
 CONSTANT_SETTERS = {"SetVertexShaderConstantF": 4, "SetVertexShaderConstantI": 4, "SetVertexShaderConstantB": 1,
                     "SetPixelShaderConstantF": 4, "SetPixelShaderConstantI": 4, "SetPixelShaderConstantB": 1}
@@ -74,6 +78,12 @@ def _logger(m, name, arity, model):
         this = mu.reg_read(X.UC_X86_REG_RCX)
         who = "dev" if this == STATE.get("device") else f"{this:#x}"
         args = " ".join(f"{_arg(mu, i) & 0xFFFFFFFF:#x}" for i in range(arity))
+        if name in POINTED:  # a structure passed by pointer (often on the stack): log its bytes, not its address
+            index, size = POINTED[name]
+            parts = args.split(" ")
+            where = _arg(mu, index)
+            parts[index] = "[" + (bytes(mu.mem_read(where, size)).hex() if where else "null") + "]"
+            args = " ".join(parts)
         if name == "DrawPrimitiveUP":  # (type, count, data, stride): the vertices, not where they were (often the stack)
             ptype, count, data, stride = (_arg(mu, i) & 0xFFFFFFFF if i != 2 else _arg(mu, i) for i in range(4))
             vertices = _vertex_count(ptype, count)
@@ -101,10 +111,28 @@ def make_device(w, models=None):
     w.write(VTABLE, struct.pack(f"<{len(METHODS)}Q", *stubs))
     w.write(DEVICE, struct.pack("<Q", VTABLE) + bytes(56))
     device = STATE["device"] = DEVICE
+    STATE["machine"] = m
     w.write(LOG, bytes(4))
     for slot, (name, arity) in enumerate(METHODS):
         m.on_import(f"IDirect3DDevice9#{slot}", _logger(m, name, arity, (models or {}).get(name)))
     return device
+
+
+def log_line(mu, text):
+    """Adds a line to the compared log, in call order with the device's calls (for a test's fakes)."""
+    m, line = STATE["machine"], (text + "\n").encode()
+    used = struct.unpack("<I", bytes(mu.mem_read(LOG, 4)))[0]
+    assert used + len(line) < LOG_SIZE, "fake device log full"
+    m.program_write(LOG + 4 + used, line)
+    m.program_write(LOG, struct.pack("<I", used + len(line)))
+
+
+def log_pointed(name, size):
+    """A fake for a function taking a structure by pointer in RCX: logs the structure's bytes (it's often a copy on
+    the stack, at a different address in the reconstruction)."""
+    def fake(mu):
+        log_line(mu, f"{name} [{bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RCX), size)).hex()}]")
+    return fake
 
 
 def calls(mu_or_bytes):

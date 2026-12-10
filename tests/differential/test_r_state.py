@@ -212,3 +212,57 @@ CASES = [
                 for cached in ((byte, decode(byte, 0)), (byte ^ 1, decode(byte, 0)), (byte ^ 1, decode(byte, 1)),
                                (byte ^ 1, rng.randrange(1 << 32)))]},
 ]
+
+
+# The viewport, scissor, depth range, sampler, stream and draw helpers: the state in OBJECTS at STATE.
+def plain_state(fields):
+    def run(w):
+        D.make_device(w)
+        w.write(0x14442EBC8, bytes(24))
+        state = bytearray(0xBE0)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        for offset, fmt, value in fields:
+            struct.pack_into(fmt, state, offset, *value)
+        w.write(STATE, bytes(state))
+        w.write(CONTEXT, struct.pack("<QQ", 0x0, STATE))
+    return run
+
+
+def viewport_fields():
+    return [(0xBB8, "<4i", tuple(rng.randrange(-50, 3000) for _ in range(4))),
+            (0xBC8, "<4i", tuple(rng.randrange(0, 4000) for _ in range(4))),
+            (0x184, "<iff", (rng.randrange(3), 0.5, 0.25))]
+
+
+def rects():
+    return [struct.pack("<4i", *(rng.randrange(-100, 5000) for _ in range(4))) for _ in range(30)] + [bytes(16)]
+
+
+def streams_fields(s0, s1):
+    return [(0x128, "<I4xQI", s0), (0x140, "<I4xQI", s1)]
+
+
+CASES += [
+    {"name": "R_ChangeDepthRange", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, t], "setup": plain_state(viewport_fields())} for t in (0, 1, 2, -1) for _ in range(10)]},
+    {"name": "R_HW_SetScissor", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, r], "setup": plain_state(viewport_fields())} for r in rects()]},
+    {"name": "R_HW_DisableScissor", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE], "setup": plain_state(viewport_fields())} for _ in range(5)]},
+    {"name": "R_HW_EnableScissor2D", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, r], "setup": plain_state(viewport_fields())} for r in rects()]},
+    {"name": "R_HW_EnableScissor", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [CONTEXT, r], "setup": plain_state(viewport_fields())} for r in rects()],
+     "fakes": {"sub_1401FF360": D.log_pointed("sub_1401FF360", 16)}},
+    {"name": "R_DisableSampler", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE, i], "setup": plain_state([(0x70, "<20Q", tuple(range(1, 21)))])} for i in range(20)]},
+    {"name": "R_DrawIndexedPrimitive", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE + 0x110, struct.pack("<3i", *(rng.randrange(1 << 31) for _ in range(3)))],
+                 "setup": plain_state([])} for _ in range(20)]},
+    {"name": "R_ClearAllStreamSources", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [STATE + 0x110], "setup": plain_state(streams_fields(a, b))}
+                for a in ((0, 0, 0), (0, 0x1234, 0), (0, 0, 8), (16, 0, 0), (16, 0x99, 4))
+                for b in ((0, 0, 0), (0, 7, 0), (4, 0, 0), (0, 0, 1))]},
+    {"name": "sub_140200660", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [D.DEVICE], "setup": plain_state([])}]},
+]

@@ -169,6 +169,21 @@ struct MaterialPixelShader
 	IDirect3DPixelShader9 *ps;  // prog.ps
 };
 
+struct GfxViewport
+{
+	int x;
+	int y;
+	int width;
+	int height;
+};
+
+struct GfxDrawPrimArgs
+{
+	int vertexCount;
+	int triCount;
+	int baseIndex;
+};
+
 // The command buffer state, as far as the reconstruction reads it (the Store's x64 offsets; the Xbox 360 reference
 // has the same fields in the same order at its own).
 struct GfxCmdBufState
@@ -181,13 +196,22 @@ struct GfxCmdBufState
 	Material *material;
 	char unknown168[0x178 - 0x168];
 	const MaterialPass *pass;
-	char unknown180[0x390 - 0x180];
+	char unknown180[0x184 - 0x180];
+	int depthRangeType;  // GfxDepthRangeType: 0 the scene, otherwise the view model's
+	float depthRangeNear;
+	float depthRangeFar;
+	char unknown190[0x390 - 0x190];
 	unsigned long long pixelShaderConstState[256];
 	unsigned char alphaRef;
 	unsigned int refStateBits[2];
 	unsigned int activeStateBits[2];
 	const MaterialPixelShader *pixelShader;
 	const MaterialVertexShader *vertexShader;
+	int scissorX;
+	int scissorY;
+	int scissorW;
+	int scissorH;
+	GfxViewport viewport;
 };
 static_assert(__builtin_offsetof(GfxCmdBufState, material) == 0x160, "GfxCmdBufState::material (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, pass) == 0x178, "GfxCmdBufState::pass (Store)");
@@ -203,6 +227,9 @@ static_assert(__builtin_offsetof(GfxCmdBufState, samplerImage) == 0x70, "GfxCmdB
 static_assert(__builtin_offsetof(GfxCmdBufState, prim) == 0x110, "GfxCmdBufState::prim (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, pixelShader) == 0xBA8, "GfxCmdBufState::pixelShader (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, vertexShader) == 0xBB0, "GfxCmdBufState::vertexShader (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, depthRangeType) == 0x184, "GfxCmdBufState::depthRangeType (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, scissorX) == 0xBB8, "GfxCmdBufState::scissorX (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, viewport) == 0xBC8, "GfxCmdBufState::viewport (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, alphaRef) == 0xB90, "GfxCmdBufState::alphaRef (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, refStateBits) == 0xB94, "GfxCmdBufState::refStateBits (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, activeStateBits) == 0xB9C, "GfxCmdBufState::activeStateBits");
@@ -244,4 +271,14 @@ void R_SetSamplerState(GfxCmdBufState *state, unsigned int samplerIndex, unsigne
 void R_SetVertexShader(GfxCmdBufState *state, const MaterialVertexShader *vertexShader);
 void R_SetPixelShader(GfxCmdBufState *state, const MaterialPixelShader *pixelShader);
 unsigned int sub_1401BC4A0(const MaterialTechnique *technique, int techType);
+void R_DisableSampler(GfxCmdBufState *state, unsigned int samplerIndex);
+void R_DrawIndexedPrimitive(GfxCmdBufPrimState *state, const GfxDrawPrimArgs *args);
+void R_ClearAllStreamSources(GfxCmdBufPrimState *state);
+void R_ChangeDepthRange(GfxCmdBufState *state, int depthRangeType);
+void R_HW_SetScissor(GfxCmdBufState *state, const GfxViewport *scissor);
+void R_HW_DisableScissor(GfxCmdBufState *state);
+void R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor);
+void sub_1401FF360(GfxCmdBufContext context);
+void R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor);
+void sub_140200660(IDirect3DDevice9 *device);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

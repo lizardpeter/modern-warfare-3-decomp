@@ -76,3 +76,12 @@ iw5mp_ship	140200BD0	matches	src/gfx_d3d/r_state.cpp	R_SetSamplerState
 iw5mp_ship	1401FC430	matches	src/gfx_d3d/r_shade.cpp	R_SetPixelShader
 iw5mp_ship	1401FC6E0	matches	src/gfx_d3d/r_shade.cpp	R_SetVertexShader
 iw5mp_ship	1401BC4A0	matches	src/gfx_d3d/r_shade.cpp	sub_1401BC4A0 (shader warm-up)
+iw5mp_ship	1401FE7D0	matches	src/gfx_d3d/r_state.cpp	R_ChangeDepthRange
+iw5mp_ship	1401FEDF0	matches	src/gfx_d3d/r_state.cpp	R_ClearAllStreamSources
+iw5mp_ship	1401FF230	matches	src/gfx_d3d/r_state.cpp	R_DisableSampler
+iw5mp_ship	1401FF320	matches	src/gfx_d3d/r_state.cpp	R_DrawIndexedPrimitive
+iw5mp_ship	1402002A0	matches	src/gfx_d3d/r_state.cpp	R_HW_SetScissor
+iw5mp_ship	1401FFDD0	matches	src/gfx_d3d/r_state.cpp	R_HW_DisableScissor
+iw5mp_ship	1401FFE20	matches	src/gfx_d3d/r_state.cpp	R_HW_EnableScissor2D
+iw5mp_ship	1401FFE60	matches	src/gfx_d3d/r_state.cpp	R_HW_EnableScissor
+iw5mp_ship	140200660	matches	src/gfx_d3d/r_state.cpp	sub_140200660 (PC render state defaults)

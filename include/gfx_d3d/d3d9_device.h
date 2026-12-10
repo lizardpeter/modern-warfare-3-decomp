@@ -6,9 +6,21 @@
 // Store build makes (docs/vulkan.md).
 #pragma once
 
+#include <windows.h>  // RECT
+
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
+
+struct D3DVIEWPORT9
+{
+	unsigned int X;
+	unsigned int Y;
+	unsigned int Width;
+	unsigned int Height;
+	float MinZ;
+	float MaxZ;
+};
 struct IDirect3DVertexDeclaration9;
 struct IDirect3DBaseTexture9;
 struct IDirect3DVertexShader9;
@@ -62,7 +74,7 @@ struct IDirect3DDevice9Vtbl
 	void *SetTransform;  // 44
 	void *GetTransform;  // 45
 	void *MultiplyTransform;  // 46
-	void *SetViewport;  // 47
+	long(__stdcall *SetViewport)(IDirect3DDevice9 *device, const D3DVIEWPORT9 *viewport);  // 47
 	void *GetViewport;  // 48
 	void *SetMaterial;  // 49
 	void *GetMaterial;  // 50
@@ -90,14 +102,14 @@ struct IDirect3DDevice9Vtbl
 	void *GetPaletteEntries;  // 72
 	void *SetCurrentTexturePalette;  // 73
 	void *GetCurrentTexturePalette;  // 74
-	void *SetScissorRect;  // 75
+	long(__stdcall *SetScissorRect)(IDirect3DDevice9 *device, const RECT *rect);  // 75
 	void *GetScissorRect;  // 76
 	void *SetSoftwareVertexProcessing;  // 77
 	void *GetSoftwareVertexProcessing;  // 78
 	void *SetNPatchMode;  // 79
 	void *GetNPatchMode;  // 80
 	void *DrawPrimitive;  // 81
-	void *DrawIndexedPrimitive;  // 82
+	long(__stdcall *DrawIndexedPrimitive)(IDirect3DDevice9 *device, unsigned int primitiveType, int baseVertexIndex, unsigned int minVertexIndex, unsigned int numVertices, unsigned int startIndex, unsigned int primCount);  // 82
 	long(__stdcall *DrawPrimitiveUP)(IDirect3DDevice9 *device, unsigned int primitiveType, unsigned int primitiveCount, const void *vertexData, unsigned int vertexStride);  // 83
 	void *DrawIndexedPrimitiveUP;  // 84
 	void *ProcessVertices;  // 85
@@ -141,6 +153,9 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetScissorRect) == 0x258, "IDirect3DDevice9::SetScissorRect");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawIndexedPrimitive) == 0x290, "IDirect3DDevice9::DrawIndexedPrimitive");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawPrimitiveUP) == 0x298, "IDirect3DDevice9::DrawPrimitiveUP");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexDeclaration) == 0x2B8, "IDirect3DDevice9::SetVertexDeclaration");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetTexture) == 0x208, "IDirect3DDevice9::SetTexture");
