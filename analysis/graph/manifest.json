@@ -10,8 +10,8 @@
   "imports": [
     {
       "file": "iw5/builds.jsonl",
-      "sha256": "17e1d69a03d7bd5a2016190fa8435d3df05c39adc89a6e9fd40b082fe08f826a",
-      "rows": 3,
+      "sha256": "8fcb141ae2dada20e1581621bc3ef309827591dc61eab84e6b9e055eb3b927a2",
+      "rows": 4,
       "cypher": "UNWIND {{ROWS}} AS r MERGE (b:Build {id:r.id}) SET b.timestamp=r.timestamp, b.exe_sha256=r.exe_sha256, b.pdb_guid=r.pdb_guid"
     },
     {
@@ -24,6 +24,12 @@
       "file": "iw5/functions-iw5mp_ship.jsonl",
       "sha256": "9bb5779348b5e3b391d70c32c2ae2c0710aa66d94e55ce145f14847538e95745",
       "rows": 14462,
+      "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
+    },
+    {
+      "file": "iw5/functions-iw5sp_ship.jsonl",
+      "sha256": "08f323607458d39a775282ea28081e0eaaccbfffefa0d086807ba0ee43c721f6",
+      "rows": 13965,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
     {
@@ -42,6 +48,12 @@
       "file": "iw5/calls-iw5mp_ship.jsonl",
       "sha256": "d443e261797e598538d1187a2cc4e5298bc23fcf6126457b4a38f558fe5bb86d",
       "rows": 51321,
+      "cypher": "UNWIND {{ROWS}} AS r MATCH (a:FunctionInstance {id:r.caller}) MATCH (c:FunctionInstance {id:r.callee}) MERGE (a)-[e:CALLS]->(c) SET e.kind=r.kind"
+    },
+    {
+      "file": "iw5/calls-iw5sp_ship.jsonl",
+      "sha256": "f965a11b35126098d33fcccf9f8e7c1da315f940351fb6b1c27b98476459a1cf",
+      "rows": 47127,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (a:FunctionInstance {id:r.caller}) MATCH (c:FunctionInstance {id:r.callee}) MERGE (a)-[e:CALLS]->(c) SET e.kind=r.kind"
     },
     {
