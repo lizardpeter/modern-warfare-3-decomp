@@ -438,11 +438,18 @@ struct GfxDynamicBuffer
 	int used;
 	int total;
 	void *buffer;  // IDirect3DVertexBuffer9 or IDirect3DIndexBuffer9
+	unsigned char *verts;
 };
+static_assert(sizeof(GfxDynamicBuffer) == 0x18, "GfxVertexBufferState (Store)");
 
 extern GfxDynamicBuffer *data_14419D150;  // gfxBuf.dynamicIndexBuffer
 extern GfxDynamicBuffer data_14419D138;   // gfxBuf.dynamicIndexBufferPool[0]
 extern GfxDynamicBuffer *data_14419D1A8;  // gfxBuf.dynamicVertexBuffer
+extern GfxDynamicBuffer data_14419D190;   // gfxBuf.dynamicVertexBufferPool[0]
+extern GfxDynamicBuffer data_14419D158[2];  // gfxBuf.skinnedCacheVbPool
+extern GfxDynamicBuffer data_14419D0F8[2];  // gfxBuf.preTessIndexBufferPool
+extern GfxDynamicBuffer *data_14419D128;  // gfxBuf.preTessIndexBuffer
+extern int data_14419D130;                // gfxBuf.preTessBufferFrame
 
 void *R_LockIndexBuffer(void *buffer, int offset, int bytes, int lockFlags);
 void R_UnlockIndexBuffer(void *buffer);

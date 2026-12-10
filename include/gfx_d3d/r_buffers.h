@@ -12,3 +12,8 @@ char *va(const char *format, ...);
 void *R_AllocDynamicVertexBuffer(IDirect3DVertexBuffer9 **vb, int sizeInBytes);
 void *sub_1401C1FE0(IDirect3DIndexBuffer9 **ib, int sizeInBytes);
 void *R_AllocStaticVertexBuffer(IDirect3DVertexBuffer9 **vb, int sizeInBytes);
+
+struct GfxDynamicBuffer;
+void R_InitDynamicVertexBufferState(GfxDynamicBuffer *vb, int bytes);
+void R_InitTempSkinBuf();
+void R_CreateDynamicBuffers();

@@ -63,3 +63,55 @@ void *R_AllocStaticVertexBuffer(IDirect3DVertexBuffer9 **vb, int sizeInBytes)
 	}
 	return data;
 }
+
+// Store 1401C2AA0  gfx_d3d/r_buffers.cpp (PC: R_InitDynamicVertexBufferState, R_AllocDynamicVertexBuffer inlined)
+void R_InitDynamicVertexBufferState(GfxDynamicBuffer *vb, int bytes)
+{
+	vb->total = bytes;
+	vb->used = 0;
+	if (r_loadForRenderer->current.enabled)
+	{
+		long hr = R_Device()->lpVtbl->CreateVertexBuffer(R_Device(), bytes, 0x208, 0, 0,
+			(IDirect3DVertexBuffer9 **)&vb->buffer, nullptr);
+		if (hr < 0)
+			Sys_DirectXFatalError((unsigned long long)va("DirectX didn't create a %i-byte dynamic vertex buffer: %s\n",
+				bytes, R_ErrorDescription(hr)));
+	}
+	vb->verts = nullptr;
+}
+
+// Creates a write-only dynamic 16-bit index buffer; failing is fatal (R_AllocDynamicIndexBuffer).
+static inline void R_AllocDynamicIndexBuffer(void **ib, int bytes)
+{
+	if (!r_loadForRenderer->current.enabled)
+		return;
+	long hr = R_Device()->lpVtbl->CreateIndexBuffer(R_Device(), bytes, 0x208, 0x65, 0, (IDirect3DIndexBuffer9 **)ib,
+		nullptr);  // DYNAMIC | WRITEONLY, D3DFMT_INDEX16
+	if (hr < 0)
+		Sys_DirectXFatalError((unsigned long long)va("Couldn't create a %i-byte dynamic index buffer: %s", bytes,
+			R_ErrorDescription(hr)));
+}
+
+// Store 1401C2140  gfx_d3d/r_buffers.cpp (PC: R_CreateDynamicBuffers)
+// The per-frame buffers: 1 MB of dynamic vertices, two 4.5 MB skinned vertex caches, the temporary skinning memory,
+// 1M dynamic indices, and three 1.5M-index buffers for pre-tessellated surfaces.
+void R_CreateDynamicBuffers()
+{
+	R_InitDynamicVertexBufferState(&data_14419D190, 0x100000);
+	data_14419D1A8 = &data_14419D190;
+	for (int i = 0; i < 2; ++i)
+		R_InitDynamicVertexBufferState(&data_14419D158[i], 0x480000);
+	R_InitTempSkinBuf();
+	data_14419D138.used = 0;
+	data_14419D138.total = 0x100000;
+	R_AllocDynamicIndexBuffer(&data_14419D138.buffer, 0x200000);
+	data_14419D150 = &data_14419D138;
+	for (GfxDynamicBuffer *ib = data_14419D0F8; ib != data_14419D0F8 + 2; ++ib)
+	{
+		ib->used = 0;
+		ib->total = 0x180000;
+		R_AllocDynamicIndexBuffer(&ib->buffer, 0x300000);
+	}
+	data_14419D128 = data_14419D0F8;
+	data_14419D130 = 0;
+}

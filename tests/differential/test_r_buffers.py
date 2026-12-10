@@ -49,3 +49,27 @@ INPUTS = [{"args": [OUT, size], "setup": world(load, create, lock)}
 
 CASES = [{"name": name, "ret": "uint64", "builds": ["iw5mp_ship"], "fakes": FAKES, "inputs": INPUTS}
          for name in ("R_AllocDynamicVertexBuffer", "sub_1401C1FE0", "R_AllocStaticVertexBuffer")]
+
+
+# R_InitDynamicVertexBufferState (1401C2AA0) and R_CreateDynamicBuffers (1401C2140): the gfxBuf records are in the
+# image (compared); R_InitTempSkinBuf is a logging fake.
+def fake_temp_skin(mu):
+    D.log_line(mu, "R_InitTempSkinBuf")
+
+
+def create_world(load, create_result):
+    def run(w):
+        world(load, create_result, 0)(w)
+        D.make_buffers(w, 8, 0, create_result)
+        w.write(0x14419D0F8, bytes(0xB8))
+    return run
+
+
+CASES += [
+    {"name": "R_InitDynamicVertexBufferState", "ret": "void", "builds": ["iw5mp_ship"], "fakes": FAKES,
+     "inputs": [{"args": [OUT, size], "setup": world(load, create, 0)}
+                for load in (0, 1) for create in (0, 0x8007000E) for size in (0x100000, 0x480000)]},
+    {"name": "R_CreateDynamicBuffers", "ret": "void", "builds": ["iw5mp_ship"],
+     "fakes": dict(FAKES, R_InitTempSkinBuf=fake_temp_skin),
+     "inputs": [{"args": [], "setup": create_world(load, create)} for load in (0, 1) for create in (0, 0x8007000E)]},
+]
