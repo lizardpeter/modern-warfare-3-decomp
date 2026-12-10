@@ -1,3 +1,6 @@
-2026-12-10 05:38:46 INFO  Decompile.java> shard 3: 1000 ok, 0 failed, 13s  
-2026-12-10 05:38:58 INFO  Decompile.java> shard 3: 2000 ok, 0 failed, 25s  
-2026-12-10 05:39:01 INFO  Decompile.java> shard 3 done: 2290 ok, 0 failed  
+2026-12-10 05:52:37 INFO  CommitSignatures.java> CommitSignatures pass 1: 453 committed, 0 failed, 45 returns from extraout reads  
+2026-12-10 05:52:41 INFO  CommitSignatures.java> CommitSignatures pass 2: 453 committed, 0 failed, 0 returns from extraout reads  
+2026-12-10 05:52:45 INFO  CommitSignatures.java> CommitSignatures pass 3: 453 committed, 0 failed, 0 returns from extraout reads  
+2026-12-10 05:52:58 INFO  Decompile.java> shard 3: 1000 ok, 0 failed, 12s  
+2026-12-10 05:53:10 INFO  Decompile.java> shard 3: 2000 ok, 0 failed, 24s  
+2026-12-10 05:53:13 INFO  Decompile.java> shard 3 done: 2290 ok, 0 failed  

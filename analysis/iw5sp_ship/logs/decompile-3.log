@@ -1,18 +1,18 @@
-2026-12-10 05:38:24 INFO  (LoggingInitialization) Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml  
-2026-12-10 05:38:24 INFO  (LoggingInitialization) Using log file: /tmp/out/decompile-3.log  
-2026-12-10 05:38:24 DEBUG (GhidraObjectInputFilter) Including serial input filter: FileSystem/data/client.rmi.serial.filter  
-2026-12-10 05:38:24 INFO  (Preferences) Loading user preferences: /home/runner/.config/ghidra/ghidra_12.1.4_PUBLIC/preferences  
-2026-12-10 05:38:24 INFO  (ClassSearcher) Searching for classes...  
-2026-12-10 05:38:25 INFO  (ClassSearcher) Class search complete (742 ms)  
-2026-12-10 05:38:27 INFO  (DefaultSSLContextInitializer) Initializing SSL Context  
-2026-12-10 05:38:27 INFO  (SecureRandomFactory) Initializing Random Number Generator...  
-2026-12-10 05:38:27 INFO  (SecureRandomFactory) Random Number Generator initialization complete: NativePRNGNonBlocking  
-2026-12-10 05:38:27 INFO  (DefaultTrustManagerFactory) Trust manager disabled, cacerts have not been set  
-2026-12-10 05:38:27 INFO  (FileCacheMaintenanceDaemon) Starting cache cleanup: /var/tmp/runner-ghidra/fscache2  
-2026-12-10 05:38:27 INFO  (FileCacheMaintenanceDaemon) Finished cache cleanup, estimated storage used: 0  
-2026-12-10 05:38:28 INFO  (AnalyzeHeadless) Headless startup complete (3782 ms)  
-2026-12-10 05:38:28 INFO  (ClassSearcher) Class searcher loaded 59 extension points (20 false positives)  
-2026-12-10 05:38:28 INFO  (HeadlessAnalyzer) HEADLESS Script Paths:
+2026-12-10 05:52:25 INFO  (LoggingInitialization) Using log config file: jar:file:/opt/ghidra/Ghidra/Framework/Generic/lib/Generic.jar!/generic.log4j.xml  
+2026-12-10 05:52:25 INFO  (LoggingInitialization) Using log file: /tmp/out/decompile-3.log  
+2026-12-10 05:52:25 DEBUG (GhidraObjectInputFilter) Including serial input filter: FileSystem/data/client.rmi.serial.filter  
+2026-12-10 05:52:25 INFO  (Preferences) Loading user preferences: /home/runner/.config/ghidra/ghidra_12.1.4_PUBLIC/preferences  
+2026-12-10 05:52:25 INFO  (ClassSearcher) Searching for classes...  
+2026-12-10 05:52:26 INFO  (ClassSearcher) Class search complete (680 ms)  
+2026-12-10 05:52:27 INFO  (DefaultSSLContextInitializer) Initializing SSL Context  
+2026-12-10 05:52:27 INFO  (SecureRandomFactory) Initializing Random Number Generator...  
+2026-12-10 05:52:27 INFO  (SecureRandomFactory) Random Number Generator initialization complete: NativePRNGNonBlocking  
+2026-12-10 05:52:27 INFO  (DefaultTrustManagerFactory) Trust manager disabled, cacerts have not been set  
+2026-12-10 05:52:27 INFO  (FileCacheMaintenanceDaemon) Starting cache cleanup: /var/tmp/runner-ghidra/fscache2  
+2026-12-10 05:52:27 INFO  (FileCacheMaintenanceDaemon) Finished cache cleanup, estimated storage used: 0  
+2026-12-10 05:52:28 INFO  (AnalyzeHeadless) Headless startup complete (3065 ms)  
+2026-12-10 05:52:28 INFO  (ClassSearcher) Class searcher loaded 59 extension points (20 false positives)  
+2026-12-10 05:52:28 INFO  (HeadlessAnalyzer) HEADLESS Script Paths:
     /opt/ghidra/Ghidra/Features/SystemEmulation/ghidra_scripts
     /opt/ghidra/Ghidra/Features/GnuDemangler/ghidra_scripts
     /home/runner/work/modern-warfare-3-decomp/modern-warfare-3-decomp/tools/ghidra
@@ -36,14 +36,20 @@
     /opt/ghidra/Ghidra/Features/FileFormats/ghidra_scripts
     /opt/ghidra/Ghidra/Features/BSim/ghidra_scripts
     /opt/ghidra/Ghidra/Features/BytePatterns/ghidra_scripts  
-2026-12-10 05:38:28 INFO  (HeadlessAnalyzer) HEADLESS: execution starts  
-2026-12-10 05:38:28 INFO  (HeadlessAnalyzer) Opening existing project: /tmp/proj/iw5  
-2026-12-10 05:38:28 DEBUG (DefaultProjectManager) No tools found; Installing default tools  
-2026-12-10 05:38:28 DEBUG (DefaultProjectManager) 	no recent project directories found  
-2026-12-10 05:38:28 INFO  (HeadlessProject) Opening project: /tmp/proj/iw5  
-2026-12-10 05:38:30 INFO  (HeadlessAnalyzer) REPORT: Processing read-only project file: /iw5sp_ship.exe  
-2026-12-10 05:38:30 INFO  (HeadlessAnalyzer) REPORT: Execute script: Decompile.java '/tmp/out/decomp-3.jsonl' '3' '6' '90'   
-2026-12-10 05:38:32 INFO  (HeadlessAnalyzer) SCRIPT: /home/runner/work/modern-warfare-3-decomp/modern-warfare-3-decomp/tools/ghidra/Decompile.java  
-2026-12-10 05:38:46 INFO  (GhidraScript) Decompile.java> shard 3: 1000 ok, 0 failed, 13s  
-2026-12-10 05:38:58 INFO  (GhidraScript) Decompile.java> shard 3: 2000 ok, 0 failed, 25s  
-2026-12-10 05:39:01 INFO  (GhidraScript) Decompile.java> shard 3 done: 2290 ok, 0 failed  
+2026-12-10 05:52:28 INFO  (HeadlessAnalyzer) HEADLESS: execution starts  
+2026-12-10 05:52:28 INFO  (HeadlessAnalyzer) Opening existing project: /tmp/proj/iw5  
+2026-12-10 05:52:28 DEBUG (DefaultProjectManager) No tools found; Installing default tools  
+2026-12-10 05:52:28 DEBUG (DefaultProjectManager) 	no recent project directories found  
+2026-12-10 05:52:28 INFO  (HeadlessProject) Opening project: /tmp/proj/iw5  
+2026-12-10 05:52:30 INFO  (HeadlessAnalyzer) REPORT: Processing read-only project file: /iw5sp_ship.exe  
+2026-12-10 05:52:30 INFO  (HeadlessAnalyzer) REPORT: Execute script: CommitSignatures.java '3' '14008DF20' '1400AAA42' '140004150' '140004153' '1401A5A60' '1401A5AD6' '1401BF020' '1401BF39F' '1401C9D50' '1401C9E56' '1401C9E60' '1401C9F87' '1401E6BB0' '1401E6DE7' '1401ED720' '1401ED8E4' '140236690' '140236694' '14025BD50' '14025BD7A' '1402C23D0' '1402C241E' '1402C3740' '1402C3745' '1402C37D0' '1402C37D5' '1402C3C90' '1402C3CD2' '14030F9C0' '14030F9F5' '140171410' '140171606'   
+2026-12-10 05:52:32 INFO  (HeadlessAnalyzer) SCRIPT: /home/runner/work/modern-warfare-3-decomp/modern-warfare-3-decomp/tools/ghidra/CommitSignatures.java  
+2026-12-10 05:52:37 INFO  (GhidraScript) CommitSignatures.java> CommitSignatures pass 1: 453 committed, 0 failed, 45 returns from extraout reads  
+2026-12-10 05:52:41 INFO  (GhidraScript) CommitSignatures.java> CommitSignatures pass 2: 453 committed, 0 failed, 0 returns from extraout reads  
+2026-12-10 05:52:45 INFO  (GhidraScript) CommitSignatures.java> CommitSignatures pass 3: 453 committed, 0 failed, 0 returns from extraout reads  
+2026-12-10 05:52:45 INFO  (HeadlessAnalyzer) REPORT: Execute script: Decompile.java '/tmp/out/decomp-3.jsonl' '3' '6' '90'   
+2026-12-10 05:52:45 INFO  (HeadlessAnalyzer) SCRIPT: /home/runner/work/modern-warfare-3-decomp/modern-warfare-3-decomp/tools/ghidra/Decompile.java  
+2026-12-10 05:52:58 INFO  (GhidraScript) Decompile.java> shard 3: 1000 ok, 0 failed, 12s  
+2026-12-10 05:53:10 INFO  (GhidraScript) Decompile.java> shard 3: 2000 ok, 0 failed, 24s  
+2026-12-10 05:53:13 INFO  (GhidraScript) Decompile.java> shard 3 done: 2290 ok, 0 failed  
+2026-12-10 05:53:13 INFO  (HeadlessAnalyzer) REPORT: Discarding changes to the following read-only file: /iw5sp_ship.exe  
