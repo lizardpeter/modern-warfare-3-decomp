@@ -91,3 +91,7 @@ iw5mp_ship	1401FC9F0	matches	src/gfx_d3d/r_shade.cpp	R_SetupPassPerPrimArgs
 iw5mp_ship	1401FBEA0	matches	src/gfx_d3d/r_shade.cpp	R_SetPassShaderObjectArguments
 iw5mp_ship	1401FFCE0	matches	src/gfx_d3d/r_state.cpp	R_GetTextureFromCode
 iw5mp_ship	140201260	matches	src/gfx_d3d/r_state.cpp	R_TextureFromCodeError
+iw5mp_ship	1401FC480	matches	src/gfx_d3d/r_shade.cpp	R_SetSamplerFromMaterial
+iw5mp_ship	1401FC080	matches	src/gfx_d3d/r_shade.cpp	R_SetPassShaderStableArguments
+iw5mp_ship	1401FCBC0	matches	src/gfx_d3d/r_shade.cpp	R_UpdateVertexDecl
+iw5mp_ship	1401FC840	matches	src/gfx_d3d/r_shade.cpp	R_SetupPass

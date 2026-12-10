@@ -1,6 +1,8 @@
 // gfx_d3d/r_shade.cpp: the Store build's code, as far as it is reconstructed.
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/r_init.h"
+#include "qcommon/dvar.h"
+#include "universal/q_shared.h"
 
 #include <string.h>
 
@@ -289,4 +291,189 @@ unsigned int sub_1401BC4A0(const MaterialTechnique *technique, int techType)
 		state->prim.vertDeclType = 0;
 	}
 	return drawn;
+}
+
+// Store 1401FC480  gfx_d3d/r_shade.cpp:721 (R_OverrideImage, r_shade.cpp:602, inlined)
+// Binds a material texture to a sampler: finds its definition by name hash from texDef on (the material's textures
+// are in argument order), uploads a water texture whose time is stale, keeps vertex samplers off anisotropic and
+// trilinear filtering, and applies the debug overrides (gray colour maps, no detail or normal maps, gray specular).
+// Returns the definition, where the next search starts.
+const MaterialTextureDef *R_SetSamplerFromMaterial(SamplerType samplerType, GfxCmdBufContext context,
+	const MaterialShaderArgument *arg, const MaterialTextureDef *texDef)
+{
+	while (texDef->nameHash != arg->u.nameHash)
+		++texDef;
+	const GfxImage *image;
+	if (texDef->semantic == 11)  // TS_WATER_MAP
+	{
+		water_t *water = texDef->u.water;
+		image = water->image;
+		float floatTime = r_drawWater->current.enabled ? context.source->sceneFloatTime : data_144432618;
+		if (water->floatTime != floatTime)
+		{
+			water->floatTime = floatTime;
+			R_UploadWaterTexture(&water, floatTime);
+		}
+	}
+	else
+	{
+		image = texDef->u.image;
+	}
+	unsigned char samplerState = texDef->samplerState;
+	if (samplerType == VERTEX_SAMPLER && (samplerState & 7) >= 3)
+		samplerState = (samplerState & 0xFA) | 2;
+	if (data_14443249C && context.source->useTextureOverrides && image->mapType == 3)
+	{
+		switch (texDef->semantic)
+		{
+		case 2:  // TS_COLOR_MAP
+			if (data_144432504 != 1)
+				image = R_OverrideGrayscaleImage(data_144432504, r_colorMap);
+			break;
+		case 3:  // TS_DETAIL_MAP
+			if (r_detailMap->current.integer == 0)
+				image = data_144431AA8;
+			break;
+		case 5:  // TS_NORMAL_MAP
+			if (r_normalMap->current.integer == 0)
+				image = data_144431AB0;
+			break;
+		case 8:  // TS_SPECULAR_MAP
+			if (r_specularMap->current.integer != 1)
+				image = R_OverrideGrayscaleImage(r_specularMap->current.integer, r_specularMap);
+			break;
+		}
+	}
+	R_SetSampler(context, (samplerType == VERTEX_SAMPLER ? 0x80000000u : 0u) | arg->dest, samplerState, image);
+	return texDef;
+}
+
+// R_SetVertexShaderConstantFromLiteral (r_state.h:755)
+static inline void R_SetVertexShaderConstantFromLiteral(GfxCmdBufState *state, unsigned int dest, const float *literal)
+{
+	state->vertexShaderConstState[dest] = ~0ull;
+	state->prim.device->lpVtbl->SetVertexShaderConstantF(state->prim.device, dest, literal, 1);
+}
+
+// Store 1401FC080  gfx_d3d/r_shade.cpp:779
+// A pass's stable arguments up to the pixel constants (R_SetPassPixelShaderStableArguments does those): material and
+// literal vertex constants, material vertex then pixel samplers (each search restarting at the texture table), code
+// vertex constants, code images.
+void R_SetPassShaderStableArguments(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *arg)
+{
+	GfxCmdBufState *state = context.state;
+	const Material *material = state->material;
+	const MaterialConstantDef *constant = material->constantTable;
+	while (arg->type == MTL_ARG_MATERIAL_VERTEX_CONST)
+	{
+		while (constant->nameHash != arg->u.nameHash)
+			++constant;
+		R_SetVertexShaderConstantFromLiteral(state, arg->dest, constant->literal);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+	while (arg->type == MTL_ARG_LITERAL_VERTEX_CONST)
+	{
+		R_SetVertexShaderConstantFromLiteral(state, arg->dest, arg->u.literalConst);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+	const MaterialTextureDef *texDef = material->textureTable;
+	if (arg->type == MTL_ARG_MATERIAL_VERTEX_SAMPLER)
+	{
+		do
+		{
+			texDef = R_SetSamplerFromMaterial(VERTEX_SAMPLER, context, arg, texDef);
+			++arg;
+			if (!--argCount)
+				return;
+		} while (arg->type == MTL_ARG_MATERIAL_VERTEX_SAMPLER);
+		texDef = material->textureTable;
+	}
+	while (arg->type == MTL_ARG_MATERIAL_PIXEL_SAMPLER)
+	{
+		texDef = R_SetSamplerFromMaterial(PIXEL_SAMPLER, context, arg, texDef);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+	while (arg->type == MTL_ARG_CODE_VERTEX_CONST)
+	{
+		R_SetVertexShaderConstantFromCode(context, arg);
+		++arg;
+		if (!--argCount)
+			return;
+	}
+	if (arg->type != MTL_ARG_CODE_PIXEL_SAMPLER)
+		return;
+	GfxCmdBufSourceState *source = context.source;
+	do
+	{
+		unsigned char samplerState;
+		const GfxImage *image = R_GetTextureFromCode(source, arg->u.nameHash, &samplerState);
+		if (!image)
+			R_TextureFromCodeError(source, arg->u.nameHash);
+		R_SetSampler(context, arg->dest, samplerState, image);
+		++arg;
+	} while (--argCount && arg->type == MTL_ARG_CODE_PIXEL_SAMPLER);
+}
+
+// Store 1401FCBC0  gfx_d3d/r_shade.cpp:1185
+// The pass's vertex declaration for the current vertex type (fatal when the type lacks one) and its vertex shader.
+void R_UpdateVertexDecl(GfxCmdBufState *state)
+{
+	const MaterialPass *pass = state->pass;
+	const MaterialVertexDeclaration *decl = pass->vertexDecl;
+	const MaterialVertexShader *vertexShader = pass->vertexShader;
+	IDirect3DVertexDeclaration9 *vertexDecl = decl ? decl->vertexDecl[state->prim.vertDeclType] : nullptr;
+	if (state->prim.vertexDecl != vertexDecl)
+	{
+		state->prim.device->lpVtbl->SetVertexDeclaration(state->prim.device, vertexDecl);
+		state->prim.vertexDecl = vertexDecl;
+		decl = pass->vertexDecl;
+	}
+	if (!decl->vertexDecl[state->prim.vertDeclType])
+		Com_Error(ERR_FATAL, "Vertex type %i doesn't have the information used by shader %s in material %s\n",
+			state->prim.vertDeclType, vertexShader->name, state->material->name);
+	if (state->vertexShader != vertexShader)
+	{
+		state->prim.device->lpVtbl->SetVertexShader(state->prim.device, vertexShader->vs);
+		state->vertexShader = vertexShader;
+	}
+}
+
+// Store 1401FC840  gfx_d3d/r_shade.cpp:1258
+// Makes a pass of the current technique current: its state bits (each word changed only when it differs from the one
+// last requested), its pixel shader, and its stable arguments.
+void R_SetupPass(GfxCmdBufContext context, unsigned int passIndex)
+{
+	GfxCmdBufState *state = context.state;
+	const MaterialPass *pass = &state->technique->passArray[passIndex];
+	state->pass = pass;
+	state->passIndex = passIndex;
+	const GfxStateBits *stateBits =
+		&state->material->stateBitsTable[state->material->stateBitsEntry[state->techType] + passIndex];
+	unsigned int bits0 = stateBits->loadBits[0];
+	unsigned int bits1 = stateBits->loadBits[1];
+	if (bits0 != state->refStateBits[0])
+	{
+		R_ChangeState_0(state, bits0);
+		state->refStateBits[0] = bits0;
+	}
+	if (bits1 != state->refStateBits[1])
+	{
+		R_ChangeState_1(state, bits1);
+		state->refStateBits[1] = bits1;
+	}
+	const MaterialPixelShader *pixelShader = pass->pixelShader;
+	if (state->pixelShader != pixelShader)
+	{
+		state->prim.device->lpVtbl->SetPixelShader(state->prim.device, pixelShader ? pixelShader->ps : nullptr);
+		state->pixelShader = pixelShader;
+	}
+	if (pass->stableArgCount)
+		R_SetPassShaderStableArguments(context, pass->stableArgCount,
+			&pass->args[pass->perPrimArgCount + pass->perObjArgCount]);
 }

@@ -47,11 +47,23 @@ struct MaterialShaderArgument
 };
 static_assert(sizeof(MaterialShaderArgument) == 0x10, "MaterialShaderArgument (Store)");
 
+struct MaterialTextureDef;
+struct GfxStateBits
+{
+	unsigned int loadBits[2];
+};
+
 struct Material
 {
-	char unknown0[0x70];
+	const char *name;  // info.name
+	char unknown8[0x20 - 8];
+	unsigned char stateBitsEntry[0x48];     // per technique type, the first pass's index into stateBitsTable
+	MaterialTextureDef *textureTable;
 	MaterialConstantDef *constantTable;
+	GfxStateBits *stateBitsTable;
 };
+static_assert(__builtin_offsetof(Material, textureTable) == 0x68, "Material::textureTable (Store)");
+static_assert(__builtin_offsetof(Material, stateBitsTable) == 0x78, "Material::stateBitsTable (Store)");
 
 struct IDirect3DVertexDeclaration9;
 struct MaterialVertexDeclaration
@@ -98,10 +110,16 @@ struct GfxCmdBufSourceState
 	unsigned short constVersions[0x54];
 	char unknown16E4[0x1754 - 0x16E4];
 	unsigned short matrixVersions[16];
+	char unknown1774[0x17CC - 0x1774];
+	float sceneFloatTime;                        // sceneDef.floatTime
+	char unknown17D0[0x181E - 0x17D0];
+	bool useTextureOverrides;
 };
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImages) == 0x1340, "GfxCmdBufSourceState::codeImages");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImageSamplerStates) == 0x1430, "codeImageSamplerStates");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, matrixVersions) == 0x1754, "GfxCmdBufSourceState::matrixVersions");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, sceneFloatTime) == 0x17CC, "GfxCmdBufSourceState::sceneDef.floatTime");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, useTextureOverrides) == 0x181E, "useTextureOverrides (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, constVersions) == 0x163C, "GfxCmdBufSourceState::constVersions");
 
 // The device, index buffer, vertex declaration and streams last given to the device (GfxCmdBufPrimState).
@@ -193,6 +211,35 @@ struct GfxDrawPrimArgs
 	int baseIndex;
 };
 
+struct water_t
+{
+	float floatTime;  // writable.floatTime
+	char unknown4[0x58 - 4];
+	const GfxImage *image;
+};
+static_assert(__builtin_offsetof(water_t, image) == 0x58, "water_t::image (Store)");
+
+struct MaterialTextureDef
+{
+	unsigned int nameHash;
+	char nameStart;
+	char nameEnd;
+	unsigned char samplerState;
+	unsigned char semantic;
+	union
+	{
+		const GfxImage *image;
+		water_t *water;
+	} u;
+};
+static_assert(sizeof(MaterialTextureDef) == 0x10, "MaterialTextureDef (Store)");
+
+enum SamplerType
+{
+	VERTEX_SAMPLER = 0,
+	PIXEL_SAMPLER = 1,
+};
+
 // The command buffer state, as far as the reconstruction reads it (the Store's x64 offsets; the Xbox 360 reference
 // has the same fields in the same order at its own).
 struct GfxCmdBufState
@@ -203,9 +250,10 @@ struct GfxCmdBufState
 	const GfxImage *samplerImage[20];
 	GfxCmdBufPrimState prim;
 	Material *material;
-	char unknown168[0x178 - 0x168];
+	int techType;
+	const MaterialTechnique *technique;
 	const MaterialPass *pass;
-	char unknown180[0x184 - 0x180];
+	unsigned int passIndex;
 	int depthRangeType;  // GfxDepthRangeType: 0 the scene, otherwise the view model's
 	float depthRangeNear;
 	float depthRangeFar;
@@ -224,6 +272,9 @@ struct GfxCmdBufState
 };
 static_assert(__builtin_offsetof(GfxCmdBufState, material) == 0x160, "GfxCmdBufState::material (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, pass) == 0x178, "GfxCmdBufState::pass (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, techType) == 0x168, "GfxCmdBufState::techType (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, technique) == 0x170, "GfxCmdBufState::technique (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufState, passIndex) == 0x180, "GfxCmdBufState::passIndex (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, vertexShaderConstState) == 0x190, "GfxCmdBufState::vertexShaderConstState");
 static_assert(__builtin_offsetof(GfxCmdBufState, pixelShaderConstState) == 0x390, "GfxCmdBufState::pixelShaderConstState");
 
@@ -292,6 +343,21 @@ void sub_1401FF360(GfxCmdBufContext context);
 void R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor);
 void sub_140200660(IDirect3DDevice9 *device);
 extern const char *data_144432508[];  // rg.codeImageNames
+extern const dvar_t *r_drawWater;
+extern const dvar_t *r_colorMap;
+extern const dvar_t *r_detailMap;
+extern const dvar_t *r_normalMap;
+extern const dvar_t *r_specularMap;
+extern int data_144432504;             // rg.colorMap
+extern bool data_14443249C;            // rg.hasAnyImageOverrides
+extern float data_144432618;           // rg.waterFloatTime
+extern const GfxImage *data_144431AA8; // rgp.grayImage
+extern const GfxImage *data_144431AB0; // rgp.identityNormalMapImage
+
+void R_UploadWaterTexture(water_t **water, float floatTime);
+const GfxImage *R_OverrideGrayscaleImage(int setting, const dvar_t *dvar);
+const MaterialTextureDef *R_SetSamplerFromMaterial(SamplerType samplerType, GfxCmdBufContext context,
+	const MaterialShaderArgument *arg, const MaterialTextureDef *texDef);
 
 const float *R_GetCodeMatrix(GfxCmdBufSourceState *source, unsigned int sourceIndex, unsigned int firstRow);
 const GfxImage *R_GetTextureFromCode(GfxCmdBufSourceState *source, unsigned int codeTexture, unsigned char *samplerState);
@@ -301,4 +367,7 @@ void R_SetPassVertexShaderStableArguments(GfxCmdBufContext context, unsigned int
 	const MaterialShaderArgument *arg);
 void R_SetupPassPerPrimArgs(GfxCmdBufContext context);
 void R_SetPassShaderObjectArguments(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *arg);
+void R_SetPassShaderStableArguments(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *arg);
+void R_UpdateVertexDecl(GfxCmdBufState *state);
+void R_SetupPass(GfxCmdBufContext context, unsigned int passIndex);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

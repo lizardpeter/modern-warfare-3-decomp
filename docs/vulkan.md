@@ -96,9 +96,11 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    everything up front: Vulkan's pipeline cache will warm from the same list) the shader arguments
    (`R_SetPassPixelShaderStableArguments`, `R_SetupPassCriticalPixelShaderArgs`,
    `R_SetPassVertexShaderStableArguments`, `R_SetupPassPerPrimArgs`, `R_SetPassShaderObjectArguments`,
-   `R_SetVertexShaderConstantFromCode`; `R_GetCodeMatrix` is still a fake); in `src/gfx_d3d/r_draw_bsp.cpp`, the
-   world's vertex streams (`R_SetStreamsForBspSurface`): 28 functions, 99 of the 217 call sites
-   (`tools/renderer/d3d9_calls.py --progress`).
+   `R_SetVertexShaderConstantFromCode`, `R_SetPassShaderStableArguments`, `R_SetSamplerFromMaterial`;
+   `R_GetCodeMatrix`, `R_UploadWaterTexture` and `R_OverrideGrayscaleImage` are still fakes) and the pass setup
+   (`R_SetupPass`, `R_UpdateVertexDecl`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams
+   (`R_SetStreamsForBspSurface`): 31 functions, 104 of the 217 call sites (`tools/renderer/d3d9_calls.py
+   --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and
