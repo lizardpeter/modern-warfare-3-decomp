@@ -137,11 +137,11 @@ class ZoneEmu:
         self.pool += 0x100
         mu.mem_write(self.zone_memory, b"".join(struct.pack("<QQ", a, s) for a, s in self.blocks) + b"\0" * 0x10)
 
-        for at, (_, value) in DVARS.items():   # a dvar_t with only its current value set
-            dvar = self.pool
-            self.pool += 0x80
+        for i, (at, (_, value)) in enumerate(DVARS.items()):   # a dvar_t with only its current value set
+            dvar = DVAR_AT + 0x80 * i
             mu.mem_write(dvar + 0x10, struct.pack("<Q", int(value)))
             self.wq(at, dvar)
+        self.pool = LINK_POOL
 
         self.name_at = name_offsets(self)
         self.by_name = {}      # (type, lower-case name) -> header copy, as linked

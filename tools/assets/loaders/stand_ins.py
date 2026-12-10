@@ -72,6 +72,11 @@ TRANSLATED_OUTSIDE = {
     0x1403597E0,   # loaded sound data copied to the sound system's own buffer
 }
 
+# Imports called by name that do nothing in one thread, as in black-ops-2-decomp: the lock-prefix brackets Ghidra
+# prints (LOCK/UNLOCK, around the asset database's counter in the link wrappers such as 140110250) and the waits
+# around them (Sleep, never reached: the zone-loading flag it waits on is clear).
+NO_OPS = ('Sleep', 'LOCK', 'UNLOCK')
+
 SKIPPED = {
     0x1402898D0: "Sys_TempPriorityAtLeastNormalBegin: thread priority only",
     0x140289910: "Sys_TempPriorityEnd: thread priority only",
@@ -89,7 +94,10 @@ TEB = 0x21000000
 TLS = 0x21100000
 RET = 0x1000               # return address of an outer call (unmapped page: emu_start stops there first)
 BLOCKS = 0x200000000       # the zone's nine blocks, each at its own 64 KB-aligned address
-POOL = 0x300000000         # asset headers copied by LINK_ASSET, and scratch
+POOL = 0x300000000         # scratch: the XZoneMemory table, the dvars (DVAR_AT), DB_GetXAssetName's argument
+DVAR_AT = POOL + 0x800     # each DVARS entry gets 0x80 bytes here, in DVARS order
+LINK_POOL = POOL + 0x100000  # LINK_ASSET's entries and header copies: per asset, 16-aligned, a 0x10-byte entry
+                             # then the copy (the same addresses from both engines, so their memory compares)
 POOL_SIZE = 0x10000000
 HEAP = 0x400000000         # the emulated CRT heap (malloc)
 HEAP_SIZE = 0x40000000

@@ -4,7 +4,9 @@
     python3 tools/assets/loaders/load.py <iw5mp_ship.exe> <zone.ff> [...]
 
 Everything that reads the zone is iw5mp_ship's code as Ghidra decompiled it (analysis/iw5mp_ship/pseudocode), run
-with the decompiler's types by compiler.py; only the stand-ins in stand_ins.py are Python, the same ones
+with the decompiler's types: by default as the generated reader (analysis/iw5mp_ship/assets/loaders_gen.py, written
+by generate.py), or with generated=False as closures compiled at run time by compiler.py, the reference the generated
+reader is checked against (tests/assets/loaders_gen_check.py). Only the stand-ins in stand_ins.py are Python, the same ones
 tests/assets/zone_emu.py uses around the real machine code. Memory starts zeroed: the blocks are allocated at
 stand_ins.BLOCKS, the exe's globals at their own addresses. The exe image backs memory, as mapped at its base, for
 the tables the loaders read (the asset size and name handlers).
@@ -18,11 +20,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import stand_ins as S  # noqa: E402
 from c_model import Mem  # noqa: E402
 from compiler import Machine  # noqa: E402
+from runtime import Runtime  # noqa: E402
 from source import pseudocode, recorded_types  # noqa: E402
 import fastfile  # noqa: E402  (tools/assets/fastfile.py)
 from zone import ASSET_TYPES  # noqa: E402
 
 _SOURCE = None
+GENERATED = Path(__file__).resolve().parents[3] / 'analysis' / 'iw5mp_ship' / 'assets' / 'loaders_gen.py'
+
+
+def generated_module():
+    """A fresh instance of the generated reader (it binds one runtime at a time)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('loaders_gen', GENERATED)
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    return gen
 
 
 class Untranslated(RuntimeError):
@@ -68,11 +81,10 @@ def image(path):
 
 
 class ZoneLoad:
-    def __init__(self, data, backing=None):
+    def __init__(self, data, backing=None, generated=True):
         global _SOURCE
-        if _SOURCE is None:
+        if _SOURCE is None and not generated:
             _SOURCE = (pseudocode(), recorded_types())
-        src, rec = _SOURCE
         self.mem = WatchedMem(backing)
         self.field_sizes = {}       # pointer field address -> bytes the loaders loaded for it
         self.allocations = {}       # address -> (size, block) of every allocating Load_Stream
@@ -81,7 +93,7 @@ class ZoneLoad:
         self.block_sizes = fastfile.parse_xfile(data)['blockSize']
         self.assets = []            # (type, header) of each asset-list entry, after loading
         self.linked = []            # (type, header copy) as each loader linked it
-        self.pool = S.POOL + 0x100000
+        self.pool = S.LINK_POOL
         self.heap = S.HEAP
         self.script_strings = []
         self.missing = []           # (type, name) asked for by name and not linked by this load
@@ -91,19 +103,29 @@ class ZoneLoad:
                  'malloc': self._malloc, 'free': lambda M, a: 0, 'strstr': self._strstr,
                  'strlen': lambda M, a: len(self._cstr(a[0])),
                  'tolower': lambda M, a: (a[0] | 0x20) if 65 <= (a[0] & 0xFF) <= 90 else a[0]}
-        for a in S.SKIPPED:
+        for a in (*S.SKIPPED, *S.NO_OPS):
             hooks[a] = lambda M, args: 0
 
-        def translated(va):
-            return va in S.TRANSLATED_OUTSIDE or any(a <= va < b for a, b in S.TRANSLATED_RANGES)
-        self.M = Machine(self.mem, lambda va: src.get(va) if translated(va) else None, hooks, rec)
-        func = self.M.func
+        self.name_at = None
+        if generated:
+            gen = generated_module()
+            self.M = Runtime(self.mem, gen.FUNCS, hooks)
+            gen.bind(self.M, hooks)
+            self._direct = lambda va, args: gen.FUNCS[va](*args)
+        else:
+            src, rec = _SOURCE
 
-        def checked(va):
-            if not translated(va):
-                raise Untranslated(f'{va:X} is outside the translated loaders and has no stand-in (stand_ins.py)')
-            return func(va)
-        self.M.func = checked
+            def translated(va):
+                return va in S.TRANSLATED_OUTSIDE or any(a <= va < b for a, b in S.TRANSLATED_RANGES)
+            self.M = Machine(self.mem, lambda va: src.get(va) if translated(va) else None, hooks, rec)
+            func = self.M.func
+
+            def checked(va):
+                if not translated(va):
+                    raise Untranslated(f'{va:X} is outside the translated loaders and has no stand-in (stand_ins.py)')
+                return func(va)
+            self.M.func = checked
+            self._direct = lambda va, args: checked(va).run(args)
         self.name_at = [self._name_offset(t) for t in range(len(ASSET_TYPES))]
 
     # --- helpers ---
@@ -168,16 +190,18 @@ class ZoneLoad:
                 self.field_sizes[field] = size
             if size:
                 self.allocations[ptr] = (size, self._r(S.G_STREAM_BLOCK, '<I')[0])
-        return M.func(S.LOAD_STREAM).run(args)
+        return self._direct(S.LOAD_STREAM, args)
 
     def _link(self, M, args):
         t, header = args[0] & 0xFFFFFFFF, self._r(args[1], '<Q')[0]
         size = self.header_size(t)
-        copy = self.pool_alloc(size)
+        # as zone_emu's: 16-aligned, a 0x10-byte entry (type, copy) and the copy right after it
+        self.pool = (self.pool + 15) & ~15
+        e, copy = self.pool, self.pool + 0x10
+        self.pool = copy + size
         self.mem.write(copy, self.mem.read(header, size))
         for f in [f for f in self.field_sizes if header <= f < header + size]:
             self.field_sizes[copy + f - header] = self.field_sizes.pop(f)
-        e = self.pool_alloc(0x18)
         self._w(e, '<Q', t)
         self._w(e + 8, '<Q', copy)
         self.linked.append((t, copy))
@@ -209,32 +233,35 @@ class ZoneLoad:
 
     # --- DB_LoadXFile's tail (1400F4F30), after the XFile is read ---
     def run(self):
-        table = S.POOL
+        for i, (at, (_, value)) in enumerate(S.DVARS.items()):   # as zone_emu's: only the current value set
+            dvar = S.DVAR_AT + 0x80 * i
+            self._w(dvar + 0x10, '<Q', int(value))
+            self._w(at, '<Q', dvar)
+        table = S.POOL + 0x1000
         addr, self.blocks = S.BLOCKS, []
         for i, size in enumerate(self.block_sizes):
             self.blocks.append(addr)
             self._w(table + 16 * i, '<QQ', addr, size)
             addr += (size + 0x10000 + 0xFFFF) & ~0xFFFF
-        M = self.M
-        M.call(S.INIT_STREAMS, [table])
+        self._direct(S.INIT_STREAMS, [table])
         lst = S.ASSET_LIST
         self._w(S.G_ASSET_LIST, '<Q', lst)
-        self._read(M, [lst, S.XASSETLIST_SIZE])
-        M.call(S.PUSH_STREAM, [3])
+        self._read(None, [lst, S.XASSETLIST_SIZE])
+        self._direct(S.PUSH_STREAM, [3])
         self._w(S.G_SCRIPT_STRING_LIST, '<Q', lst)
-        M.call(S.LOAD_SCRIPT_STRING_LIST, [0])
-        M.call(S.POP_STREAM, [])
-        M.call(S.PUSH_STREAM, [3])
+        self._direct(S.LOAD_SCRIPT_STRING_LIST, [0])
+        self._direct(S.POP_STREAM, [])
+        self._direct(S.PUSH_STREAM, [3])
         if self._r(lst + 0x18, '<Q')[0]:
-            p = M.call(S.ALLOC_STREAM_POS_8, [])
+            p = self._direct(S.ALLOC_STREAM_POS_8, [])
             self._w(lst + 0x18, '<Q', p)
             count = self._r(lst + 0x10, '<I')[0]
-            M.call(S.LOAD_STREAM, [1, p, count << 4])
+            self._direct(S.LOAD_STREAM, [1, p, count << 4])
             for k in range(count):
                 self._w(S.G_VAR_XASSET, '<Q', p + 16 * k)
-                M.call(S.LOAD_XASSET, [0])
+                self._direct(S.LOAD_XASSET, [0])
                 self.assets.append(self._r(p + 16 * k, '<I4xQ'))
-        M.call(S.POP_STREAM, [])
+        self._direct(S.POP_STREAM, [])
         return self
 
 

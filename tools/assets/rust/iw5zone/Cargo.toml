@@ -1,0 +1,29 @@
+[package]
+name = "iw5zone"
+version = "0.1.0"
+edition = "2024"
+description = "Reads MW3 Store (iw5mp_ship) zones with the Store exe's own loaders, translated to Rust (docs/assets/loader-translation.md)"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "iw5zone"
+path = "src/main.rs"
+
+[dependencies]
+miniz_oxide = "0.8"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+debug = false
+panic = "abort"
+
+# The generated loaders are one large file: build it optimised in tests and debug builds too
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

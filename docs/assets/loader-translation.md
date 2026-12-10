@@ -45,30 +45,71 @@ a map. `--coverage` writes the basic blocks the code ran.
 Two maps (`mp_bravo`, `mp_underground`) first stopped in 140209180 reading an unmapped dvar: their materials have
 water maps (texture semantic 11), which nothing else in the zones uses. That is how r_picmip_water was found.
 
-## The translation (waiting on the decompile)
+## The translation
 
-`tools/assets/loaders/` holds the compiler from black-ops-2-decomp (`compiler.py`, `c_model.py`, with its fixes:
-`switch` with `default:` first, stack locals at their own offsets; `tests/assets/compiler_switch.py` passes) and an
-MW3 `load.py` that runs DB_LoadXFile's tail the way the emulator does, with the same stand-ins.
+`tools/assets/loaders/` holds the compiler from black-ops-2-decomp (`compiler.py`, `c_model.py`, unchanged; with its
+fixes: `switch` with `default:` first, stack locals at their own offsets; `tests/assets/compiler_switch.py` passes)
+and an MW3 `load.py` that runs DB_LoadXFile's tail the way the emulator does, with the same stand-ins and the same
+memory layout (stand_ins.py: the dvars at `DVAR_AT`, linked headers from `LINK_POOL`, the heap at `HEAP`), so the two
+engines' memory compares byte for byte.
 
-What it translates (`stand_ins.TRANSLATED_*`): the loader range 1400F4000-140112000 (223 functions the emulator ran
-there) and 14 functions outside it that the emulator measured the loaders running on all 43 zones (renderer
-creation on its no-renderer path, the water map, the sound system's copy, wrappers of the C runtime, SL_GetString,
-the sound alias by name). A call to anything else is an error naming the function.
+What it translates (`stand_ins.TRANSLATED_*`): the loader range 1400F4000-140112000 and the 14 functions outside it
+that the emulator measured the loaders running on all 43 zones (renderer creation on its no-renderer path, the water
+map, the sound system's copy, wrappers of the C runtime, SL_GetString, the sound alias by name). A call to anything
+else is an error naming the function. Imports called by name: `malloc`/`free` (the heap), `strstr`, `strlen`,
+`tolower`, and as no-ops `Sleep` and Ghidra's `LOCK`/`UNLOCK` brackets around atomic instructions (the asset
+database's counter in the link wrappers).
 
-**It cannot run on the published pseudocode yet.** That pseudocode was decompiled without committed signatures, and
-the decompiler drops arguments still in a register: DB_PushStreamPos (1401111F0) is called with no block, the block
-switch (140111240) with no target. Run on code_pre_gfx_mp it misreads the first asset. The same problem, and the
-same fix, as in MW2019 and BO2:
+### The decompile it needs
+
+The first published pseudocode had no committed signatures, and the decompiler dropped arguments still in a register
+(DB_PushStreamPos called with no block). As in MW2019 and BO2:
 
 - `tools/ghidra/CommitSignatures.java` commits the decompiler's own parameter and return types for the ranges in
-  target.toml's `commit_signatures` (iw5mp_ship: the loader range and the 14 functions above), callees before
-  callers, before `Decompile.java` runs;
+  target.toml's `commit_signatures`, callees before callers, before `Decompile.java` runs;
 - `Decompile.java` records the decompiler's type for every global a function touches and the element size of each
-  pointer addition on a global; `publish.py` writes them as `// global` and `// ptradd` lines above each function;
-- a manual run of `.github/workflows/ghidra.yml` with `reuse_project` decompiles again from the committed project in
-  `analysis/iw5mp_ship/ghidra/` instead of analysing from scratch.
+  pointer addition on a global; `publish.py` writes them as `// global` and `// ptradd` lines;
+- `.github/workflows/ghidra.yml` with `reuse_project` decompiles again from the committed project.
 
-Next: that run (builds `iw5mp_ship`, `reuse_project` on), then `load.py` on every zone checked against the emulator
-byte for byte (every block and the header pool), then the generated reader (Python, then Rust for Forge) as in
-MW2019.
+**One more fix, new in this repo: returns only the callers show.** DB_AllocStreamPos (140111070) ends
+`mov [pos], rax; ret`: the decompiler gives it a void prototype, and the 1,277 loader calls that use the new position
+read it as `extraout_RAX`, which nothing can follow. CommitSignatures now traces every `extraout_RAX/EAX/AX/AL` read
+in the ranges to its call (the INDIRECT's effect op) and gives the callee a return of that size, kept in later
+passes. Three passes: 45 returns found in the first, 1 more in the second (DB_LoadXFile's wrapper 1400F5890, whose
+callee's return only then shows), none in the third.
+
+### Result
+
+**The translated loaders leave memory exactly as the Store's own code does.** `tests/assets/test_translation.py`
+loads each zone both ways and compares every block byte for byte (all but the temp block, which is reused), every
+linked header and its type, the heap, the script strings and the names asked of other zones.
+
+## The generated readers: Python, and Rust for Forge
+
+As in BO2 (and MW2019 before it), the same typed reading of the C is also written out once as source, with
+black-ops-2-decomp's generators; only the roots and stand-ins are IW5's.
+
+- `tools/assets/loaders/generate.py` writes **analysis/iw5mp_ship/assets/loaders_gen.py**: the 254 functions
+  reachable from what load.py calls (DB_InitStreams, the stream stack, Load_Stream, the asset array's position,
+  Load_ScriptStringList, Load_XAsset), none left untranslated. `load.py` uses it by default
+  (`ZoneLoad(..., generated=False)` keeps the closures).
+- `tools/assets/loaders/generate_rust.py` writes **analysis/iw5mp_ship/assets/loaders_gen.rs**, the same functions as
+  Rust, value for value the same as the Python, with stand_ins.py's addresses and the asset type names as constants.
+  **`tools/assets/rust/iw5zone`** is the hand-written rest, the crate the Forge importer copies with the generated
+  file: `fastfile.rs` (the signed container, with every SHA-256 checked; fastfile.py), `pe.rs` and `rt.rs` (from
+  t6zone; the watched stores limited to zone data as load.py's), and `zone.rs` (load.py: DB_LoadXFile's tail and
+  every stand-in, with the asset list, linked headers, script strings, missing names, allocations and the
+  loader-measured field sizes). `iw5zone <exe> <zone.ff>` loads one zone.
+
+`tests/assets/loaders_gen_check.py` (CI) loads each zone with the closures, the generated Python and the Rust reader,
+and requires the same bytes read, assets, linked headers, heap, script strings, field sizes, allocations and missing
+names (Python), and the same CRC-32 of every 64 KiB memory page the load touched (all three). It also fails if the
+committed generated files are not what the generators write now. On the five CI zones every page agrees; mp_seatown
+(139 MB of zone data, 9,176 headers) takes 25 s with the closures, 12.5 s generated, 1.5 s in Rust.
+
+## What is still to do
+
+1. The views in Rust (black-ops-2-decomp's `view.rs` and `generate_layouts_rust.py`, with this repo's layouts), so
+   Forge reads named fields without Python.
+2. Neutral exporters (models, images, animations, materials, sounds) on top of the views, as `xmodel.py` in BO2.
+3. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.
