@@ -10,7 +10,6 @@
 #include "qcommon/dvar.h"
 
 const char *va(const char *format, ...);
-void Sys_DirectXFatalError();  // a message box and exit(-1)
 
 // One millisecond in time-stamp counter ticks from now: the deadline R_SyncGpu hands a work callback.
 static inline unsigned long long R_TscDeadline()
@@ -195,8 +194,7 @@ void R_EnumDisplayModes(unsigned int adapterIndex)
 	char *text = dx.modeText;
 	if (!resolutionCount)
 	{
-		va("No valid resolutions of %i x %i or above found", 640, 480);
-		Sys_DirectXFatalError();
+		Sys_DirectXFatalError((unsigned long long)va("No valid resolutions of %i x %i or above found", 640, 480));
 	}
 	int defaultMode = 0;
 	int i;

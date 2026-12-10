@@ -69,3 +69,7 @@ extern const dvar_t *r_displayRefresh;
 int R_CompareDisplayModes(const void *a, const void *b);
 int R_CompareRefreshRates(const void *a, const void *b);
 void R_EnumDisplayModes(unsigned int adapterIndex);
+
+// Shows the DirectX failure message box and exits (Store 14033ABE0). It takes nothing, as IW4's; some callers leave
+// the HRESULT or a formatted failure message in the first argument register, and their reconstructions pass it.
+void Sys_DirectXFatalError(unsigned long long ignored = 0);

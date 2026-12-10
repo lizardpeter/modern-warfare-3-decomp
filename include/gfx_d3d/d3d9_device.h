@@ -55,8 +55,8 @@ struct IDirect3DDevice9Vtbl
 	void *CreateTexture;  // 23
 	void *CreateVolumeTexture;  // 24
 	void *CreateCubeTexture;  // 25
-	void *CreateVertexBuffer;  // 26
-	void *CreateIndexBuffer;  // 27
+	long(__stdcall *CreateVertexBuffer)(IDirect3DDevice9 *device, unsigned int length, unsigned int usage, unsigned int fvf, unsigned int pool, IDirect3DVertexBuffer9 **vb, void *sharedHandle);  // 26
+	long(__stdcall *CreateIndexBuffer)(IDirect3DDevice9 *device, unsigned int length, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DIndexBuffer9 **ib, void *sharedHandle);  // 27
 	void *CreateRenderTarget;  // 28
 	void *CreateDepthStencilSurface;  // 29
 	void *UpdateSurface;  // 30
@@ -156,6 +156,8 @@ struct IDirect3DDevice9
 };
 
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetIndices) == 0x340, "IDirect3DDevice9::SetIndices");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexBuffer) == 0xD0, "IDirect3DDevice9::CreateVertexBuffer");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateIndexBuffer) == 0xD8, "IDirect3DDevice9::CreateIndexBuffer");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderTarget) == 0x128, "IDirect3DDevice9::SetRenderTarget");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetDepthStencilSurface) == 0x138, "IDirect3DDevice9::SetDepthStencilSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");

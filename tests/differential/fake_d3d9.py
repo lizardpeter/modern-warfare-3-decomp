@@ -54,7 +54,7 @@ VTABLE = DEVICE + 0x100
 REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
 STATE = {}
 # Methods' out-parameters: (argument indexes after `this`).
-OUT_ARGS = {"Lock": (2,), "GetBackBuffer": (3,), "GetSurfaceLevel": (1,), "LockRect": (0,),
+OUT_ARGS = {"Lock": (2,), "CreateVertexBuffer": (4, 5), "CreateIndexBuffer": (4, 5), "GetBackBuffer": (3,), "GetSurfaceLevel": (1,), "LockRect": (0,),
             "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,)}
 # Methods taking a structure by pointer: (argument index after `this`, size).
 POINTED = {"SetViewport": (0, 24), "SetScissorRect": (0, 16), "SetTransform": (1, 64), "SetMaterial": (0, 68),
@@ -153,7 +153,7 @@ BUFFER_MEMORY = OBJECTS + 0x150000  # their contents, in compared memory (0x8000
 BUFFER_SIZE = 0x8000
 
 
-def make_buffers(w, count, lock_result=0):
+def make_buffers(w, count, lock_result=0, create_result=0):
     """`count` fake vertex/index buffers; buffer i is at BUFFERS + 0x40 * i with its contents at
     BUFFER_MEMORY + BUFFER_SIZE * i. Lock(offset, size, &data, flags) is logged and gives the contents at offset
     (checked against the size), or fails with lock_result; Unlock is logged. Returns the buffers' addresses."""
@@ -179,6 +179,22 @@ def make_buffers(w, count, lock_result=0):
     for slot, (name, arity) in enumerate(BUFFER_METHODS):
         model = lock if name == "Lock" else None
         m.on_import(f"IDirect3DBuffer9#{slot}", _logger(m, name, arity, model))
+
+    # The device's CreateVertexBuffer and CreateIndexBuffer hand these buffers out in order (or fail with
+    # create_result, leaving the out-parameter alone).
+    handed = [0]
+
+    def create(mu):
+        if create_result:
+            return create_result
+        assert handed[0] < count, "the fake device ran out of buffers"
+        m.program_write(_arg(mu, 4), struct.pack("<Q", out[handed[0]]))
+        handed[0] += 1
+        return 0
+
+    for slot, (name, arity) in enumerate(METHODS):
+        if name in ("CreateVertexBuffer", "CreateIndexBuffer"):
+            m.on_import(f"IDirect3DDevice9#{slot}", _logger(m, name, arity, create))
     return out
 
 

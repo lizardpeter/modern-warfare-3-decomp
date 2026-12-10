@@ -446,7 +446,13 @@ extern GfxDynamicBuffer *data_14419D1A8;  // gfxBuf.dynamicVertexBuffer
 
 void *R_LockIndexBuffer(void *buffer, int offset, int bytes, int lockFlags);
 void R_UnlockIndexBuffer(void *buffer);
-void Sys_DirectXFatalError(long hr);
+// The buffers' Lock and Unlock (IDirect3DVertexBuffer9 and IDirect3DIndexBuffer9 have them in the same slots).
+struct IDirect3DBufferVtbl
+{
+	void *resourceMethods[11];  // IUnknown's QueryInterface, AddRef, Release, then IDirect3DResource9's
+	long(__stdcall *Lock)(void *buffer, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+	long(__stdcall *Unlock)(void *buffer);
+};
 void Com_Memcpy(void *dest, const void *src, long long count);
 int R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int triCount);
 int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, int stride);

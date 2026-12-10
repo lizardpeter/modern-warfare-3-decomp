@@ -717,13 +717,6 @@ void sub_1401B81C0()
 	gfxCmdBufState.vertexShader = nullptr;
 }
 
-// The buffers' Lock and Unlock (IDirect3DVertexBuffer9 and IDirect3DIndexBuffer9 have them in the same slots).
-struct IDirect3DBufferVtbl
-{
-	void *resourceMethods[11];
-	long(__stdcall *Lock)(void *buffer, unsigned int offset, unsigned int size, void **data, unsigned int flags);
-	long(__stdcall *Unlock)(void *buffer);
-};
 
 // Store 1401C2B50  gfx_d3d/r_buffers.cpp (IW4 PC's R_LockIndexBuffer; the linker folded R_LockVertexBuffer into it)
 // A lock that fails is fatal.

@@ -619,3 +619,8 @@ iw5mp_ship	14418F0C8	data	data_14418F0C8		gfx_d3d/rb_tess.cpp	semantic	tess.inde
 iw5mp_ship	14418F0CC	data	data_14418F0CC		gfx_d3d/rb_tess.cpp	semantic	tess.vertexCount	0.8
 iw5mp_ship	143F64780	data	data_143F64780		gfx_d3d/rb_tess.cpp	semantic	tess.verts: 0x20-byte vertices RB_EndTessSurface uploads	0.8
 iw5mp_ship	143F8F0C0	data	data_143F8F0C0		gfx_d3d/rb_tess.cpp	semantic	tess.indices: RB_EndTessSurface's indices	0.8
+iw5mp_ship	1401C1F60	function	R_AllocDynamicVertexBuffer		gfx_d3d/r_buffers.cpp	semantic	(&vb, size) -> null: when r_loadForRenderer, CreateVertexBuffer(size, DYNAMIC|WRITEONLY, 0, DEFAULT), fatal with "DirectX didn't create a %i-byte dynamic vertex buffer: %s": IW4 PC's R_AllocDynamicVertexBuffer	0.85
+iw5mp_ship	1401C1FE0	function	sub_1401C1FE0		gfx_d3d/r_buffers.cpp	semantic	(&ib, size) -> locked data or null: when r_loadForRenderer, CreateIndexBuffer(size, WRITEONLY, INDEX16, DEFAULT) and Lock whole; released when the lock fails	0.8
+iw5mp_ship	1401C2070	function	R_AllocStaticVertexBuffer		gfx_d3d/r_buffers.cpp	semantic	(&vb, size) -> locked data: when r_loadForRenderer, CreateVertexBuffer(size, WRITEONLY, 0, DEFAULT) and Lock whole, each fatal ("DirectX didn't create a %i-byte vertex buffer", "DirectX didn't lock a vertex buffer"): IW4 PC's R_AllocStaticVertexBuffer	0.85
+iw5mp_ship	1401DEDC0	function	R_ErrorDescription		gfx_d3d/r_buffers.cpp	semantic	(hr) -> text: FormatMessageA, or "IDispatch error #%d"/"Unknown error 0x%0lX" in a LocalAlloc buffer; the %s of every DirectX failure message: IW4 PC's R_ErrorDescription	0.8
+iw5mp_ship	14442ECA0	data	r_loadForRenderer		gfx_d3d/r_buffers.cpp	semantic	registered with the name "r_loadForRenderer" ("Set to false to disable dx allocations (for dedicated server mode)")	0.95
