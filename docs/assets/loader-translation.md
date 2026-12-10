@@ -124,7 +124,14 @@ So Forge reads named fields without Python, the crate also has the views:
 and with `iw5zone view`, and requires the same JSON and no layout mismatch; it also fails if `layouts_gen.rs` is not
 what the generator writes now. All 2,354 assets of the five CI zones agree.
 
+## The readers on top
+
+The views give every field; the readers turn them into what an importer uses, each rule from the Store's code and
+each checked (CI job `assets`): images (docs/assets/images.md), materials (materials.md), models (models.md),
+animations (animations.md), maps (maps.md), sounds, string tables and raw files (sounds.md), calling cards and
+emblems (cards.md).
+
 ## What is still to do
 
-1. Neutral exporters (models, images, animations, materials, sounds) on top of the views, as `xmodel.py` in BO2.
+1. The readers in Rust for Forge (image, material, model, animation, map, sound), each checked against the Python.
 2. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.

@@ -28,10 +28,10 @@ from source import pseudocode, recorded_types  # noqa: E402
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'analysis' / 'iw5mp_ship' / 'assets' / 'loaders_gen.py'
 # Calls the stand-ins hook (load.py), and the functions load.py calls directly: the roots of the translation
-HOOKED = {S.READ, S.LINK_ASSET, S.FIND_ASSET, S.SL_GET_STRING, S.LOAD_STREAM, *S.SKIPPED}
+HOOKED = {S.READ, S.LINK_ASSET, S.FIND_ASSET, S.SL_GET_STRING, S.LOAD_STREAM, S.CREATE_TEXTURE, *S.SKIPPED}
 NAME_HOOKS = {*S.NO_OPS, 'malloc', 'free', 'strstr', 'strlen', 'tolower'}
 ROOTS = [S.INIT_STREAMS, S.PUSH_STREAM, S.POP_STREAM, S.LOAD_STREAM, S.ALLOC_STREAM_POS_8, S.LOAD_SCRIPT_STRING_LIST,
-         S.LOAD_XASSET]
+         S.LOAD_XASSET, S.CREATE_TEXTURE]
 M64 = 0xFFFFFFFFFFFFFFFF
 
 

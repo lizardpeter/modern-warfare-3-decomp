@@ -39,6 +39,12 @@ LOAD_STREAM = 0x140111350              # Load_Stream(bool atStreamStart, void *p
 ALLOC_STREAM_POS_8 = 0x1400F5890       # DB_LoadXFile's position for the asset array (a DB_AllocStreamPos wrapper)
 LOAD_SCRIPT_STRING_LIST = 0x1400FCA10  # Load_ScriptStringList(bool)
 LOAD_XASSET = 0x140102120              # Load_XAsset(bool)
+# Load_Texture's texture creation (GfxImageLoadDef **, GfxImage *), called by Load_GfxImage (1400F88C0) with the
+# image's loaded data in the temp block. The loaders call it through a stand-in that records that data (the bytes
+# the renderer would create the texture from: 0x10 bytes, then resourceSize bytes) and then runs the translated
+# function, whose no-renderer path clears the pointer. Only built-in images ($white...) carry data: every other
+# image has resourceSize 0 and is read from images/<name>.iwi (docs/assets/images.md).
+CREATE_TEXTURE = 0x1401DB500
 FIND_ASSET = 0x14010BEF0               # DB_FindXAssetHeader(XAssetType, const char *name, int) -> XAssetHeader
 GET_ASSET_NAME = 0x1400F4750           # DB_GetXAssetName(const XAsset *)
 GET_ASSET_SIZE = 0x1400F4770           # DB_GetXAssetTypeSize(XAssetType)

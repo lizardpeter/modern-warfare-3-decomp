@@ -55,6 +55,8 @@ pub struct State {
     pub field_sizes: HashMap<u64, u64>,
     /// address -> (size, block) of every Load_Stream that allocated
     pub allocations: HashMap<u64, (u64, u32)>,
+    /// image name -> its loaded data (GfxImageLoadDef and pixels), when it has any (stand_ins.CREATE_TEXTURE)
+    pub textures: HashMap<String, Vec<u8>>,
 }
 
 pub struct Loader {
@@ -110,6 +112,28 @@ impl Loader {
             }
         }
         direct(r, S::LOAD_STREAM, args)
+    }
+
+    /// Load_Texture's creation (stand_ins.CREATE_TEXTURE): records the image's loaded data, keyed by its name, then
+    /// runs the translated no-renderer path (load.py `_texture`).
+    fn texture(&self, r: &Rt, args: &[i128]) -> Res {
+        let (slot, img) = (i(arg(args, 0)), i(arg(args, 1)));
+        let found = {
+            let mut m = r.mem.borrow_mut();
+            let ld = m.q(slot);
+            let size = if ld != 0 { m.d(ld + 0xC) as i32 } else { 0 };
+            if size > 0 {
+                let p = m.q(img + 0x20);
+                let name: String = cstr(&mut m, p).iter().map(|&c| c as char).collect();
+                Some((name, m.read(ld, 0x10 + size as usize)))
+            } else {
+                None
+            }
+        };
+        if let Some((name, data)) = found {
+            self.state.borrow_mut().textures.insert(name, data);
+        }
+        direct(r, S::CREATE_TEXTURE, args)
     }
 
     /// DB_GetXAssetTypeSize's handler for the type: `mov eax, <size>; ret` (B8 imm32 C3).
@@ -212,6 +236,7 @@ impl Hooks for Loader {
         Some(match target {
             S::READ => self.read(r, i(arg(args, 0)), (arg(args, 1) & 0xFFFF_FFFF) as u32),
             S::LOAD_STREAM => self.load_stream(r, args),
+            S::CREATE_TEXTURE => self.texture(r, args),
             S::LINK_ASSET => self.link(r, args),
             S::FIND_ASSET => self.find(r, args),
             S::SL_GET_STRING => self.sl(r, args),

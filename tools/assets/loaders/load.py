@@ -99,8 +99,9 @@ class ZoneLoad:
         self.missing = []           # (type, name) asked for by name and not linked by this load
         self.missing_headers = ()   # DB_FindXAssetHeader's stand-in returns null for those: no placeholders
         self.by_name = {}
+        self.textures = {}          # image name -> its loaded data (GfxImageLoadDef and pixels), when it has any
         hooks = {S.READ: self._read, S.LINK_ASSET: self._link, S.FIND_ASSET: self._find,
-                 S.SL_GET_STRING: self._sl, S.LOAD_STREAM: self._load_stream,
+                 S.SL_GET_STRING: self._sl, S.LOAD_STREAM: self._load_stream, S.CREATE_TEXTURE: self._texture,
                  'malloc': self._malloc, 'free': lambda M, a: 0, 'strstr': self._strstr,
                  'strlen': lambda M, a: len(self._cstr(a[0])),
                  'tolower': lambda M, a: (a[0] | 0x20) if 65 <= (a[0] & 0xFF) <= 90 else a[0]}
@@ -192,6 +193,18 @@ class ZoneLoad:
             if size:
                 self.allocations[ptr] = (size, self._r(S.G_STREAM_BLOCK, '<I')[0])
         return self._direct(S.LOAD_STREAM, args)
+
+    def _texture(self, M, args):
+        # Load_GfxImage has loaded the image's header and name: key the data by the name, since the header the
+        # views read is the copy linked after this call
+        slot, img = args[0], args[1]
+        ld = self._r(slot, '<Q')[0]
+        if ld:
+            size = self._r(ld + 0xC, '<i')[0]
+            if size > 0:
+                name = self._cstr(self._r(img + 0x20, '<Q')[0]).decode('latin-1')
+                self.textures[name] = self.mem.read(ld, 0x10 + size)
+        return self._direct(S.CREATE_TEXTURE, args)
 
     def _link(self, M, args):
         t, header = args[0] & 0xFFFFFFFF, self._r(args[1], '<Q')[0]

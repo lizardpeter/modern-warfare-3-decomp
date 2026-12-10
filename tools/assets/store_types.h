@@ -90,11 +90,13 @@ struct MaterialShaderArgument { /* Size=0x10 */
 
 // ---- images ------------------------------------------------------------------------------------------------------
 
-// Load_GfxImage 1400F82C0: 0x28 bytes, the name at +0x20, the texture at +0 (1400F88C0: a load definition).
-// The 360's GfxImage holds a D3D texture inline and is 0x70. The fields between carry the 360's names in the 360's
-// order; read from loaded images, cardMemory[0] and [1] equal the texture data's size and width/height/depth are
-// the image's (256 x 512 x 1 for banana_boxes). No loader reads them; the texture creation (1401DB500) is what to
-// read next to confirm the rest.
+// Load_GfxImage 1400F82C0: 0x28 bytes, the name at +0x20, the texture at +0 (1400F88C0: a load definition, which
+// Load_Texture's creation 1401DB500 clears once used; load.py keeps its data, docs/assets/images.md). The 360's
+// GfxImage holds a D3D texture inline and is 0x70. What the texture code does with the fields (1401DB500, 1401DC1E0,
+// 1401DCF90, 1401DB440): mapType 3 a 2D image, 4 a 3D one, 5 a cube map; category 3 is read from images/<name>.iwi,
+// 1 and 2 carry their data in the zone; width, height and depth are the image's size; cardMemory[0] and [1] the
+// texture data's size. The bytes at +0xB (flags: 2 no picmip, 4 no data to create) and +0xC (the picmip level) are
+// runtime, left out.
 struct GfxImage { /* Size=0x28 */
   /* 0x0000 */ GfxImageLoadDef* texture;
   /* 0x0008 */ unsigned char mapType;

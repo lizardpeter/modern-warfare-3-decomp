@@ -103,6 +103,31 @@ jobs:
       - name: The Rust views give the same JSON as view.py, and layouts_gen.rs is up to date
         run: python3 tests/assets/views_check.py /tmp/originals/iw5mp_ship.exe /tmp/zones tools/assets/rust/iw5zone/target/release/iw5zone
 
+  assets:
+    # the readers on top of the views (docs/assets/images.md ... cards.md): each rule checked against the data, and
+    # the wavelet decoder and the animation sampling against the Store's own code in Unicorn
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q pefile unicorn pycparser
+      - name: Fetch the exe
+        run: python3 tools/fetch_originals.py iw5mp_ship /tmp/originals --only exe
+      - name: Images (the IWIs the zones name, read from the R2 install; the 23 wavelet IWIs against 1401DD6A0)
+        run: python3 tests/assets/test_images.py /tmp/originals/iw5mp_ship.exe https://r2.houseofkublai.com/mw3/DUMP /tmp/zones
+      - name: Materials
+        run: python3 tests/assets/test_materials.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+      - name: Models
+        run: python3 tests/assets/test_xmodels.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+      - name: Animations against XAnimCalcParts and the root motion code
+        run: python3 tests/assets/test_xanims.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+      - name: Maps
+        run: python3 tests/assets/test_maps.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+      - name: Sounds, tables, raw files, calling cards and emblems; token names up to date
+        run: python3 tests/assets/test_misc.py /tmp/originals/iw5mp_ship.exe /tmp/zones https://r2.houseofkublai.com/mw3/DUMP
+
   reconstruction:
     runs-on: ubuntu-24.04
     steps:
