@@ -127,6 +127,8 @@ jobs:
         run: python3 tests/assets/test_maps.py /tmp/originals/iw5mp_ship.exe /tmp/zones
       - name: Sounds, tables, raw files, calling cards and emblems; token names up to date
         run: python3 tests/assets/test_misc.py /tmp/originals/iw5mp_ship.exe /tmp/zones https://r2.houseofkublai.com/mw3/DUMP
+      - name: The exporter's glTF files (every model and animation, the Seatown map)
+        run: python3 tests/assets/test_export.py /tmp/originals/iw5mp_ship.exe /tmp/zones
       - name: Build the Rust readers
         run: cargo build --release --manifest-path tools/assets/rust/iw5zone/Cargo.toml
       - name: The Rust readers give what the Python ones give (models, materials, animations and their samples, maps, images, the wavelet IWIs, sounds, tables, raw files, cards)

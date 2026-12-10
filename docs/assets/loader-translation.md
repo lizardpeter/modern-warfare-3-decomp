@@ -129,7 +129,8 @@ what the generator writes now. All 2,354 assets of the five CI zones agree.
 The views give every field; the readers turn them into what an importer uses, each rule from the Store's code and
 each checked (CI job `assets`): images (docs/assets/images.md), materials (materials.md), models (models.md),
 animations (animations.md), maps (maps.md), sounds, string tables and raw files (sounds.md), calling cards and
-emblems (cards.md).
+emblems (cards.md). `tools/assets/export.py` writes them all as ordinary files: PNG/DDS, glTF, WAV, CSV, JSON
+(export.md).
 
 The readers are in Rust too, in the same crate (`iw5zone`): `iwd.rs` (archives, from a folder or any byte-range
 `Source`), `image.rs` (IWI, the wavelet decoder, loaded data, DDS), `material.rs`, `xmodel.rs`, `xanim.rs` (with
