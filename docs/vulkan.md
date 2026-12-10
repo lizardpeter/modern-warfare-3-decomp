@@ -87,8 +87,9 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    shader constant setters, the registers' contents; for DrawPrimitiveUP, the vertices; for viewports and rectangles,
    their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done
    so far: in `src/gfx_d3d/r_state.cpp`, the material state path (`sub_140200340`, `R_ChangeState_0`,
-   `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), the state reset
-   (`R_InitCmdBufState`) and shader unbinding (`sub_1401B8160`, `sub_1401B8190`, `sub_1401B81C0`), buffer creation
+   `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), the frame's begin and end
+   (`RB_BeginFrame`, `sub_1401DE540`, in `src/gfx_d3d/rb_backend.cpp`), the state reset (`R_InitCmdBufState`) and
+   shader unbinding (`sub_1401B8160`, `sub_1401B8190`, `sub_1401B81C0`), buffer creation
    (`R_AllocDynamicVertexBuffer`, `R_AllocStaticVertexBuffer`, `sub_1401C1FE0`, `R_InitDynamicVertexBufferState` and
    the per-frame buffers' `R_CreateDynamicBuffers`, in `src/gfx_d3d/r_buffers.cpp`), the dynamic index and vertex
    buffers (`R_SetIndexData`, `R_SetVertexData`, `R_LockIndexBuffer` and `R_UnlockIndexBuffer`, against fake buffers
@@ -108,7 +109,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    (`R_SetupPass`, `R_UpdateVertexDecl`, `R_SetupPassPerObjectArgs`) and the 2D batch draw that runs all of it
    (`RB_EndTessSurface`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams (`R_SetStreamsForBspSurface`);
    in `src/gfx_d3d/r_draw_staticmodel.cpp`, a static model surface's buffers (`sub_1401D6FE0`, with the PC's per-zone
-   vertex and index buffers from `src/database/db_registry.cpp`): 47 functions, 131 of the 217 call sites
+   vertex and index buffers from `src/database/db_registry.cpp`): 49 functions, 133 of the 217 call sites
    (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,

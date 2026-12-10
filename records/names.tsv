@@ -632,3 +632,26 @@ iw5mp_ship	14419D158	data	data_14419D158		gfx_d3d/r_buffers.cpp	semantic	gfxBuf.
 iw5mp_ship	14419D0F8	data	data_14419D0F8		gfx_d3d/r_buffers.cpp	semantic	gfxBuf.preTessIndexBufferPool[2] (1.5M indices each)	0.8
 iw5mp_ship	14419D128	data	data_14419D128		gfx_d3d/r_buffers.cpp	semantic	gfxBuf.preTessIndexBuffer	0.8
 iw5mp_ship	14419D130	data	data_14419D130		gfx_d3d/r_buffers.cpp	semantic	gfxBuf.preTessBufferFrame	0.8
+iw5mp_ship	1401D7100	function	R_CheckDvarModified		gfx_d3d/rb_backend.cpp	semantic	(dvar) -> bool: false unless dvar+0xD (modified), else Dvar_ClearModified and true: IW4 PC's R_CheckDvarModified	0.85
+iw5mp_ship	1401A8B60	function	RB_BeginFrame		gfx_d3d/rb_backend.cpp	semantic	(data): backEndData (14418F0F8) = data; for a drawn frame (+0x41A68 bit 0) the frame count 14442F454 unless 1444324F0, R_SetTexFilter when R_CheckDvarModified finds one of the r_texFilter dvars changed and 14442ED50's value into 14418F160 (both unless dx+0x3568), dx+0x3569 = 1, BeginScene, 1401BC8F0, 1401C2DB0(0), tess counts 0: the reference's RB_BeginFrame (rb_backend.cpp:5479), the PC version	0.85
+iw5mp_ship	140200C70	function	R_SetTexFilter		gfx_d3d/r_state.cpp	semantic	builds s_decodeSamplerFilterState from the r_texFilter dvars; RB_BeginFrame calls it when one changed: IW4 PC's R_SetTexFilter; not yet reconstructed	0.8
+iw5mp_ship	1401BC8F0	function	sub_1401BC8F0		gfx_d3d/rb_backend.cpp	semantic	called by RB_BeginFrame after BeginScene; resets 144194CE0..CE8 for a frame with backEndData+0x41A34 set; not yet reconstructed	0.6
+iw5mp_ship	1401C2DB0	function	sub_1401C2DB0		gfx_d3d/r_buffers.cpp	semantic	(0) called by RB_BeginFrame after BeginScene; not yet reconstructed	0.6
+iw5mp_ship	14418F0F8	data	data_14418F0F8		gfx_d3d/rb_backend.cpp	semantic	backEndData: set by RB_BeginFrame from its argument	0.85
+iw5mp_ship	1444324F0	data	data_1444324F0		gfx_d3d/rb_backend.cpp	semantic	rg.renderHiResShot: RB_BeginFrame doesn't count frames while it is set	0.7
+iw5mp_ship	14442F454	data	data_14442F454		gfx_d3d/rb_backend.cpp	semantic	r_glob.backEndFrameCount, counted by RB_BeginFrame	0.75
+iw5mp_ship	14442EB10	data	r_texFilterAnisoMax		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_texFilterAnisoMax"	0.95
+iw5mp_ship	14442EB18	data	r_texFilterDisable		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_texFilterDisable"	0.95
+iw5mp_ship	14442EB20	data	r_texFilterAnisoMin		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_texFilterAnisoMin"	0.95
+iw5mp_ship	14442EB28	data	r_texFilterMipMode		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_texFilterMipMode"	0.95
+iw5mp_ship	14442EB30	data	r_texFilterMipBias		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_texFilterMipBias"	0.95
+iw5mp_ship	1403130D0	function	Dvar_ClearModified		universal/dvar.cpp	semantic	(dvar): dvar+0xD (modified) = 0; R_CheckDvarModified calls it on a modified dvar, as IW4's R_CheckDvarModified calls Dvar_ClearModified	0.85
+iw5mp_ship	1401DE540	function	sub_1401DE540		gfx_d3d/rb_backend.cpp	semantic	(force): when force or (*144440B80)+0x41A80: 1401F3630, 1401F5560, EndScene when dx+0x3569 (then cleared), and with dx.device 1401FBB30, 1401FBB40, 1401B00F0, 1401FBB40, 1401FBB80, sub_1401E04D0, then 144435C9C and g_gpuSwapFrame = g_frontEndSwapFrame	0.75
+iw5mp_ship	144440B80	data	data_144440B80		gfx_d3d/rb_backend.cpp	semantic	the back end data a frame is drawing (sub_1401DE540 reads +0x41A80)	0.75
+iw5mp_ship	144435C9C	data	data_144435C9C		gfx_d3d/rb_backend.cpp	semantic	the swap frame sub_1401E04D0 advances g_gpuSwapFrame towards; set to g_frontEndSwapFrame by sub_1401DE540	0.75
+iw5mp_ship	1401F3630	function	sub_1401F3630		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401F5560	function	sub_1401F5560		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401FBB30	function	sub_1401FBB30		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401FBB40	function	sub_1401FBB40		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401B00F0	function	sub_1401B00F0		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401FBB80	function	sub_1401FBB80		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6

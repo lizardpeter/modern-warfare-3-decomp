@@ -70,8 +70,8 @@ struct IDirect3DDevice9Vtbl
 	void *GetRenderTarget;  // 38
 	long(__stdcall *SetDepthStencilSurface)(IDirect3DDevice9 *device, IDirect3DSurface9 *surface);  // 39
 	void *GetDepthStencilSurface;  // 40
-	void *BeginScene;  // 41
-	void *EndScene;  // 42
+	long(__stdcall *BeginScene)(IDirect3DDevice9 *device);  // 41
+	long(__stdcall *EndScene)(IDirect3DDevice9 *device);  // 42
 	void *Clear;  // 43
 	void *SetTransform;  // 44
 	void *GetTransform;  // 45
@@ -158,6 +158,8 @@ struct IDirect3DDevice9
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetIndices) == 0x340, "IDirect3DDevice9::SetIndices");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexBuffer) == 0xD0, "IDirect3DDevice9::CreateVertexBuffer");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateIndexBuffer) == 0xD8, "IDirect3DDevice9::CreateIndexBuffer");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, BeginScene) == 0x148, "IDirect3DDevice9::BeginScene");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, EndScene) == 0x150, "IDirect3DDevice9::EndScene");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderTarget) == 0x128, "IDirect3DDevice9::SetRenderTarget");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetDepthStencilSurface) == 0x138, "IDirect3DDevice9::SetDepthStencilSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");

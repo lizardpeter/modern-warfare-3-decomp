@@ -1,5 +1,5 @@
-"""universal/dvar.cpp: Dvar_RegisterBool (Store 140313FB0) and Dvar_RegisterFloat (140314390) against the
-reconstruction.
+"""universal/dvar.cpp: Dvar_RegisterBool (Store 140313FB0), Dvar_RegisterFloat (140314390) and Dvar_ClearModified
+(1403130D0) against the reconstruction.
 
 Dvar_FindMalleableVar finds the dvar or not as the input says; Dvar_RegisterNew and Dvar_Reregister are fakes. All
 three are observed: the name, type and flags, and the value and range passed by address are compared by what they
@@ -53,3 +53,8 @@ CASES = [
     {"name": "Dvar_RegisterFloat", "ret": "uint64", "builds": ["iw5mp_ship"], "fakes": FAKES, "observe": OBSERVE,
      "inputs": float_inputs()},
 ]
+
+
+CASES += [{"name": "Dvar_ClearModified", "ret": "void", "builds": ["iw5mp_ship"],
+           "inputs": [{"args": [DVAR], "setup": lambda w, b=b: w.write(DVAR, bytes(range(b, b + 0x20)))}
+                      for b in (0, 1, 0x80)]}]

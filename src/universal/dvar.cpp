@@ -44,3 +44,9 @@ const dvar_t *Dvar_RegisterFloat(const char *dvarName, float value, float min, f
 	Dvar_Reregister(dvar, dvarName, DVAR_TYPE_FLOAT, flags, &dvarValue, &domain, description);
 	return dvar;
 }
+
+// Store 1403130D0  universal/dvar.cpp
+void Dvar_ClearModified(const dvar_t *dvar)
+{
+	const_cast<dvar_t *>(dvar)->modified = false;
+}

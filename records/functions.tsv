@@ -123,3 +123,7 @@ iw5mp_ship	1401C1FE0	matches	src/gfx_d3d/r_buffers.cpp	sub_1401C1FE0 (static ind
 iw5mp_ship	1401C2070	matches	src/gfx_d3d/r_buffers.cpp	R_AllocStaticVertexBuffer
 iw5mp_ship	1401C2AA0	matches	src/gfx_d3d/r_buffers.cpp	R_InitDynamicVertexBufferState
 iw5mp_ship	1401C2140	matches	src/gfx_d3d/r_buffers.cpp	R_CreateDynamicBuffers
+iw5mp_ship	1403130D0	matches	src/universal/dvar.cpp	Dvar_ClearModified
+iw5mp_ship	1401D7100	matches	src/gfx_d3d/rb_backend.cpp	R_CheckDvarModified
+iw5mp_ship	1401A8B60	matches	src/gfx_d3d/rb_backend.cpp	RB_BeginFrame
+iw5mp_ship	1401DE540	matches	src/gfx_d3d/rb_backend.cpp	sub_1401DE540 (frame end)
