@@ -97,6 +97,7 @@ class ZoneLoad:
         self.heap = S.HEAP
         self.script_strings = []
         self.missing = []           # (type, name) asked for by name and not linked by this load
+        self.missing_headers = ()   # DB_FindXAssetHeader's stand-in returns null for those: no placeholders
         self.by_name = {}
         hooks = {S.READ: self._read, S.LINK_ASSET: self._link, S.FIND_ASSET: self._find,
                  S.SL_GET_STRING: self._sl, S.LOAD_STREAM: self._load_stream,

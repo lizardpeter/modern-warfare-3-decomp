@@ -49,7 +49,8 @@ pub struct State {
     /// (type, name) asked for by name (sound aliases) and not linked by this load
     pub missing: Vec<(u32, Vec<u8>)>,
     by_name: HashMap<(u32, Vec<u8>), u64>,
-    name_at: Vec<Option<u64>>,
+    /// where each type's header keeps its name pointer (DB_GetXAssetName's handlers)
+    pub name_at: Vec<Option<u64>>,
     /// pointer field address -> bytes the loaders loaded for it: how many elements a pointer has
     pub field_sizes: HashMap<u64, u64>,
     /// address -> (size, block) of every Load_Stream that allocated

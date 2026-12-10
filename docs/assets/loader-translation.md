@@ -108,9 +108,23 @@ names (Python), and the same CRC-32 of every 64 KiB memory page the load touched
 committed generated files are not what the generators write now. On the five CI zones every page agrees; mp_seatown
 (139 MB of zone data, 9,176 headers) takes 25 s with the closures, 12.5 s generated, 1.5 s in Rust.
 
+## The views in Rust
+
+So Forge reads named fields without Python, the crate also has the views:
+
+- `tools/assets/generate_layouts_rust.py` writes `analysis/iw5mp_ship/assets/layouts_gen.rs` from `layout.py` (the
+  Xbox 360 PDB's types at the Store's x64 offsets, with `store_types.h`): 305 structs and 619 types, each field with
+  its offset, type and bit range.
+- `view.rs` is `view.py` line for line: element counts from the loader-measured field sizes, asset references,
+  `ref`/`blob`/described arrays, and the same special readers (MaterialTechnique, MaterialShaderArgument,
+  MaterialTextureDef, SoundFile, XAnimParts with its delta tracks, FxElemDef, itemDef_t), each citing the loader it
+  follows. `iw5zone view <exe> <zone.ff> [--type T] [--name N]` prints every asset as JSON, one per line.
+
+`tests/assets/views_check.py` (CI) views every asset of each zone with `view.py` (on the generated Python reader)
+and with `iw5zone view`, and requires the same JSON and no layout mismatch; it also fails if `layouts_gen.rs` is not
+what the generator writes now. All 2,354 assets of the five CI zones agree.
+
 ## What is still to do
 
-1. The views in Rust (black-ops-2-decomp's `view.rs` and `generate_layouts_rust.py`, with this repo's layouts), so
-   Forge reads named fields without Python.
-2. Neutral exporters (models, images, animations, materials, sounds) on top of the views, as `xmodel.py` in BO2.
-3. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.
+1. Neutral exporters (models, images, animations, materials, sounds) on top of the views, as `xmodel.py` in BO2.
+2. The single-player zones (`iw5sp_ship`): the same pipeline for the sp exe.
