@@ -6,7 +6,8 @@ vtable slots are the harness's COM stubs
 arguments (as many as the method takes; float arguments travel as their bits, as Direct3D 9's DWORD states do), into
 LOG in the OBJECTS region, which the harness compares between the original and the reconstruction. The `this` pointer
 is logged as `dev` when it is the fake device. The shader constant setters also log the values of the registers they
-set. Every method returns S_OK unless the test gives a model for it.
+set, and
+DrawPrimitiveUP logs its vertices' bytes instead of their address. Every method returns S_OK unless the test gives a model for it.
 """
 import struct
 
@@ -63,11 +64,22 @@ def _arg(mu, i):
     return struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 8 * (i + 2), 8)))[0]
 
 
+def _vertex_count(primitive_type, count):
+    """Vertices a D3DPRIMITIVETYPE draw of `count` primitives reads."""
+    return {1: count, 2: 2 * count, 3: count + 1, 4: 3 * count, 5: count + 2, 6: count + 2}.get(primitive_type, 0)
+
+
 def _logger(m, name, arity, model):
     def run(mu):
         this = mu.reg_read(X.UC_X86_REG_RCX)
         who = "dev" if this == STATE.get("device") else f"{this:#x}"
         args = " ".join(f"{_arg(mu, i) & 0xFFFFFFFF:#x}" for i in range(arity))
+        if name == "DrawPrimitiveUP":  # (type, count, data, stride): the vertices, not where they were (often the stack)
+            ptype, count, data, stride = (_arg(mu, i) & 0xFFFFFFFF if i != 2 else _arg(mu, i) for i in range(4))
+            vertices = _vertex_count(ptype, count)
+            assert vertices * stride <= 0x10000, "DrawPrimitiveUP size"
+            raw = bytes(mu.mem_read(data, vertices * stride))
+            args = f"{ptype:#x} {count:#x} [{raw.hex()}] {stride:#x}"
         if name in CONSTANT_SETTERS:  # (start, data, count): log the registers' values, not only where they were
             data, count = _arg(mu, 1), _arg(mu, 2) & 0xFFFFFFFF
             assert count <= 256, f"{name} count {count}"

@@ -215,13 +215,14 @@ def main():
             continue
         for name_, (fn, nargs) in (case.get("imports") or {}).items():
             m.on_import(name_, (lambda f: lambda mu: f(m, mu))(fn), nargs)
-        verdict, used = "pass", 0
+        verdict, used, faulted = "pass", 0, 0
         for index, inp in enumerate(case["inputs"]):
             if isinstance(inp, dict) and inp.get("builds") and build not in inp["builds"]:
                 continue  # an input one build can't be compared on (the input's comment says why)
             args, setup = (inp["args"], inp.get("setup")) if isinstance(inp, dict) else (inp, None)
             want = m.call(va, args, case["ret"], setup, fakes, observe, convention=conventions.get(va))
             if isinstance(want[0], str) and want[0].startswith("fault"):
+                faulted += 1
                 continue  # the original itself crashes on this input: not a usable case
             got = m.call(target, args, case["ret"], setup, fakes, observe,
                          convention=recon_convention(r["symbol"], len(args)))
@@ -252,7 +253,8 @@ def main():
         results.append([build, r["va"], r["symbol"], used, verdict.split("\n")[0]])
         tag = "ok  " if verdict == "pass" else ("UNTESTABLE" if verdict.startswith("untestable") else
                                                 "blocked   " if verdict.startswith("blocked") else "FAIL")
-        print(f"{tag} {r['va']} {name}  ({used} cases)" + ("" if verdict == "pass" else f"\n     {verdict}"))
+        print(f"{tag} {r['va']} {name}  ({used} cases" + (f"; {faulted} skipped, the original faults" if faulted else "")
+              + ")" + ("" if verdict == "pass" else f"\n     {verdict}"))
 
     (out / "test-results.tsv").write_text("build\tva\tsymbol\tcases\tresult\n" +
                                           "".join("\t".join(map(str, x)) + "\n" for x in results))

@@ -84,14 +84,16 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    How it is tested: `tests/differential/fake_d3d9.py` is a fake `IDirect3DDevice9` whose 119 vtable slots are
    harness stubs (`Machine.com_stubs`); every call is logged with its arguments into compared memory, so a
    reconstruction matches only when it makes the same device calls, in the same order, with the same values (for the
-   shader constant setters, the registers' contents too). The interface is `include/gfx_d3d/d3d9_device.h` (methods
-   typed as they are reconstructed). Done so far: in `src/gfx_d3d/r_state.cpp`, the material state path
-   (`sub_140200340`, `R_ChangeState_0`, `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil
-   op setters) and the samplers (`R_SetSampler`, `R_SetSamplerState`, `R_HW_SetSamplerState`,
-   `R_HW_ForceSamplerState`); in `src/gfx_d3d/r_shade.cpp`, `R_SetPixelShader`, `R_SetVertexShader` and the stable
-   pixel shader constants (`R_SetPassPixelShaderStableArguments`, `R_SetupPassCriticalPixelShaderArgs`); in
-   `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams (`R_SetStreamsForBspSurface`): 14 functions, 72 of the
-   217 call sites (`tools/renderer/d3d9_calls.py --progress`).
+   shader constant setters, the registers' contents; for DrawPrimitiveUP, the vertices). The interface is
+   `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done so far: in
+   `src/gfx_d3d/r_state.cpp`, the material state path (`sub_140200340`, `R_ChangeState_0`, `R_ChangeState_1`,
+   `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters) and the samplers (`R_SetSampler`,
+   `R_SetSamplerState`, `R_HW_SetSamplerState`, `R_HW_ForceSamplerState`); in `src/gfx_d3d/r_shade.cpp`,
+   `R_SetPixelShader`, `R_SetVertexShader`, the PC's shader warm-up (`sub_1401BC4A0`, which draws a dummy triangle
+   per pass and vertex declaration so the driver builds everything up front: Vulkan's pipeline cache will warm from
+   the same list) and the stable pixel shader constants (`R_SetPassPixelShaderStableArguments`,
+   `R_SetupPassCriticalPixelShaderArgs`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams
+   (`R_SetStreamsForBspSurface`): 15 functions, 82 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and

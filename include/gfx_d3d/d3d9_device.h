@@ -9,6 +9,7 @@
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
+struct IDirect3DVertexDeclaration9;
 struct IDirect3DBaseTexture9;
 struct IDirect3DVertexShader9;
 struct IDirect3DPixelShader9;
@@ -97,11 +98,11 @@ struct IDirect3DDevice9Vtbl
 	void *GetNPatchMode;  // 80
 	void *DrawPrimitive;  // 81
 	void *DrawIndexedPrimitive;  // 82
-	void *DrawPrimitiveUP;  // 83
+	long(__stdcall *DrawPrimitiveUP)(IDirect3DDevice9 *device, unsigned int primitiveType, unsigned int primitiveCount, const void *vertexData, unsigned int vertexStride);  // 83
 	void *DrawIndexedPrimitiveUP;  // 84
 	void *ProcessVertices;  // 85
 	void *CreateVertexDeclaration;  // 86
-	void *SetVertexDeclaration;  // 87
+	long(__stdcall *SetVertexDeclaration)(IDirect3DDevice9 *device, IDirect3DVertexDeclaration9 *decl);  // 87
 	void *GetVertexDeclaration;  // 88
 	void *SetFVF;  // 89
 	void *GetFVF;  // 90
@@ -140,6 +141,8 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawPrimitiveUP) == 0x298, "IDirect3DDevice9::DrawPrimitiveUP");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexDeclaration) == 0x2B8, "IDirect3DDevice9::SetVertexDeclaration");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetTexture) == 0x208, "IDirect3DDevice9::SetTexture");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexShader) == 0x2E0, "IDirect3DDevice9::SetVertexShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShader) == 0x358, "IDirect3DDevice9::SetPixelShader");

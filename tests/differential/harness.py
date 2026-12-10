@@ -241,6 +241,21 @@ def _crt_strncpy(m, mu):
     mu.reg_write(X.UC_X86_REG_RAX, dst)
 
 
+def _crt_strncmp(mu):
+    """strncmp: compares at most n bytes as unsigned chars, stopping after a terminator; returns -1, 0 or 1 (UCRT's
+    values). Reads byte by byte, so a string running into unmapped memory faults where the real one would."""
+    a, b, n = _crt_args(mu, 3)
+    result = 0
+    for i in range(n):
+        x, y = mu.mem_read(a + i, 1)[0], mu.mem_read(b + i, 1)[0]
+        if x != y:
+            result = -1 if x < y else 1
+            break
+        if not x:
+            break
+    mu.reg_write(X.UC_X86_REG_RAX, result & MASK64)
+
+
 def _xmm_double(mu, reg):
     return struct.unpack("<d", struct.pack("<Q", mu.reg_read(reg) & MASK64))[0]
 
@@ -285,6 +300,7 @@ CRT_MODELS_X64 = {"vcruntime140.dll!memset": _crt_memset, "vcruntime140.dll!memc
                   "api-ms-win-crt-string-l1-1-0.dll!tolower": _crt_tolower,
                   "api-ms-win-crt-string-l1-1-0.dll!toupper": _crt_toupper,
                   "api-ms-win-crt-string-l1-1-0.dll!strncpy": _crt_strncpy,
+                  "api-ms-win-crt-string-l1-1-0.dll!strncmp": _crt_strncmp,
                   "api-ms-win-crt-math-l1-1-0.dll!atan2": _crt_atan2,
                   "api-ms-win-crt-math-l1-1-0.dll!tan": _crt_tan,
                   "api-ms-win-crt-math-l1-1-0.dll!atan": _crt_atan,

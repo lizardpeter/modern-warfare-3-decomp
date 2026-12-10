@@ -136,3 +136,63 @@ CASES += [
      "inputs": [{"args": [STATE, vs], "setup": shader_setup(0, cached)}
                 for vs in (SHADERS, SHADERS + 16) for cached in (0, SHADERS, SHADERS + 16)]},
 ]
+
+
+# sub_1401BC4A0, the shader warm-up: techniques in OBJECTS-free scratch, the static context's state (gfxCmdBufState)
+# compared, the three placeholder images given distinct addresses.
+WARM_STATE = 0x144191090
+IMAGES = {0x144431A90: D.OBJECTS + 0x1D0000, 0x144431A98: D.OBJECTS + 0x1D0100, 0x144431AA0: D.OBJECTS + 0x1D0200}
+TECHNIQUE = D.OBJECTS + 0x1C0000
+NAMES = [b"lm_foo", b"lp_bar", b"lprobe_x", b"effect_y", b"wc_l_sm", b"lm", b"lprobe", b"", b"LM_caps"]
+
+
+def warm_setup(name, passes):
+    """passes: [(decl types present, [(arg type, dest, code sampler)])]."""
+    def run(w):
+        D.make_device(w)
+        w.write(DECODE_TABLE, bytes(range(128)))
+        for va, image in IMAGES.items():
+            w.write(image, struct.pack("<Q", image ^ 0x5000000) + bytes([0, 0, 0, image & 1]) + bytes(4))
+            w.write(va, struct.pack("<Q", image))
+        state = bytearray(0xBB8)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        w.write(WARM_STATE, bytes(state))
+        w.write(0x1444326C0, struct.pack("<Q", D.DEVICE))  # dx.device: the draws go there
+        name_va = w.alloc(name + b"\0")
+        body = b""
+        for p, (types, args) in enumerate(passes):
+            decl = bytearray(0xB0)
+            for t in types:
+                struct.pack_into("<Q", decl, 0x30 + 8 * t, 0xDEC10000 + 0x100 * p + t)
+            decl_va = w.alloc(bytes(decl))
+            vs = w.alloc(struct.pack("<QQ", 0, 0x5A000000 + p))
+            ps = w.alloc(struct.pack("<QQ", 0, 0x7B000000 + p))
+            arg_bytes = b"".join(struct.pack("<HH4xQ", t, d, c) for t, d, c in args)
+            args_va = w.alloc(arg_bytes + bytes(16))
+            n = len(args)
+            body += struct.pack("<QQQ", decl_va, vs, ps) + bytes([n // 3, n // 3, n - 2 * (n // 3)]) + bytes(5) \
+                + struct.pack("<Q", args_va)
+        w.write(TECHNIQUE, struct.pack("<QHH4x", name_va, 0, len(passes)) + body)
+    return run
+
+
+DECODE_TABLE = 0x1447FF770
+
+
+def warm_inputs():
+    out = []
+    for name in NAMES:
+        for tech_type in (0, 24, 25, 40, 41, -1):
+            passes = []
+            for _ in range(rng.randrange(1, 4)):
+                types = sorted(rng.sample((0, 1, 2, 15), rng.randrange(0, 5)))
+                args = []
+                for _ in range(rng.randrange(0, 7)):  # real ranges: 4 vertex samplers, 16 pixel samplers
+                    t = rng.choice((0, 2, 3, 4, 5, 6, 8))
+                    args.append((t, rng.randrange(4 if t == 2 else 16), rng.choice((0, 3, 26, 7))))
+                passes.append((types, args))
+            out.append({"args": [TECHNIQUE, tech_type], "setup": warm_setup(name, passes)})
+    return out
+
+
+CASES += [{"name": "sub_1401BC4A0", "ret": "uint", "builds": ["iw5mp_ship"], "inputs": warm_inputs()}]

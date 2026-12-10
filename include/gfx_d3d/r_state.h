@@ -53,9 +53,20 @@ struct Material
 	MaterialConstantDef *constantTable;
 };
 
+struct IDirect3DVertexDeclaration9;
+struct MaterialVertexDeclaration
+{
+	char unknown0[0x30];
+	IDirect3DVertexDeclaration9 *vertexDecl[16];  // routing.decl, per vertex declaration type
+};
+
+struct MaterialVertexShader;
+struct MaterialPixelShader;
 struct MaterialPass
 {
-	char unknown0[0x18];
+	const MaterialVertexDeclaration *vertexDecl;
+	const MaterialVertexShader *vertexShader;
+	const MaterialPixelShader *pixelShader;
 	unsigned char perPrimArgCount;
 	unsigned char perObjArgCount;
 	unsigned char stableArgCount;
@@ -63,6 +74,16 @@ struct MaterialPass
 	MaterialShaderArgument *args;
 };
 static_assert(__builtin_offsetof(MaterialPass, args) == 0x20, "MaterialPass::args (Store)");
+static_assert(sizeof(MaterialPass) == 0x28, "MaterialPass (Store)");
+
+struct MaterialTechnique
+{
+	const char *name;
+	unsigned short flags;
+	unsigned short passCount;
+	MaterialPass passArray[1];
+};
+static_assert(__builtin_offsetof(MaterialTechnique, passArray) == 0x10, "MaterialTechnique::passArray (Store)");
 
 // The code constants and their versions, as far as read (GfxCmdBufSourceState).
 struct GfxCmdBufSourceState
@@ -212,10 +233,15 @@ void R_SetPassPixelShaderStableArguments(GfxCmdBufContext context, unsigned int 
 	const MaterialShaderArgument *arg);
 void R_SetupPassCriticalPixelShaderArgs(GfxCmdBufContext context);
 extern unsigned int s_decodeSamplerFilterState[32];
+extern const GfxCmdBufContext gfxCmdBufContext;
+extern const GfxImage *data_144431A90;  // the image the shader warm-up binds to 2D samplers
+extern const GfxImage *data_144431A98;  // ... to code sampler 3 (3D)
+extern const GfxImage *data_144431AA0;  // ... to code sampler 26 (cube)
 
 void R_SetSampler(GfxCmdBufContext context, unsigned int samplerIndex, unsigned char samplerState,
 	const GfxImage *image);
 void R_SetSamplerState(GfxCmdBufState *state, unsigned int samplerIndex, unsigned char samplerState);
 void R_SetVertexShader(GfxCmdBufState *state, const MaterialVertexShader *vertexShader);
 void R_SetPixelShader(GfxCmdBufState *state, const MaterialPixelShader *pixelShader);
+unsigned int sub_1401BC4A0(const MaterialTechnique *technique, int techType);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);
