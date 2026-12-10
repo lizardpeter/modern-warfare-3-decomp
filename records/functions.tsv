@@ -101,3 +101,9 @@ iw5mp_ship	1401BA5A0	matches	src/gfx_d3d/r_state.cpp	R_SetStreamSource
 iw5mp_ship	140200760	matches	src/gfx_d3d/r_state.cpp	sub_140200760 (mesh streams)
 iw5mp_ship	1402008D0	matches	src/gfx_d3d/r_state.cpp	R_SetRenderTarget
 iw5mp_ship	140201DD0	matches	src/gfx_d3d/r_state.cpp	R_InitCmdBufState
+iw5mp_ship	14010C4C0	matches	src/database/db_registry.cpp	sub_14010C4C0
+iw5mp_ship	14010C4E0	matches	src/database/db_registry.cpp	DB_GetIndexBuffer
+iw5mp_ship	14010C500	matches	src/database/db_registry.cpp	DB_GetIndexBufferAndBase
+iw5mp_ship	14010C6D0	matches	src/database/db_registry.cpp	DB_GetVertexBufferAndOffset
+iw5mp_ship	1400F4640	matches	src/gfx_d3d/r_xsurface.cpp	XSurfaceGetVert0Size
+iw5mp_ship	1401D6FE0	matches	src/gfx_d3d/r_draw_staticmodel.cpp	sub_1401D6FE0 (static model buffers)

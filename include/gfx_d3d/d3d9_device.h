@@ -11,6 +11,7 @@
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
+struct IDirect3DIndexBuffer9;
 struct IDirect3DSurface9;
 
 struct D3DVIEWPORT9
@@ -132,7 +133,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetStreamSource;  // 101
 	void *SetStreamSourceFreq;  // 102
 	void *GetStreamSourceFreq;  // 103
-	void *SetIndices;  // 104
+	long(__stdcall *SetIndices)(IDirect3DDevice9 *device, IDirect3DIndexBuffer9 *indexBuffer);  // 104
 	void *GetIndices;  // 105
 	void *CreatePixelShader;  // 106
 	long(__stdcall *SetPixelShader)(IDirect3DDevice9 *device, IDirect3DPixelShader9 *shader);  // 107
@@ -154,6 +155,7 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetIndices) == 0x340, "IDirect3DDevice9::SetIndices");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderTarget) == 0x128, "IDirect3DDevice9::SetRenderTarget");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetDepthStencilSurface) == 0x138, "IDirect3DDevice9::SetDepthStencilSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");

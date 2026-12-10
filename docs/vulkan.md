@@ -101,8 +101,9 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    `R_SetPassShaderObjectArguments`, `R_SetVertexShaderConstantFromCode`, `R_SetPassShaderStableArguments`,
    `R_SetSamplerFromMaterial`; `R_GetCodeMatrix`, `R_UploadWaterTexture` and `R_OverrideGrayscaleImage` are still
    fakes) and the pass setup (`R_SetupPass`, `R_UpdateVertexDecl`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's
-   vertex streams (`R_SetStreamsForBspSurface`): 37 functions, 117 of the 217 call sites
-   (`tools/renderer/d3d9_calls.py --progress`).
+   vertex streams (`R_SetStreamsForBspSurface`); in `src/gfx_d3d/r_draw_staticmodel.cpp`, a static model surface's
+   buffers (`sub_1401D6FE0`, with the PC's per-zone vertex and index buffers from `src/database/db_registry.cpp`): 38
+   functions, 120 of the 217 call sites (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and
