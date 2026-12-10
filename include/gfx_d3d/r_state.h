@@ -325,6 +325,7 @@ static_assert(__builtin_offsetof(GfxCmdBufState, depthRangeType) == 0x184, "GfxC
 static_assert(__builtin_offsetof(GfxCmdBufState, scissorX) == 0xBB8, "GfxCmdBufState::scissorX (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, viewport) == 0xBC8, "GfxCmdBufState::viewport (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufState, renderTargetId) == 0xBD8, "GfxCmdBufState::renderTargetId (Store)");
+static_assert(sizeof(GfxCmdBufState) == 0xBE0, "GfxCmdBufState (Store: R_InitCmdBufState clears 0xBE0 bytes)");
 
 struct IDirect3DSurface9;
 struct GfxRenderTarget
@@ -422,4 +423,7 @@ void R_SetupPass(GfxCmdBufContext context, unsigned int passIndex);
 struct GfxCmdBufState;
 void sub_140200760(GfxCmdBufState *state, const GfxMeshData *mesh);
 void R_SetRenderTarget(GfxCmdBufContext context, int newTargetId);
+extern unsigned int data_144432698;  // pixel samplers the device has (at most 20)
+extern unsigned int data_14443269C;  // vertex samplers the device has (4 with vertex shader 3.0, else 0)
+void R_InitCmdBufState(GfxCmdBufState *state);
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

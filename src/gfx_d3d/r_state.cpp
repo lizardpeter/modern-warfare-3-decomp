@@ -1,5 +1,7 @@
 // gfx_d3d/r_state.cpp: the Store build's code, as far as it is reconstructed.
 #include "gfx_d3d/r_state.h"
+
+#include <string.h>
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
 #include "universal/q_shared.h"
@@ -626,4 +628,43 @@ void R_SetRenderTarget(GfxCmdBufContext context, int newTargetId)
 	state->renderTargetId = newTargetId;
 	context.source->viewMode = 0;
 	context.source->viewportIsDirty = true;
+}
+
+// Store 140201DD0  gfx_d3d/r_state_utils.cpp:102
+// Resets the command buffer state to what it makes the device hold: the default state bits (depth test, write and
+// colour writes on, as R_SetupPass would set them) applied in full, alpha ref 0, every sampler forced to state 1 with
+// no image, no render target, a full depth range and scissor, and shaders and vertex declaration unknown.
+void R_InitCmdBufState(GfxCmdBufState *state)
+{
+	IDirect3DDevice9 *device = state->prim.device;
+	memset(state, 0, sizeof(*state));
+	state->prim.device = device;
+	state->activeStateBits[0] = 0x18004800;
+	state->activeStateBits[1] = 2;
+	state->depthRangeType = -1;
+	state->depthRangeNear = 0.0f;
+	state->depthRangeFar = 1.0f;
+	state->renderTargetId = 16;
+	state->refStateBits[0] = 0x18004800;
+	state->refStateBits[1] = 2;
+	sub_140200340(device, state->activeStateBits);
+	SetRenderState(state->prim.device, D3DRS_ALPHAREF, 0);
+	state->alphaRef = 0;
+	unsigned int decoded = s_decodeSamplerFilterState[1] | 0x1500000;  // the decoded state of sampler state 1
+	for (unsigned int samplerIndex = 16; samplerIndex - 16 < data_14443269C; ++samplerIndex)
+	{
+		R_HW_ForceSamplerState(state->prim.device, samplerIndex + 0xF1, decoded);
+		state->samplerState[samplerIndex] = 1;
+		state->decodedSamplerState[samplerIndex] = decoded;
+	}
+	for (unsigned int samplerIndex = 0; samplerIndex < data_144432698; ++samplerIndex)
+	{
+		R_HW_ForceSamplerState(state->prim.device, samplerIndex, decoded);
+		state->samplerState[samplerIndex] = 1;
+		state->decodedSamplerState[samplerIndex] = decoded;
+	}
+	state->pixelShader = (const MaterialPixelShader *)0xFFFFFFFFull;
+	state->prim.vertexDecl = (IDirect3DVertexDeclaration9 *)~0ull;
+	state->scissorW = 0x1000;
+	state->scissorH = 0x1000;
 }

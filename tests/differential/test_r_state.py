@@ -389,3 +389,26 @@ def render_target_inputs():
 
 
 CASES += [{"name": "R_SetRenderTarget", "ret": "void", "builds": ["iw5mp_ship"], "inputs": render_target_inputs()}]
+
+
+# R_InitCmdBufState (140201DD0): a state full of junk, every sampler count the device caps give.
+def init_state_world(pixel_count, vertex_count):
+    junk = bytes(rng.randrange(256) for _ in range(0xBE0))
+    decode = struct.pack("<32I", *(rng.randrange(1 << 26) for _ in range(32)))
+
+    def run(w):
+        D.make_device(w)
+        w.write(DECODE_TABLE, decode)
+        w.write(0x144435C7C, struct.pack("<f", -0.5))
+        for va in (0x14442EBC8, 0x14442EBD0, 0x14442EBD8):
+            w.write(va, struct.pack("<Q", w.alloc(bytes(0x10) + struct.pack("<f", -1.0) + bytes(0x40))))
+        w.write(0x144432698, struct.pack("<I", pixel_count))
+        w.write(0x14443269C, struct.pack("<I", vertex_count))
+        state = bytearray(junk)
+        struct.pack_into("<Q", state, 0x110, D.DEVICE)
+        w.write(STATE, bytes(state))
+    return run
+
+
+CASES += [{"name": "R_InitCmdBufState", "ret": "void", "builds": ["iw5mp_ship"],
+           "inputs": [{"args": [STATE], "setup": init_state_world(p, v)} for p in (4, 6, 16, 20) for v in (0, 4)]}]
