@@ -1011,6 +1011,7 @@
 {"path": "gfx_d3d/r_rendertarget.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_scene.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_screenshot.cpp", "subsystem": "gfx_d3d"}
+{"path": "gfx_d3d/r_setstate_d3d.h", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_shade.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_shader_cache_utils.cpp", "subsystem": "gfx_d3d"}
 {"path": "gfx_d3d/r_sky.cpp", "subsystem": "gfx_d3d"}
