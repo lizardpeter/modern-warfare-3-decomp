@@ -18,10 +18,8 @@ Blocks are allocated from the XFile's nine sizes and handed to the game's own DB
 an import stops the run with the import's name and the call chain.
 """
 import argparse
-import hashlib
 import struct
 import sys
-import tomllib
 from pathlib import Path
 
 import pefile
@@ -34,7 +32,8 @@ sys.path.insert(0, str(ROOT / "tools" / "assets"))
 sys.path.insert(0, str(ROOT / "tools" / "assets" / "loaders"))
 import fastfile  # noqa: E402
 import zone  # noqa: E402
-from stand_ins import *  # noqa: E402,F401,F403  addresses shared with the translated loaders
+import stand_ins  # noqa: E402
+from stand_ins import *  # noqa: E402,F401,F403  the emulator's memory layout, shared with the translated loaders
 
 
 def _cbytes(emu, a):
@@ -79,10 +78,10 @@ CRT = {"memset": _memset, "memcpy": _memcpy, "memmove": _memcpy, "strstr": _strs
 class ZoneEmu:
     def __init__(self, exe_path, data: bytes):
         raw = Path(exe_path).read_bytes()
-        want = next(b for b in tomllib.loads((ROOT / "target.toml").read_text())["build"]
-                    if b["id"] == "iw5mp_ship")["exe"]["sha256"]
-        if hashlib.sha256(raw).hexdigest() != want:
-            raise SystemExit(f"{exe_path}: not the Store iw5mp_ship.exe (target.toml)")
+        build = stand_ins.build_of(raw)
+        if build not in stand_ins.BUILDS:
+            raise SystemExit(f"{exe_path}: not a Store exe stand_ins.py knows (target.toml: {stand_ins.BUILDS})")
+        self.S = stand_ins.for_build(build)
         pe = pefile.PE(data=raw, fast_load=True)
         mu = self.mu = Uc(UC_ARCH_X86, UC_MODE_64)
         mu.mem_map(IMAGE, (pe.OPTIONAL_HEADER.SizeOfImage + 0xFFF) & ~0xFFF)
@@ -137,7 +136,7 @@ class ZoneEmu:
         self.pool += 0x100
         mu.mem_write(self.zone_memory, b"".join(struct.pack("<QQ", a, s) for a, s in self.blocks) + b"\0" * 0x10)
 
-        for i, (at, (_, value)) in enumerate(DVARS.items()):   # a dvar_t with only its current value set
+        for i, (at, (_, value)) in enumerate(self.S.DVARS.items()):   # a dvar_t with only its current value set
             dvar = DVAR_AT + 0x80 * i
             mu.mem_write(dvar + 0x10, struct.pack("<Q", int(value)))
             self.wq(at, dvar)
@@ -146,9 +145,9 @@ class ZoneEmu:
         self.name_at = name_offsets(self)
         self.by_name = {}      # (type, lower-case name) -> header copy, as linked
         self.missing = []      # (type, name) the zone asked for by name but did not hold
-        hooks = {READ: self._read, LINK_ASSET: self._link, SL_GET_STRING: self._sl_get_string,
-                 FIND_ASSET: self._find}
-        hooks.update({a: self._skip for a in SKIPPED})
+        hooks = {self.S.READ: self._read, self.S.LINK_ASSET: self._link, self.S.SL_GET_STRING: self._sl_get_string,
+                 self.S.FIND_ASSET: self._find}
+        hooks.update({a: self._skip for a in self.S.SKIPPED})
         self.hooks = hooks
         for a in hooks:
             mu.hook_add(UC_HOOK_CODE, self._dispatch, begin=a, end=a)
@@ -156,7 +155,7 @@ class ZoneEmu:
         mu.hook_add(UC_HOOK_MEM_UNMAPPED, self._unmapped)
         # header sizes from the game's own DB_GetXAssetTypeSize, asked up front: a hook must not run the emulator
         self.sizes = [asset_size(self, t) for t in range(len(zone.ASSET_TYPES))]
-        self.call(INIT_STREAMS, self.zone_memory)
+        self.call(self.S.INIT_STREAMS, self.zone_memory)
 
     # --- calling convention helpers ---
     def call(self, fn, *args):
@@ -278,30 +277,30 @@ class ZoneEmu:
     def load(self, limit=0):
         self.limit = limit
         try:
-            lst = ASSET_LIST
-            self.wq(G_ASSET_LIST, lst)
+            lst = self.S.ASSET_LIST
+            self.wq(self.S.G_ASSET_LIST, lst)
             self.mu.mem_write(lst, self.data[self.pos:self.pos + 0x20])
             self.pos += 0x20
-            self.call(PUSH_STREAM, 3)
-            self.wq(G_SCRIPT_STRING_LIST, lst)
-            self.call(LOAD_SCRIPT_STRING_LIST, 0)
-            self.call(POP_STREAM)
-            self.call(PUSH_STREAM, 3)
+            self.call(self.S.PUSH_STREAM, 3)
+            self.wq(self.S.G_SCRIPT_STRING_LIST, lst)
+            self.call(self.S.LOAD_SCRIPT_STRING_LIST, 0)
+            self.call(self.S.POP_STREAM)
+            self.call(self.S.PUSH_STREAM, 3)
             if self.q(lst + 0x18):
-                p = self.call(ALLOC_STREAM_POS_8)
+                p = self.call(self.S.ALLOC_STREAM_POS_8)
                 self.wq(lst + 0x18, p)
                 count = self.d(lst + 0x10)
-                self.call(LOAD_STREAM, 1, p, count << 4)
+                self.call(self.S.LOAD_STREAM, 1, p, count << 4)
                 for i in range(count):
-                    self.wq(G_VAR_XASSET, p + 16 * i)
-                    self.call(LOAD_XASSET, 0)
+                    self.wq(self.S.G_VAR_XASSET, p + 16 * i)
+                    self.call(self.S.LOAD_XASSET, 0)
                     self.list_assets.append((self.d(p + 16 * i), self.q(p + 16 * i + 8)))
                     if self.limit and len(self.assets) >= self.limit:
                         break
-            self.call(POP_STREAM)
+            self.call(self.S.POP_STREAM)
         except UcError as e:
             raise RuntimeError(f"{e} at {self.mu.reg_read(UC_X86_REG_RIP):X}; {self.where()}") from None
-        self.list_header = bytes(self.mu.mem_read(ASSET_LIST, 0x20))
+        self.list_header = bytes(self.mu.mem_read(self.S.ASSET_LIST, 0x20))
 
     def track_fields(self):
         """Record what the loaders allocate and which field each allocation belongs to, as the translated loaders do
@@ -324,9 +323,9 @@ class ZoneEmu:
                 if field is not None:
                     self.field_sizes[field] = n
                 if n:
-                    self.allocations[ptr] = (n, self.d(G_STREAM_BLOCK))
+                    self.allocations[ptr] = (n, self.d(self.S.G_STREAM_BLOCK))
         self.mu.hook_add(UC_HOOK_MEM_WRITE, store, begin=BLOCKS, end=HEAP + HEAP_SIZE)
-        self.mu.hook_add(UC_HOOK_CODE, load_stream, begin=LOAD_STREAM, end=LOAD_STREAM)
+        self.mu.hook_add(UC_HOOK_CODE, load_stream, begin=self.S.LOAD_STREAM, end=self.S.LOAD_STREAM)
 
     def record_coverage(self):
         """Record the address of every basic block the game's code runs (self.covered)."""
@@ -357,10 +356,10 @@ class ZoneEmu:
     def blocks_used(self):
         """Bytes of each block the loaders used: each block's stream position minus its base (the current block's
         position is the stream position itself, 1401110A0/140111240); for the temp block, the highest byte written."""
-        cur = self.d(G_STREAM_BLOCK)
+        cur = self.d(self.S.G_STREAM_BLOCK)
         out = []
         for i, (base, _) in enumerate(self.blocks):
-            p = self.q(G_STREAM_POS) if i == cur else self.q(G_BLOCK_POS + 8 * i)
+            p = self.q(self.S.G_STREAM_POS) if i == cur else self.q(self.S.G_BLOCK_POS + 8 * i)
             out.append(self.temp_high if i == 0 else p - base)
         return out
 

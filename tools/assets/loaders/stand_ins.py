@@ -118,17 +118,19 @@ UNSUPPORTED = {23: "ui_map", 30: "snddriverglobals", 34: "aitype", 35: "mptype",
 
 def asset_size(emu, typ):
     """DB_GetXAssetTypeSize, the game's own (1400F4770); None for a type the exe has no handler for."""
-    if emu.q(SIZE_HANDLERS + 8 * typ) == 0:
+    S = getattr(emu, 'S', None) or for_build()
+    if emu.q(S.SIZE_HANDLERS + 8 * typ) == 0:
         return None
-    return emu.call(GET_ASSET_SIZE, typ) & 0xFFFFFFFF
+    return emu.call(S.GET_ASSET_SIZE, typ) & 0xFFFFFFFF
 
 
 def name_offsets(emu):
     """Where each type's header keeps its name pointer, read from DB_GetXAssetName's handlers: each is
     `mov rax, [rcx]; mov rax, [rax + off]; ret` (48 8B 01 48 8B 00 C3 for off 0, 48 8B 01 48 8B 40 off C3)."""
+    S = getattr(emu, 'S', None) or for_build()
     out = []
     for t in range(46):
-        h = emu.q(NAME_HANDLERS + 8 * t)
+        h = emu.q(S.NAME_HANDLERS + 8 * t)
         if h == 0:
             out.append(None)
             continue
@@ -147,8 +149,67 @@ def name_offsets(emu):
 def asset_name(emu, typ, header):
     """DB_GetXAssetName, the game's own (1400F4750), on an XAsset built in scratch memory."""
     import struct
-    if emu.q(NAME_HANDLERS + 8 * typ) == 0:
+    S = getattr(emu, 'S', None) or for_build()
+    if emu.q(S.NAME_HANDLERS + 8 * typ) == 0:
         return None
     scratch = POOL
     emu.mu.mem_write(scratch, struct.pack("<QQ", typ, header))
-    return emu.cstr(emu.call(GET_ASSET_NAME, scratch))
+    return emu.cstr(emu.call(S.GET_ASSET_NAME, scratch))
+
+
+# --- other builds ---
+# Single player (iw5sp_ship) loads zones with the same code (tools/match/parallel.py pairs it function by function:
+# tools/assets/loaders/pair_builds.py), so its stand-ins are these, at its own addresses.
+BUILDS = ('iw5mp_ship', 'iw5sp_ship')
+_ADDRESS_NAMES = ('READ', 'LINK_ASSET', 'SL_GET_STRING', 'INIT_STREAMS', 'PUSH_STREAM', 'POP_STREAM', 'LOAD_STREAM',
+                  'ALLOC_STREAM_POS_8', 'LOAD_SCRIPT_STRING_LIST', 'LOAD_XASSET', 'CREATE_TEXTURE', 'FIND_ASSET',
+                  'GET_ASSET_NAME', 'GET_ASSET_SIZE', 'G_ASSET_LIST', 'G_SCRIPT_STRING_LIST', 'G_VAR_XASSET',
+                  'G_BLOCK_POS', 'G_STREAM_POS', 'G_STREAM_BLOCK', 'ASSET_LIST', 'SIZE_HANDLERS', 'NAME_HANDLERS')
+
+
+def build_of(exe_bytes):
+    """The target.toml build whose exe has these bytes (None for any other file)."""
+    import hashlib
+    import tomllib
+    from pathlib import Path
+    digest = hashlib.sha256(exe_bytes).hexdigest()
+    cfg = tomllib.loads((Path(__file__).resolve().parents[3] / 'target.toml').read_text())
+    return next((b['id'] for b in cfg['build'] if b.get('exe', {}).get('sha256') == digest), None)
+
+
+def for_build(build='iw5mp_ship'):
+    """This module's names for a build: multiplayer's as written above; another build's addresses through its
+    pairing with multiplayer (analysis/<build>/match/parallel.tsv), its translated set from its own target.toml
+    commit_signatures (the loader range first, then the functions outside it, which there are the same ones paired
+    plus any the build adds). An address the pairing lacks is an error, never a guess."""
+    import csv
+    import tomllib
+    from pathlib import Path
+    from types import SimpleNamespace
+    g = {k: v for k, v in globals().items() if k.isupper()}
+    if build == 'iw5mp_ship':
+        return SimpleNamespace(BUILD=build, **g)
+    if build not in BUILDS:
+        raise ValueError(f'{build}: no stand-ins (stand_ins.BUILDS)')
+    root = Path(__file__).resolve().parents[3]
+    pairs = {}
+    with open(root / 'analysis' / build / 'match' / 'parallel.tsv') as f:
+        for r in csv.DictReader(f, delimiter='\t'):
+            pairs[int(r['a'], 16)] = int(r['b'], 16)
+
+    def m(a):
+        if a not in pairs:
+            raise KeyError(f'{a:X} has no pair in analysis/{build}/match/parallel.tsv')
+        return pairs[a]
+    for k in _ADDRESS_NAMES:
+        g[k] = m(g[k])
+    g['SKIPPED'] = {m(a): why for a, why in SKIPPED.items()}
+    g['DVARS'] = {m(a): v for a, v in DVARS.items()}
+    cfg = next(b for b in tomllib.loads((root / 'target.toml').read_text())['build'] if b['id'] == build)
+    ranges = [(int(r['start'], 16), int(r['end'], 16)) for r in cfg['commit_signatures']]
+    g['TRANSLATED_RANGES'] = ranges[:1]
+    g['TRANSLATED_OUTSIDE'] = {a for a, _ in ranges[1:]}
+    missing = {m(a) for a in TRANSLATED_OUTSIDE} - g['TRANSLATED_OUTSIDE']
+    if missing:
+        raise ValueError(f'{build}: commit_signatures lacks {sorted(missing)}')
+    return SimpleNamespace(BUILD=build, **g)

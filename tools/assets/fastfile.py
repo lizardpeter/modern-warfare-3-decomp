@@ -15,6 +15,11 @@ docs/assets/zones.md has the format and the Store code each rule comes from. In 
 The data pieces, concatenated, are one zlib stream; inflated, it is the zone: an XFile header (0x2C bytes: the size
 of what follows, the external size and the nine block sizes), then the XAssetList and the assets.
 
+Single player (iw5sp_ship) ships every zone unsigned. Its DB_LoadXFile (14008E700) takes both magics, as
+multiplayer's does, and passes `magic != IWffu100` to 14008E9C0, which clears the inflater's not-ready latch
+(1404F89F0, -1 in the image) and calls 14008E500 with it: for an unsigned zone that is inflateInit on the bytes
+after the 0x15-byte header, with no hash blocks: the whole rest of the file is the zlib stream.
+
 Usage:  fastfile.py ZONE.ff [OUT.bin]    prints the header and XFile, and writes the zone data to OUT.bin if given
 """
 import hashlib
@@ -43,22 +48,23 @@ class FastFileError(ValueError):
     pass
 
 
-def read_header(raw: bytes) -> dict:
-    """Check the 0x15-byte header (DB_LoadXFile 1400F4F30)."""
+def read_header(raw: bytes, build: str = "iw5mp_ship") -> dict:
+    """Check the 0x15-byte header (DB_LoadXFile 1400F4F30; single player's 14008E700)."""
     if len(raw) < HEADER_SIZE:
         raise FastFileError("file shorter than the 0x15-byte header")
     magic = raw[:8]
     version, allow, filetime = struct.unpack_from("<IBQ", raw, 8)
-    if magic == MAGIC_UNSIGNED:
-        raise FastFileError("IWffu100: the Store build refuses unsigned fastfiles ('file not supported')")
-    if magic != MAGIC:
+    if magic == MAGIC_UNSIGNED and build != "iw5sp_ship":
+        raise FastFileError("IWffu100: the Store multiplayer build refuses unsigned fastfiles (1400F5230: 'file not supported')")
+    if magic not in (MAGIC, MAGIC_UNSIGNED):
         raise FastFileError(f"not an IW5 fastfile: magic {magic!r}")
     if version != VERSION:
         swapped = struct.unpack(">I", struct.pack("<I", version))[0]
         if swapped == VERSION:
             raise FastFileError("version 1 in big-endian order: a console fastfile")
         raise FastFileError(f"version {version}, expected {VERSION}")
-    return {"magic": magic.decode(), "version": version, "allowOnlineUpdate": allow, "filetime": filetime}
+    return {"magic": magic.decode(), "version": version, "allowOnlineUpdate": allow, "filetime": filetime,
+            "signed": magic == MAGIC}
 
 
 def read_signed_header(block: bytes, zone_name: str | None = None) -> dict:
@@ -103,16 +109,24 @@ def parse_xfile(data: bytes) -> dict:
     return {"size": size, "externalSize": external_size, "blockSize": blocks}
 
 
-def read_zone(raw: bytes, zone_name: str | None = None) -> tuple[dict, bytes]:
-    """Read a whole fastfile; returns (header, zone data) after checking every hash and the XFile size."""
-    header = read_header(raw)
-    header["signed"] = read_signed_header(raw[HEADER_SIZE:HEADER_SIZE + PIECE], zone_name)
+def read_zone(raw: bytes, zone_name: str | None = None, build: str = "iw5mp_ship") -> tuple[dict, bytes]:
+    """Read a whole fastfile as `build` reads it; returns (header, zone data) after checking every hash (a signed
+    zone) and the XFile size."""
+    header = read_header(raw, build)
     inflater = zlib.decompressobj()
-    out = []
-    for piece in iter_pieces(raw, header["signed"]["masterHashes"]):
-        if inflater.eof:
-            break
-        out.append(inflater.decompress(piece))
+    if header["signed"]:
+        if build != "iw5mp_ship":
+            raise FastFileError(f"a signed zone: {build}'s signed-block layer is not checked (its zones are unsigned)")
+        header["signed"] = read_signed_header(raw[HEADER_SIZE:HEADER_SIZE + PIECE], zone_name)
+        out = []
+        for piece in iter_pieces(raw, header["signed"]["masterHashes"]):
+            if inflater.eof:
+                break
+            out.append(inflater.decompress(piece))
+    else:
+        out = [inflater.decompress(raw[HEADER_SIZE:])]
+        if inflater.unused_data:
+            raise FastFileError(f"{len(inflater.unused_data)} bytes after the zlib stream")
     if not inflater.eof:
         raise FastFileError("zlib stream does not end")
     data = b"".join(out)
@@ -129,9 +143,11 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     with open(argv[1], "rb") as f:
-        header, data = read_zone(f.read())
+        raw = f.read()
+    header, data = read_zone(raw, build="iw5sp_ship" if raw[:8] == MAGIC_UNSIGNED else "iw5mp_ship")
     xfile = parse_xfile(data)
-    print(f"{argv[1]}: zone {header['signed']['name']!r}, {len(data)} bytes of zone data")
+    name = header["signed"]["name"] if header["signed"] else "(unsigned: no name)"
+    print(f"{argv[1]}: zone {name!r}, {len(data)} bytes of zone data")
     print(f"  XFile size {xfile['size']}, externalSize {xfile['externalSize']}, blockSize {xfile['blockSize']}")
     if len(argv) == 3:
         with open(argv[2], "wb") as out:

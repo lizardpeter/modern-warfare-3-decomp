@@ -92,6 +92,15 @@ jobs:
         run: |
           python3 tools/fetch_originals.py iw5mp_ship /tmp/originals --only exe
           python3 tests/assets/test_zones.py /tmp/originals/iw5mp_ship.exe /tmp/zones
+      - name: Single player's own loaders read its unsigned zones to their end (docs/assets/single-player.md)
+        run: |
+          python3 tools/fetch_originals.py iw5sp_ship /tmp/originals --only exe
+          python3 tests/assets/test_zones.py /tmp/originals/iw5sp_ship.exe /tmp/zones_sp
+      - name: Single player's zone loaders pair with multiplayer's, and analysis/iw5sp_ship/match/parallel.tsv is up to date
+        run: |
+          pip install -q capstone
+          python3 tools/assets/loaders/pair_builds.py /tmp/originals/iw5mp_ship.exe /tmp/originals/iw5sp_ship.exe
+          git diff --exit-code analysis/iw5sp_ship/match/parallel.tsv
       - name: The translated loaders leave memory as the exe's do (docs/assets/loader-translation.md)
         run: python3 tests/assets/test_translation.py /tmp/originals/iw5mp_ship.exe /tmp/zones
       - name: Build the Rust reader
