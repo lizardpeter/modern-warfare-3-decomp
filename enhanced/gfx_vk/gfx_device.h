@@ -169,6 +169,10 @@ public:
 	void End();
 
 	void SetRenderTargets(u32 colorCount, GfxVkImage *const *color, GfxVkImage *depth);
+	// Draws convert colour to sRGB as it is stored, and back before they blend with it (D3DRS_SRGBWRITEENABLE), in the
+	// targets that have an sRGB form (GfxVkImage::srgbTargetView). A change ends the render pass, so a draw that doesn't
+	// blend had better have its shader convert (GfxVkPixelVariant::srgbWrite): GfxVkD3d9_SrgbThroughTarget.
+	void SetSrgbWrite(bool enable);
 	void ClearColor(GfxVkImage *image, const float *rgba);
 	void ClearDepthStencil(GfxVkImage *image, bool clearDepth, float depth, bool clearStencil, u8 stencil);
 	void SetViewport(const int *rect, float minDepth, float maxDepth);
@@ -226,6 +230,7 @@ private:
 	GfxVkPixelVariant pixelVariant;
 	u32 depthTextures;             // the pixel shader's s0-s15 that have a depth format bound
 	bool wholePixelCenters;
+	bool srgbWrite;
 	VkPrimitiveTopology topology;
 	const GfxVkPipeline *pipeline;
 	VkPipeline boundPipeline;

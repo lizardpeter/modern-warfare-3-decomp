@@ -134,7 +134,7 @@ static const T *CreateState(const T *description)
 	T *state = (T *)GfxVkPlatform_Alloc(sizeof(T));
 	if (!state)
 		return nullptr;
-	*state = *description;
+	memcpy(state, description, sizeof(T));  // padding too: d3d9_state.cpp compares them as bytes
 	state->id = NextId();
 	return state;
 }

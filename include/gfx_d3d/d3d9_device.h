@@ -8,23 +8,14 @@
 
 #include <windows.h>  // RECT
 
+#include "gfx_d3d/d3d9_vertex_element.h"
+
 struct IDirect3DDevice9;
 
 struct IDirect3DVertexBuffer9;
 struct IDirect3DQuery9;
 struct IDirect3DIndexBuffer9;
 struct IDirect3DSurface9;
-
-struct D3DVERTEXELEMENT9
-{
-	unsigned short Stream;
-	unsigned short Offset;
-	unsigned char Type;
-	unsigned char Method;
-	unsigned char Usage;
-	unsigned char UsageIndex;
-};
-static_assert(sizeof(D3DVERTEXELEMENT9) == 8, "D3DVERTEXELEMENT9");
 
 struct D3DGAMMARAMP
 {

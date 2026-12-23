@@ -39,6 +39,20 @@ void GfxDevice::SetRenderTargets(u32 count, GfxVkImage *const *images, GfxVkImag
 	imagesDirty = true;    // a target may be bound as a texture
 }
 
+void GfxDevice::SetSrgbWrite(bool enable)
+{
+	if (srgbWrite == enable)
+		return;
+	srgbWrite = enable;
+	for (u32 i = 0; i < colorCount; i++)
+	{
+		if (!color[i]->srgbTargetView)
+			continue;
+		EndRendering();
+		pipelineDirty = true;  // the target's format is part of the pipeline
+	}
+}
+
 void GfxDevice::EndRendering()
 {
 	if (rendering)
@@ -59,7 +73,7 @@ bool GfxDevice::BeginRendering()
 		GfxVkImage_Transition(cmd, color[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
 		memset(&colorInfo[i], 0, sizeof(colorInfo[i]));
 		colorInfo[i].sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-		colorInfo[i].imageView = color[i]->view;
+		colorInfo[i].imageView = srgbWrite && color[i]->srgbTargetView ? color[i]->srgbTargetView : color[i]->view;
 		colorInfo[i].imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 		colorInfo[i].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
 		colorInfo[i].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -540,7 +554,7 @@ bool GfxDevice::FlushDraw()
 		key.patchControlPoints = shaders[GFXVK_HS] ? shaders[GFXVK_HS]->patchControlPoints : 0;
 		key.colorCount = colorCount;
 		for (u32 i = 0; i < colorCount; i++)
-			key.colorFormats[i] = color[i]->format;
+			key.colorFormats[i] = srgbWrite && color[i]->srgbTargetView ? color[i]->srgbTargetFormat : color[i]->format;
 		key.depthFormat = depth ? depth->format : VK_FORMAT_UNDEFINED;
 		key.samples = colorCount ? color[0]->samples : depth ? depth->samples : VK_SAMPLE_COUNT_1_BIT;
 		// only what this pixel shader can tell apart: states it ignores must not build another pipeline

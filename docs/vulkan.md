@@ -105,8 +105,26 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    view drawing under `RB_Draw3DInternal`), which the tests above replace with logging fakes. A match here means the
    same device calls with the same values; none of it has run on a real GPU yet.
 2. **The shader converter** (done, docs/shaders.md), tested on a software driver; not yet on a real GPU.
-3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
-   format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and
-   screenshot paths. Switched in as a whole behind a setting, with D3D9 kept until Vulkan matches it.
+3. **The Vulkan back end** in `enhanced/`, on the device layer above. Switched in as a whole behind a setting, with D3D9
+   kept until Vulkan matches it. Nothing in the game calls it yet.
+
+   **The state** (done): `enhanced/gfx_vk/d3d9_state.cpp` turns what the engine keeps into what `GfxDevice` takes: the two
+   state words into blend, depth-stencil and rasterizer objects, the sampler words into samplers, Direct3D's format
+   numbers into formats and component swizzles, vertex declarations into layouts. Three things found on the way:
+
+   - A state word alone doesn't say whether blending is on: `R_ChangeState_0` keeps the last blend's fields when it is
+     switched off, and only the reference word still tells (`GfxVkD3d9_ReadStateBits`).
+   - Materials do blend into sRGB targets (38 of the 127 pairs of state words in the common, menu, patch and Seatown
+     zones), which converts what is there before blending. Those draws go through an sRGB view of the target; the others
+     convert in their shader, which leaves the render pass alone.
+   - Luminance textures with sRGB reads have no Vulkan format every GPU samples; they will be made A8R8G8B8 when loaded.
+
+   Tested two ways: `tests/vulkan/test_state.cpp` draws with the states and compares the pixels with a model of Direct3D
+   9 (blending, depth, stencil and culling, depth bias, 17 texture formats and sRGB forms, samplers, vertex elements);
+   `tests/enhanced/test_vulkan_state.py` runs 500 state changes through the original's code on a fake device and compares
+   what the device then holds.
+
+   **Next:** textures and buffers made from the engine's (`GfxImage`, the zones' buffers), the constants and shaders per
+   draw, render targets and clears, then queries, MSAA resolves, the video and screenshot paths.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
    flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).

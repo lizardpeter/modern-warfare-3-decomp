@@ -56,24 +56,28 @@ static VkImageAspectFlags AspectOf(VkFormat format)
 	}
 }
 
-VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 firstMip, u32 mipCount,
-	u32 firstLayer, u32 layerCount)
+static VkImageView CreateView(const GfxVkImage *image, VkImageViewType type, VkFormat format,
+	VkComponentMapping components, const VkImageSubresourceRange *range)
 {
 	VkImageViewCreateInfo info = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
 	info.image = image->image;
 	info.viewType = type;
-	info.format = image->format;
-	// a view shaders sample reads depth only; attachments use both aspects through the image's own view
-	info.subresourceRange.aspectMask = image->aspect;
-	info.subresourceRange.baseMipLevel = firstMip;
-	info.subresourceRange.levelCount = mipCount;
-	info.subresourceRange.baseArrayLayer = firstLayer;
-	info.subresourceRange.layerCount = layerCount;
+	info.format = format;
+	info.components = components;
+	info.subresourceRange = *range;
 	VkImageView view = VK_NULL_HANDLE;
 	VkResult result = vk.CreateImageView(gfxVk.device, &info, nullptr, &view);
 	if (result != VK_SUCCESS)
 		GfxVk_SetError("vkCreateImageView", result);
 	return view;
+}
+
+VkImageView GfxVkImage_CreateView(GfxVkImage *image, VkImageViewType type, u32 firstMip, u32 mipCount,
+	u32 firstLayer, u32 layerCount)
+{
+	// attachments use both aspects of a depth-stencil image
+	const VkImageSubresourceRange range = {image->aspect, firstMip, mipCount, firstLayer, layerCount};
+	return CreateView(image, type, image->format, {}, &range);
 }
 
 bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
@@ -95,6 +99,9 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
 	if (parms->cube)
 		info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
+	const VkFormat textureFormat = parms->textureFormat ? parms->textureFormat : parms->format;
+	if (textureFormat != parms->format || parms->srgbTargetFormat)
+		info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
 	VkResult result = vk.CreateImage(gfxVk.device, &info, nullptr, &image->image);
 	if (result != VK_SUCCESS)
 	{
@@ -128,7 +135,26 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 		: parms->cube ? (parms->arrayLayers > 6 ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_CUBE)
 		: parms->arrayLayers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
 	image->view = GfxVkImage_CreateView(image, type, 0, parms->mipLevels, 0, parms->arrayLayers);
-	return image->view != VK_NULL_HANDLE;
+	image->textureView = image->view;
+	const VkComponentMapping *map = &parms->components;
+	const bool mapped = map->r || map->g || map->b || map->a;
+	// a shader reads one aspect: of a depth-stencil image, the depth
+	const bool twoAspects = image->aspect == (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
+	if (image->view && parms->usage & VK_IMAGE_USAGE_SAMPLED_BIT && (mapped || twoAspects || textureFormat != parms->format))
+	{
+		const VkImageSubresourceRange range = {twoAspects ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : image->aspect,
+			0, parms->mipLevels, 0, parms->arrayLayers};
+		image->textureView = CreateView(image, type, textureFormat, *map, &range);
+	}
+	if (image->view && parms->srgbTargetFormat)
+	{
+		const VkImageSubresourceRange range = {image->aspect, 0, 1, 0, 1};
+		image->srgbTargetFormat = parms->srgbTargetFormat;
+		image->srgbTargetView = CreateView(image, VK_IMAGE_VIEW_TYPE_2D, parms->srgbTargetFormat, {}, &range);
+		if (!image->srgbTargetView)
+			return false;
+	}
+	return image->view && image->textureView;
 }
 
 // What the GPU may be doing with an image in a layout: the pipeline stages and the kinds of access. A transition

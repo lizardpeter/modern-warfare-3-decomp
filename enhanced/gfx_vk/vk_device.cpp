@@ -296,6 +296,10 @@ static void DestroyRetired(GfxVkFrame *frame)
 		GfxVkRetired *item = &frame->retired[i];
 		if (item->view)
 			vk.DestroyImageView(gfxVk.device, item->view, nullptr);
+		if (item->textureView)
+			vk.DestroyImageView(gfxVk.device, item->textureView, nullptr);
+		if (item->srgbTargetView)
+			vk.DestroyImageView(gfxVk.device, item->srgbTargetView, nullptr);
 		if (item->buffer)
 			vk.DestroyBuffer(gfxVk.device, item->buffer, nullptr);
 		if (item->image)
@@ -322,6 +326,9 @@ void GfxVkImage_Destroy(GfxVkImage *image)
 		return;
 	GfxVkRetired item = {};
 	item.view = image->view;
+	if (image->textureView != image->view)
+		item.textureView = image->textureView;
+	item.srgbTargetView = image->srgbTargetView;
 	if (image->ownsImage)
 	{
 		item.image = image->image;
@@ -463,6 +470,11 @@ static bool CreateDevice(bool withSwapChain)
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
 	// all three are required of a Vulkan 1.3 driver; the last is Direct3D's texkill (sm3_spirv.cpp)
+	// Vertices keep small vectors as four bytes read as 0 to 255 (D3DDECLTYPE_UBYTE4)
+	VkFormatProperties bytes;
+	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, VK_FORMAT_R8G8B8A8_USCALED, &bytes);
+	if (!(bytes.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT))
+		return Fail("the GPU doesn't read four-byte vertex elements as floats");
 	if (!has13.dynamicRendering || !has13.synchronization2 || !has13.shaderDemoteToHelperInvocation)
 		return Fail("the GPU lacks dynamic rendering, synchronization2 or demotion to helper invocations");
 	VkPhysicalDeviceVulkan12Properties properties12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES};
@@ -703,6 +715,15 @@ static bool CreateSwapChain(const GfxVkInitParms *parms)
 	}
 	gfxVk.hasSwapChain = true;
 	return GfxVk_ResizeSwapChain(parms->width, parms->height, parms->vsync);
+}
+
+bool GfxVk_DepthFormatSupported(VkFormat format)
+{
+	const VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT
+		| VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+	VkFormatProperties properties;
+	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, format, &properties);
+	return (properties.optimalTilingFeatures & needed) == needed;
 }
 
 GfxVkImage *GfxVk_BackBuffer()

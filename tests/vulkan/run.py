@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build and run the tests of the enhanced build's Vulkan layer (enhanced/gfx_vk) on this machine's Vulkan: the device
-layer (test_device.cpp) and the Direct3D 9 shader converter (test_shaders.cpp, docs/shaders.md).
+layer (test_device.cpp), Direct3D 9's states, formats, samplers and vertices as Vulkan's (test_state.cpp) and the
+Direct3D 9 shader converter (test_shaders.cpp, docs/shaders.md).
 
-    python3 tests/vulkan/run.py [--no-validation] [--shaders FILE] [--only device|unit|malformed|zone]
+    python3 tests/vulkan/run.py [--no-validation] [--shaders FILE] [--only device|state|unit|malformed|zone]
 
 Needs clang++, glslangValidator (for the tests' own GLSL shaders: the game's are converted from its bytecode, never
 compiled from GLSL), spirv-val and a Vulkan 1.3 driver; CI uses Mesa's software driver (lavapipe). The renderer sources
@@ -24,8 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "build" / "vulkan-tests"
-SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "sm3_spirv.cpp"]
-TESTS = {"test_device": ["test_device.cpp"], "test_shaders": ["test_shaders.cpp", "sm3_asm.cpp", "sm3_interp.cpp"]}
+SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "sm3_spirv.cpp", "d3d9_state.cpp"]
+TESTS = {"test_device": ["test_device.cpp"], "test_state": ["test_state.cpp", "sm3_asm.cpp"],
+         "test_shaders": ["test_shaders.cpp", "sm3_asm.cpp", "sm3_interp.cpp"]}
 VARIANTS = {"capture_size.geom": ("capture.geom", ["-DPOINT_SIZE"])}  # a shader compiled a second way
 
 
@@ -93,7 +95,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--no-validation", action="store_true")
     ap.add_argument("--shaders", type=Path, default=ROOT / "build" / "shaders" / "shaders.bin")
-    ap.add_argument("--only", choices=["device", "unit", "malformed", "zone"])
+    ap.add_argument("--only", choices=["device", "state", "unit", "malformed", "zone"])
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     build()
@@ -107,6 +109,8 @@ def main():
     if args.only in (None, "device"):
         ok &= run("test_device", "offscreen")
         ok &= run("test_device", "swapchain")
+    if args.only in (None, "state"):
+        ok &= run("test_state", "all")
     if args.only in (None, "malformed"):
         ok &= run("test_shaders", "malformed", spirv=OUT / "spirv")
     if args.only in (None, "unit"):

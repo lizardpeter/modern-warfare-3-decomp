@@ -47,7 +47,10 @@ struct GfxVkBuffer
 struct GfxVkImage
 {
 	VkImage image;
-	VkImageView view;              // the whole image, as shaders sample it
+	VkImageView view;              // the whole image, as it is: what a render pass draws to
+	VkImageView textureView;       // as shaders sample it (GfxVkImageParms); the same view when nothing sets them apart
+	VkImageView srgbTargetView;    // the image as an sRGB colour target (GfxVkImageParms), or null
+	VkFormat srgbTargetFormat;
 	VkFormat format;
 	VkExtent3D extent;
 	u32 mipLevels;
@@ -69,6 +72,11 @@ struct GfxVkImageParms
 	VkImageUsageFlags usage;
 	bool cube;
 	bool volume;                   // a 3D image even of depth 1
+	// Shaders read it through these: another format of the same size (sRGB), and which component comes from where.
+	VkFormat textureFormat;        // UNDEFINED: format
+	VkComponentMapping components;
+	// A colour target drawn to through this sRGB format too, when GfxDevice::SetSrgbWrite asks. UNDEFINED: never.
+	VkFormat srgbTargetFormat;
 };
 
 // What a shader slot holds: an image, or a range of a buffer (the engine's GfxTexture and GfxBuffer each carry one).
@@ -106,7 +114,7 @@ struct GfxVkRetired
 {
 	VkBuffer buffer;
 	VkImage image;
-	VkImageView view;
+	VkImageView view, textureView, srgbTargetView;
 	GfxVkAllocation allocation;
 };
 
@@ -190,3 +198,4 @@ bool GfxVk_EndFrame();
 bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync);
 GfxVkImage *GfxVk_BackBuffer();
 void GfxVk_SetError(const char *what, int result);
+bool GfxVk_DepthFormatSupported(VkFormat format);  // as a depth target that shaders can sample
