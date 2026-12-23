@@ -302,7 +302,7 @@ void R_SetSampler(GfxCmdBufContext context, unsigned int samplerIndex, unsigned 
 		IDirect3DDevice9 *device = state->prim.device;
 		device->lpVtbl->SetTexture(device, vertexSampler ? index + 0x101 : index, image->texture);
 	}
-	unsigned int srgb = (image->useSrgbReads & 1) << 26;
+	unsigned int srgb = (image->flags & 1) << 26;
 	if (state->samplerState[arrayIndex] == samplerState
 		&& (state->decodedSamplerState[arrayIndex] & 0x4000000) == srgb)
 		return;

@@ -138,3 +138,8 @@ iw5mp_ship	1401DAE20	matches	src/gfx_d3d/r_image.cpp	Image_Create1DTexture_PC
 iw5mp_ship	1401DAF50	matches	src/gfx_d3d/r_image.cpp	Image_Create2DTexture_PC
 iw5mp_ship	1401DB1E0	matches	src/gfx_d3d/r_image.cpp	Image_CreateCubeTexture_PC
 iw5mp_ship	1401F5C50	matches	src/gfx_d3d/r_rendertarget.cpp	R_InitFullscreenRenderTargetImage
+iw5mp_ship	1402023E0	matches	src/gfx_d3d/r_state_vertex.cpp	Load_BuildVertexDecl
+iw5mp_ship	140202610	matches	src/gfx_d3d/r_state_vertex.cpp	sub_140202610 (vertex declarations, zone loader)
+iw5mp_ship	1401DB500	matches	src/gfx_d3d/r_image.cpp	Load_Texture
+iw5mp_ship	1401DC070	matches	src/gfx_d3d/r_image.cpp	Image_CountMipmaps
+iw5mp_ship	1401DC0A0	matches	src/gfx_d3d/r_image.cpp	Image_SourceBytesPerSlice

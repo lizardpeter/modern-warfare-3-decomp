@@ -79,3 +79,62 @@ CASES = [
         for usage in (0, 1, 2) for ms in (0, 4) for shared in (0, 1) for scene in (0, 1)
         for result in (0, 0x8876086C)]},
 ]
+
+
+# Load_Texture (1401DB500), Image_CountMipmaps (1401DC070) and Image_SourceBytesPerSlice (1401DC0A0). The image and
+# its load definition are in OBJECTS; the upload, the file read and the external data count are logging fakes.
+LOAD_DEF = D.OBJECTS + 0x2000
+
+
+def fake_upload(mu):
+    regs = [mu.reg_read(r) for r in (X.UC_X86_REG_RCX, X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)]
+    source = struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 0x28, 8)))[0]
+    D.log_line(mu, f"Image_UploadData {regs[0]:#x} " + " ".join(f"{r & 0xFFFFFFFF:#x}" for r in regs[1:]) + f" {source:#x}")
+
+
+def fake_load_file(mu):
+    size = struct.unpack("<2i", bytes(mu.mem_read(IMAGE + 0x10, 8)))
+    D.log_line(mu, f"Image_LoadFromFile {mu.reg_read(X.UC_X86_REG_RCX):#x} {size}")
+    return mu.mem_read(LOAD_DEF + 0x200, 1)[0]
+
+
+LOAD_FAKES = dict(FAKES, Image_UploadData=fake_upload, Image_LoadFromFile=fake_load_file,
+                  Image_CubemapFace=lambda mu: mu.reg_read(X.UC_X86_REG_RCX) & 0xFFFFFFFF ^ 0x40,
+                  DB_LoadedExternalData=lambda mu: D.log_line(
+                      mu, f"DB_LoadedExternalData {mu.reg_read(X.UC_X86_REG_RCX) & 0xFFFFFFFF:#x}"))
+
+
+def load_world(size, map_type=3, category=3, flags=0, load_flags=0, levels=1, fmt=0x31545844, pixels=1, load=1,
+               picmip=0, result=0, mip_cubes=1, file_loads=1):
+    def run(w):
+        world(result, mip_cubes)(w)
+        w.write(LOAD_DEF + 0x200, bytes([file_loads]))
+        w.write(0x14442ECA0, struct.pack("<Q", w.alloc(bytes(0x10) + bytes([load]) + bytes(0x40))))
+        w.write(0x14442EC00, struct.pack("<Q", w.alloc(bytes(0x10) + struct.pack("<i", picmip) + bytes(0x40))))
+        w.write(IMAGE, struct.pack("<QBBBBIii3HxxQ", 0xDEAD, map_type, 0, category, flags, 0, 0x5000, 0x6000, *size,
+                                   w.alloc(b"~img-test\0")))
+        w.write(LOAD_DEF, struct.pack("<B3xiii", levels, load_flags, fmt, pixels) + bytes(16))
+        w.write(LOAD_DEF + 0x100, struct.pack("<Q", LOAD_DEF))
+    return run
+
+
+SIZES = [(1, 1, 1), (4, 4, 1), (256, 128, 1), (5, 300, 1), (2048, 2048, 1), (32, 16, 8), (1, 2, 64)]
+FMTS = [0x15, 0x16, 0x1C, 0x32, 0x33, 0x4B, 0x50, 0x70, 0x72, 0x74, 0x31545844, 0x33545844, 0x35545844, 0x32545844, 0x17]
+LOADS = [load_world(s, map_type=t, load_flags=f) for s in SIZES for t in (3, 4, 5, 2) for f in (0, 2)]
+LOADS += [load_world((64, 32, 4), map_type=t, fmt=f, flags=7) for t in (3, 4, 5) for f in FMTS]
+LOADS += [load_world((64, 32, 4), map_type=t, result=0x8876086C, mip_cubes=c, levels=7) for t in (3, 4, 5) for c in (0, 1)]
+LOADS += [load_world((64, 32, 1), load=0, pixels=p) for p in (0, 1)]
+LOADS += [load_world(s, category=5, pixels=0, picmip=p, flags=f, fmt=0x15) for s in SIZES for p in (0, 1, 3)
+          for f in (0, 5)]
+LOADS += [load_world((64, 32, 1), pixels=0, flags=f, file_loads=ok) for f in (0, 1, 4, 5) for ok in (0, 1)]
+
+CASES += [
+    {"name": "Load_Texture", "ret": "void", "builds": ["iw5mp_ship"], "fakes": LOAD_FAKES,
+     "inputs": [{"args": [LOAD_DEF + 0x100, IMAGE], "setup": s} for s in LOADS]},
+    {"name": "Image_CountMipmaps", "ret": "int", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [f, w, h, d]} for f in (0, 1, 2, 3) for w in (0, 1, 2, 3, 255, 256, 257, 65535)
+                for h in (1, 64, 4096) for d in (1, 9, 5000)]},
+    {"name": "Image_SourceBytesPerSlice", "ret": "uint", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [f, *s]} for f in FMTS + [0, 0x14, 0x75, 0x76, 0x31545845, 0x34545844, -1]
+                for s in SIZES + [(3, 5, 1), (0, 0, 0), (0xFFFF, 0xFFFF, 0xFFFF)]]},
+]

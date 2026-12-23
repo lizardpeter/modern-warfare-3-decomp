@@ -90,7 +90,9 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), creating the shaders
    (`Load_CreateMaterialPixelShader`, `Load_CreateMaterialVertexShader` and their per-asset forms, in
    `src/gfx_d3d/r_material.cpp`), textures (`Image_Create1DTexture_PC`, `Image_Create2DTexture_PC`,
-   `Image_CreateCubeTexture_PC`, in `src/gfx_d3d/r_image.cpp`) and fullscreen render targets
+   `Image_CreateCubeTexture_PC` and the zone loader's `Load_Texture`, in `src/gfx_d3d/r_image.cpp`), vertex
+   declarations (`Load_BuildVertexDecl`, `sub_140202610`, in `src/gfx_d3d/r_state_vertex.cpp`; the exe's
+   `s_streamSourceInfo` has every vertex layout, for Vulkan's vertex input state) and fullscreen render targets
    (`R_InitFullscreenRenderTargetImage`, in `src/gfx_d3d/r_rendertarget.cpp`), the frame's begin and end
    (`RB_BeginFrame`, `sub_1401DE540`, in `src/gfx_d3d/rb_backend.cpp`), the state reset (`R_InitCmdBufState`) and
    shader unbinding (`sub_1401B8160`, `sub_1401B8190`, `sub_1401B81C0`), buffer creation
@@ -115,7 +117,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    (`R_SetupPass`, `R_UpdateVertexDecl`, `R_SetupPassPerObjectArgs`) and the 2D batch draw that runs all of it
    (`RB_EndTessSurface`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams (`R_SetStreamsForBspSurface`);
    in `src/gfx_d3d/r_draw_staticmodel.cpp`, a static model surface's buffers (`sub_1401D6FE0`, with the PC's per-zone
-   vertex and index buffers from `src/database/db_registry.cpp`): 59 functions, 143 of the 214 call sites
+   vertex and index buffers from `src/database/db_registry.cpp`): 62 functions, 147 of the 214 call sites
    (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,

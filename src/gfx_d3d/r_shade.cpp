@@ -206,7 +206,7 @@ void R_SetVertexShader(GfxCmdBufState *state, const MaterialVertexShader *vertex
 static void R_WarmupDraw(GfxCmdBufState *state, const MaterialVertexDeclaration *decl, int vertDeclType)
 {
 	state->prim.vertDeclType = vertDeclType;
-	IDirect3DVertexDeclaration9 *vertexDecl = decl ? decl->vertexDecl[vertDeclType] : nullptr;
+	IDirect3DVertexDeclaration9 *vertexDecl = decl ? decl->routing.decl[vertDeclType] : nullptr;
 	if (state->prim.vertexDecl != vertexDecl)
 	{
 		state->prim.device->lpVtbl->SetVertexDeclaration(state->prim.device, vertexDecl);
@@ -278,7 +278,7 @@ unsigned int sub_1401BC4A0(const MaterialTechnique *technique, int techType)
 		const MaterialVertexDeclaration *decl = pass->vertexDecl;
 		if (vertDeclType)
 		{
-			if (decl->vertexDecl[vertDeclType])
+			if (decl->routing.decl[vertDeclType])
 			{
 				R_WarmupDraw(state, decl, vertDeclType);
 				drawn += 1;
@@ -289,7 +289,7 @@ unsigned int sub_1401BC4A0(const MaterialTechnique *technique, int techType)
 			static const int s_types[4] = {0, 1, 2, 15};
 			for (int type : s_types)
 			{
-				if (pass->vertexDecl->vertexDecl[type])
+				if (pass->vertexDecl->routing.decl[type])
 				{
 					R_WarmupDraw(state, pass->vertexDecl, type);
 					drawn += 1;
@@ -435,14 +435,14 @@ void R_UpdateVertexDecl(GfxCmdBufState *state)
 	const MaterialPass *pass = state->pass;
 	const MaterialVertexDeclaration *decl = pass->vertexDecl;
 	const MaterialVertexShader *vertexShader = pass->vertexShader;
-	IDirect3DVertexDeclaration9 *vertexDecl = decl ? decl->vertexDecl[state->prim.vertDeclType] : nullptr;
+	IDirect3DVertexDeclaration9 *vertexDecl = decl ? decl->routing.decl[state->prim.vertDeclType] : nullptr;
 	if (state->prim.vertexDecl != vertexDecl)
 	{
 		state->prim.device->lpVtbl->SetVertexDeclaration(state->prim.device, vertexDecl);
 		state->prim.vertexDecl = vertexDecl;
 		decl = pass->vertexDecl;
 	}
-	if (!decl->vertexDecl[state->prim.vertDeclType])
+	if (!decl->routing.decl[state->prim.vertDeclType])
 		Com_Error(ERR_FATAL, "Vertex type %i doesn't have the information used by shader %s in material %s\n",
 			state->prim.vertDeclType, vertexShader->name, state->material->name);
 	if (state->vertexShader != vertexShader)

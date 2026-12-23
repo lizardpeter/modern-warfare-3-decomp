@@ -66,11 +66,26 @@ static_assert(__builtin_offsetof(Material, textureTable) == 0x68, "Material::tex
 static_assert(__builtin_offsetof(Material, stateBitsTable) == 0x78, "Material::stateBitsTable (Store)");
 
 struct IDirect3DVertexDeclaration9;
+struct MaterialStreamRouting
+{
+	unsigned char source;
+	unsigned char dest;
+};
+
+struct MaterialVertexStreamRouting
+{
+	MaterialStreamRouting data[16];
+	IDirect3DVertexDeclaration9 *decl[16];  // per vertex declaration type
+};
+
 struct MaterialVertexDeclaration
 {
-	char unknown0[0x30];
-	IDirect3DVertexDeclaration9 *vertexDecl[16];  // routing.decl, per vertex declaration type
+	const char *name;
+	unsigned char streamCount;
+	bool hasOptionalSource;
+	MaterialVertexStreamRouting routing;
 };
+static_assert(__builtin_offsetof(MaterialVertexDeclaration, routing.decl) == 0x30, "routing.decl (Store)");
 
 struct MaterialVertexShader;
 struct MaterialPixelShader;
@@ -219,8 +234,10 @@ struct GfxImage
 	unsigned char mapType;
 	unsigned char semantic;
 	unsigned char category;
-	bool useSrgbReads;
-	char unknownC[0x18 - 0xC];
+	unsigned char flags;  // 1: useSrgbReads, 4: delayLoadPixels
+	char unknownC[0x10 - 0xC];
+	int cardMemory;
+	int cardMemory2;
 	unsigned short width;
 	unsigned short height;
 	unsigned short depth;
@@ -228,7 +245,7 @@ struct GfxImage
 };
 static_assert(__builtin_offsetof(GfxImage, width) == 0x18, "GfxImage::width (Store)");
 static_assert(__builtin_offsetof(GfxImage, name) == 0x20, "GfxImage::name (Store)");
-static_assert(__builtin_offsetof(GfxImage, useSrgbReads) == 0xB, "GfxImage::useSrgbReads (Store)");
+static_assert(__builtin_offsetof(GfxImage, flags) == 0xB, "GfxImage::flags (Store)");
 
 // A shader's bytecode in its zone (GfxVertexShaderLoadDef and GfxPixelShaderLoadDef are alike).
 struct GfxShaderLoadDef

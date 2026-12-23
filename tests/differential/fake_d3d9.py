@@ -93,6 +93,12 @@ def _logger(m, name, arity, model):
             where = _arg(mu, index)
             parts[index] = "[" + (bytes(mu.mem_read(where, size)).hex() if where else "null") + "]"
             args = " ".join(parts)
+        if name == "CreateVertexDeclaration":  # the elements up to D3DDECL_END, not where they were (the stack)
+            elements, where = [], _arg(mu, 0)
+            while not elements or elements[-1][:4] != "ff00":
+                assert len(elements) < 65, "no D3DDECL_END"
+                elements.append(bytes(mu.mem_read(where + 8 * len(elements), 8)).hex())
+            args = "[" + " ".join(elements) + "] &out"
         if name == "DrawPrimitiveUP":  # (type, count, data, stride): the vertices, not where they were (often the stack)
             ptype, count, data, stride = (_arg(mu, i) & 0xFFFFFFFF if i != 2 else _arg(mu, i) for i in range(4))
             vertices = _vertex_count(ptype, count)

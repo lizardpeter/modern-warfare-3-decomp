@@ -15,6 +15,17 @@ struct IDirect3DQuery9;
 struct IDirect3DIndexBuffer9;
 struct IDirect3DSurface9;
 
+struct D3DVERTEXELEMENT9
+{
+	unsigned short Stream;
+	unsigned short Offset;
+	unsigned char Type;
+	unsigned char Method;
+	unsigned char Usage;
+	unsigned char UsageIndex;
+};
+static_assert(sizeof(D3DVERTEXELEMENT9) == 8, "D3DVERTEXELEMENT9");
+
 struct D3DVIEWPORT9
 {
 	unsigned int X;
@@ -54,7 +65,7 @@ struct IDirect3DDevice9Vtbl
 	void *SetGammaRamp;  // 21
 	void *GetGammaRamp;  // 22
 	long(__stdcall *CreateTexture)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int levels, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DBaseTexture9 **texture, void *sharedHandle);  // 23
-	void *CreateVolumeTexture;  // 24
+	long(__stdcall *CreateVolumeTexture)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int depth, unsigned int levels, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DBaseTexture9 **texture, void *sharedHandle);  // 24
 	long(__stdcall *CreateCubeTexture)(IDirect3DDevice9 *device, unsigned int edgeLength, unsigned int levels, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DBaseTexture9 **texture, void *sharedHandle);  // 25
 	long(__stdcall *CreateVertexBuffer)(IDirect3DDevice9 *device, unsigned int length, unsigned int usage, unsigned int fvf, unsigned int pool, IDirect3DVertexBuffer9 **vb, void *sharedHandle);  // 26
 	long(__stdcall *CreateIndexBuffer)(IDirect3DDevice9 *device, unsigned int length, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DIndexBuffer9 **ib, void *sharedHandle);  // 27
@@ -116,7 +127,7 @@ struct IDirect3DDevice9Vtbl
 	long(__stdcall *DrawPrimitiveUP)(IDirect3DDevice9 *device, unsigned int primitiveType, unsigned int primitiveCount, const void *vertexData, unsigned int vertexStride);  // 83
 	void *DrawIndexedPrimitiveUP;  // 84
 	void *ProcessVertices;  // 85
-	void *CreateVertexDeclaration;  // 86
+	long(__stdcall *CreateVertexDeclaration)(IDirect3DDevice9 *device, const D3DVERTEXELEMENT9 *elements, IDirect3DVertexDeclaration9 **decl);  // 86
 	long(__stdcall *SetVertexDeclaration)(IDirect3DDevice9 *device, IDirect3DVertexDeclaration9 *decl);  // 87
 	void *GetVertexDeclaration;  // 88
 	void *SetFVF;  // 89
@@ -166,8 +177,10 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateQuery) == 0x3B0, "I
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexShader) == 0x2D8, "IDirect3DDevice9::CreateVertexShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreatePixelShader) == 0x350, "IDirect3DDevice9::CreatePixelShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateTexture) == 0xB8, "IDirect3DDevice9::CreateTexture");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVolumeTexture) == 0xC0, "IDirect3DDevice9::CreateVolumeTexture");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateCubeTexture) == 0xC8, "IDirect3DDevice9::CreateCubeTexture");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateDepthStencilSurface) == 0xE8, "IDirect3DDevice9::CreateDepthStencilSurface");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexDeclaration) == 0x2B0, "IDirect3DDevice9::CreateVertexDeclaration");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderTarget) == 0x128, "IDirect3DDevice9::SetRenderTarget");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetDepthStencilSurface) == 0x138, "IDirect3DDevice9::SetDepthStencilSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetViewport) == 0x178, "IDirect3DDevice9::SetViewport");
