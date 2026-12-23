@@ -5,6 +5,7 @@
 #include "check.h"
 
 #include <pthread.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <string>
@@ -21,6 +22,11 @@ enum : u32 { A8R8G8B8 = 0x15, X8R8G8B8 = 0x16, A8 = 0x1C, L8 = 0x32, A8L8 = 0x33
 enum : u32 { NOOVERWRITE = 0x1000, DISCARD = 0x2000 };
 
 static u32 s_checks;
+#ifdef SYNCHRONIZATION  // test_resources_order.cpp
+static const bool s_synchronization = true;
+#else
+static const bool s_synchronization = false;
+#endif
 #define EXPECT(condition, ...) do { s_checks++; if (s_failures < 40) CHECK(condition, __VA_ARGS__); } while (0)
 
 static u32 s_random = 1;
@@ -121,7 +127,7 @@ struct Model
 	// Random texels in a box of blocks, given with padding between the rows and slices.
 	void Write(u32 face, u32 level, u32 bx, u32 by, u32 z, u32 bw, u32 bh, u32 d, bool toTexture = true)
 	{
-		const u32 pitch = bw * layout.bytes + Random(3) * 12, slice = pitch * bh + Random(2) * 20;
+		const u32 pitch = bw * layout.bytes + Random(3) * 12, slice = pitch * bh + (d > 1 ? 20 : 0);
 		std::vector<u8> data((size_t)slice * d);
 		for (u8 &byte : data)
 			byte = (u8)Random(256);
@@ -228,16 +234,19 @@ static void TestTexels()
 	u32 count = 0;
 	for (u32 format : formats)
 	{
+		if (s_synchronization && LayoutOf(format).block > 1)
+			continue;  // the layer takes the small levels of a compressed image for parts of each other
 		const VkTextureParms shapes[] = {Parms(format, 16, 8), Parms(format, 13, 7), Parms(format, 37, 1), Parms(format, 130, 66),
-			Parms(format, 9, 6, 5), Parms(format, 16, 16, 16), Parms(format, 10, 10), Parms(format, 32, 32)};
-		for (u32 shape = 0; shape < 8; shape++)
+			Parms(format, 5, 70), Parms(format, 9, 6, 5), Parms(format, 3, 5, 17), Parms(format, 16, 16, 16),
+			Parms(format, 10, 10), Parms(format, 32, 32)};
+		for (u32 shape = 0; shape < 10; shape++)
 		{
 			for (u32 way = 0; way < 4; way++)  // loaded; dynamic; locked; loaded in pieces
 			{
 				VkTextureParms parms = shapes[shape];
-				parms.cube = shape >= 6;
+				parms.cube = shape >= 8;
 				parms.srgbReads = (count++ & 1) != 0;
-				if (shape == 7)
+				if (shape == 9)
 					parms.levels = 2;
 				if (way == 1)
 				{
@@ -850,7 +859,10 @@ static void TestTargets()
 		Begin();
 		const float gray[4] = {0.5f, 0.5f, 0.5f, 0.5f};
 		if (target.usage == 1)
+		{
 			s_device.ClearColor(&texture->image, gray);
+			s_device.ClearColor(&texture->image, gray);  // with nothing drawn between
+		}
 		else
 			s_device.ClearDepthStencil(&texture->image, true, 0.25f, true, 3);
 		End(false);
@@ -908,6 +920,8 @@ static void TestTargets()
 int main()
 {
 	setvbuf(stdout, nullptr, _IOLBF, 0);
+	if (s_synchronization)
+		setenv("VK_LAYER_ENABLES", "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT", 1);
 	if (!StartVulkan())
 		return 1;
 	StartDrawing();
