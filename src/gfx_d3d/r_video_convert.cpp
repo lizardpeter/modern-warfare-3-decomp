@@ -123,3 +123,22 @@ void sub_14021BF30()
 	(*(IUnknownVtbl **)surface)->Release(surface);
 	R_InitCmdBufState(&gfxCmdBufState);
 }
+
+// Store 14021C6D0  (PC only)
+// Ends the conversion: its planes and everything sub_14021C3D0 made on the device go.
+void sub_14021C6D0()
+{
+	if (!data_1448D0E40.inited)
+		return;
+	sub_14043AD38(data_1448D0E40.planeY);
+	sub_14043AD38(data_1448D0E40.planeU);
+	sub_14043AD38(data_1448D0E40.planeV);
+	R_ReleaseAndClear(data_1448D0E40.target);
+	R_ReleaseAndClear(data_1448D0E40.source);
+	R_ReleaseAndClear(data_1448D0E40.readback);
+	R_ReleaseAndClear(data_1448D0E40.pixelShader);
+	R_ReleaseAndClear(data_1448D0E40.vertexShader);
+	R_ReleaseAndClear(data_1448D0E40.vertexBuffer);
+	R_ReleaseAndClear(data_1448D0E40.vertexDecl);
+	data_1448D0E40.inited = false;
+}

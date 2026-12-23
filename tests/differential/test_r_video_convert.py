@@ -69,3 +69,16 @@ CASES = [
                 for width, height in ((2, 2), (16, 8), (32, 18), (7, 6), (10, 5), (1, 1), (0, 4), (4, 0), (-2, 4), (4, -2))
                 for padding in (0, 64)]},
 ]
+
+
+# sub_14021C6D0 (14021C6D0): everything released once, or nothing was made.
+def end_world(inited):
+    def run(w):
+        convert_world(16, 8, 0, 1)(w)
+        w.write(STATE, bytes([inited]))
+    return run
+
+
+CASES += [{"name": "sub_14021C6D0", "ret": "void", "builds": ["iw5mp_ship"],
+           "fakes": {"sub_14043AD38": D.logged("operator delete", "q")},
+           "inputs": [{"args": [], "setup": end_world(i)} for i in (0, 1)]}]

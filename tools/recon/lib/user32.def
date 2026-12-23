@@ -7,3 +7,5 @@ RegisterRawInputDevices
 GetRawInputData
 GetMessageTime
 GetKeyState
+EnumDisplaySettingsA
+ChangeDisplaySettingsExA

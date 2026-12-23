@@ -197,6 +197,9 @@ void R_SyncGpu(WorkCallback workCallback)
 // - names stop (the list ends there) rather than run past dx.modeText; the rates' list holds all 256;
 // - the rates offered are those of the kept modes (the original also lists rates only sizes below 640x480 have).
 // The rest, the defaults included, is the original's. R_SetD3DPresentParameters reads the same table.
+//
+// With the Vulkan renderer there is no IDirect3D9 (dx.d3d9 stays null), and the modes come from Windows, where Direct3D gets
+// them: those of the monitor the window opens on (vid_xpos, vid_ypos: the original's choice of adapter, Store 1401DF000).
 
 typedef unsigned int(__stdcall *GetAdapterModeCountFn)(IDirect3D9 *, unsigned int adapter, unsigned int format);
 typedef long(__stdcall *EnumAdapterModesFn)(IDirect3D9 *, unsigned int adapter, unsigned int format,
@@ -204,6 +207,56 @@ typedef long(__stdcall *EnumAdapterModesFn)(IDirect3D9 *, unsigned int adapter, 
 typedef HMONITOR(__stdcall *GetAdapterMonitorFn)(IDirect3D9 *, unsigned int adapter);
 
 #define R_MODES_READ 4096
+
+// Windows' display modes. The declarations are Windows' own (wingdi.h, winuser.h), which the reconstruction doesn't have.
+struct R_MONITORINFOEXA
+{
+	MONITORINFO info;
+	char device[32];
+};
+struct R_DEVMODEA
+{
+	char unknown0[36];
+	unsigned short dmSize;
+	char unknown26[0x68 - 38];
+	unsigned int dmBitsPerPel;
+	unsigned int dmPelsWidth;
+	unsigned int dmPelsHeight;
+	unsigned int dmDisplayFlags;
+	unsigned int dmDisplayFrequency;
+	char unknown7C[156 - 0x7C];
+};
+static_assert(sizeof(R_DEVMODEA) == 156 && __builtin_offsetof(R_DEVMODEA, dmPelsWidth) == 108, "DEVMODEA");
+extern "C" __declspec(dllimport) HMONITOR __stdcall MonitorFromPoint(POINT point, DWORD flags);
+extern "C" __declspec(dllimport) BOOL __stdcall EnumDisplaySettingsA(const char *device, DWORD mode, R_DEVMODEA *out);
+
+static HMONITOR R_WindowsMonitor()
+{
+	const dvar_t *x = Dvar_FindMalleableVar("vid_xpos"), *y = Dvar_FindMalleableVar("vid_ypos");
+	const POINT point = {x ? x->current.integer : 0, y ? y->current.integer : 0};
+	return MonitorFromPoint(point, 1);  // MONITOR_DEFAULTTOPRIMARY
+}
+
+// The monitor's modes with 32 bits a pixel (what X8R8G8B8 is), into s_modesRead as Direct3D gives them; how many.
+static int R_WindowsModes(HMONITOR monitor, D3DDISPLAYMODE *modes, int max)
+{
+	R_MONITORINFOEXA info;
+	info.info.cbSize = sizeof(info);
+	const char *device = GetMonitorInfoA(monitor, &info.info) ? info.device : nullptr;  // null: the primary display
+	R_DEVMODEA mode;
+	__builtin_memset(&mode, 0, sizeof(mode));
+	mode.dmSize = sizeof(mode);
+	int count = 0;
+	for (DWORD i = 0; count < max && EnumDisplaySettingsA(device, i, &mode); ++i)
+	{
+		if (mode.dmBitsPerPel != 32)
+			continue;
+		// 0 and 1 stand for the hardware's default rate, which Direct3D reports as 0
+		const unsigned int rate = mode.dmDisplayFrequency > 1 ? mode.dmDisplayFrequency : 0;
+		modes[count++] = {mode.dmPelsWidth, mode.dmPelsHeight, rate, 0x16};
+	}
+	return count;
+}
 
 static D3DDISPLAYMODE s_modesRead[R_MODES_READ];
 
@@ -323,7 +376,8 @@ static const char *R_ModeName(int *used, int a, int b)
 void R_EnumDisplayModes(unsigned int adapterIndex)
 {
 	MONITORINFO info;
-	HMONITOR monitor = ((GetAdapterMonitorFn)R_D3D9Vtable(dx.d3d9)[15])(dx.d3d9, dx.adapterIndex);
+	HMONITOR monitor = dx.d3d9 ? ((GetAdapterMonitorFn)R_D3D9Vtable(dx.d3d9)[15])(dx.d3d9, dx.adapterIndex)
+	                           : R_WindowsMonitor();
 	info.cbSize = sizeof(info);
 	if (GetMonitorInfoA(monitor, &info))
 	{
@@ -339,12 +393,15 @@ void R_EnumDisplayModes(unsigned int adapterIndex)
 	}
 
 	// every usable mode, once
-	unsigned int reported = ((GetAdapterModeCountFn)R_D3D9Vtable(dx.d3d9)[6])(dx.d3d9, adapterIndex, 0x16);
+	unsigned int reported = dx.d3d9 ? ((GetAdapterModeCountFn)R_D3D9Vtable(dx.d3d9)[6])(dx.d3d9, adapterIndex, 0x16)
+	                                : R_WindowsModes(monitor, s_modesRead, R_MODES_READ);
 	int count = 0;
 	for (unsigned int modeIndex = 0; modeIndex < reported && count < R_MODES_READ; ++modeIndex)
 	{
 		D3DDISPLAYMODE mode;
-		if (((EnumAdapterModesFn)R_D3D9Vtable(dx.d3d9)[7])(dx.d3d9, adapterIndex, 0x16, modeIndex, &mode) < 0)
+		if (!dx.d3d9)
+			mode = s_modesRead[modeIndex];  // the ones kept go in their places from the front: never past this one
+		else if (((EnumAdapterModesFn)R_D3D9Vtable(dx.d3d9)[7])(dx.d3d9, adapterIndex, 0x16, modeIndex, &mode) < 0)
 			continue;
 		if (!mode.RefreshRate)
 			mode.RefreshRate = 60;

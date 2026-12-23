@@ -256,6 +256,14 @@ WINBASEAPI HANDLE WINAPI CreateEventA(void *lpEventAttributes, BOOL bManualReset
 WINBASEAPI BOOL WINAPI SetEvent(HANDLE hEvent);
 WINBASEAPI BOOL WINAPI ResetEvent(HANDLE hEvent);
 WINBASEAPI void WINAPI Sleep(DWORD dwMilliseconds);
+WINBASEAPI BOOL WINAPI ReleaseSemaphore(HANDLE hSemaphore, long lReleaseCount, long *lpPreviousCount);
+WINBASEAPI void *WINAPI LocalAlloc(unsigned int uFlags, size_t uBytes);
+WINBASEAPI void *WINAPI LocalFree(void *hMem);
+#define FORMAT_MESSAGE_ALLOCATE_BUFFER 0x00000100
+#define FORMAT_MESSAGE_IGNORE_INSERTS 0x00000200
+#define FORMAT_MESSAGE_FROM_SYSTEM 0x00001000
+WINBASEAPI DWORD WINAPI FormatMessageA(DWORD dwFlags, const void *lpSource, DWORD dwMessageId, DWORD dwLanguageId,
+	char *lpBuffer, DWORD nSize, void *Arguments);
 #define WAIT_OBJECT_0 0
 // an intrinsic (a locked XCHG)
 extern "C" void *_InterlockedExchangePointer(void *volatile *target, void *value);
@@ -439,6 +447,10 @@ typedef struct tagMONITORINFO
 #define SM_CYSCREEN 1
 WINUSERAPI int WINAPI GetSystemMetrics(int nIndex);
 WINUSERAPI BOOL WINAPI GetMonitorInfoA(HMONITOR hMonitor, LPMONITORINFO lpmi);
+#define MONITOR_DEFAULTTOPRIMARY 0x00000001
+WINUSERAPI HMONITOR WINAPI MonitorFromPoint(POINT pt, DWORD dwFlags);
+WINUSERAPI BOOL WINAPI IsWindow(HWND hWnd);
+WINUSERAPI BOOL WINAPI DestroyWindow(HWND hWnd);
 
 typedef struct _GUID
 {
@@ -511,6 +523,7 @@ WINBASEAPI BOOL WINAPI GlobalUnlock(HANDLE hMem);
 typedef struct HINSTANCE__ *HMODULE;
 typedef __INTPTR_TYPE__(WINAPI *FARPROC)(void);
 WINBASEAPI HMODULE WINAPI LoadLibraryA(const char *lpLibFileName);
+WINBASEAPI BOOL WINAPI FreeLibrary(HMODULE hLibModule);
 WINBASEAPI FARPROC WINAPI GetProcAddress(HMODULE hModule, const char *lpProcName);
 WINBASEAPI void WINAPI OutputDebugStringA(const char *lpOutputString);
 // Pointing the exe's functions at their Vulkan replacements (enhanced/gfx_vk/engine/install.cpp).

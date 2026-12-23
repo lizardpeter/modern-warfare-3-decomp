@@ -30,3 +30,5 @@ extern const unsigned int data_14049DEE0[];  // the pixel shader (ps_3_0): BT.60
 
 void sub_14021C3D0();
 void sub_14021BF30();
+void sub_14043AD38(void *memory);  // operator delete
+void sub_14021C6D0();

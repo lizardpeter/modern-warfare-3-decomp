@@ -113,8 +113,9 @@ def call_hooks_asm(pe):
 
 
 def check_targets(build, exe_path, pe, redirects):
-    """Each replaced exe function is at least PATCH_SIZE bytes (its .pdata entry) and no branch in the exe lands in
-    its first PATCH_SIZE bytes past the entry."""
+    """Each replaced exe function has room for PATCH_SIZE bytes and no branch in the exe lands in its first PATCH_SIZE
+    bytes past the entry. Its room is its code (its .pdata entry; a leaf function has none, and Ghidra's size counts) and
+    the int3 bytes the linker filled up to the next function with, which nothing runs."""
     import pefile
     pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXCEPTION"]])
     base = pe.OPTIONAL_HEADER.ImageBase
@@ -135,17 +136,28 @@ def check_targets(build, exe_path, pe, redirects):
             a = part_of[a]
         return a
 
+    leaves = {}
+    functions = ROOT / "analysis" / build / "functions.tsv"
+    if functions.exists():
+        for line in functions.read_text().splitlines()[1:]:
+            va_, size_ = line.split("\t")[:2]
+            leaves[int(va_, 16)] = int(size_)
+
     def extent(va):
         end = va + sizes.get(va, 0)
         while end in sizes and root(end) == va:
             end += sizes[end]
+        if end == va:
+            end += leaves.get(va, 0)
+        while va < end < va + PATCH_SIZE and end not in sizes and end not in leaves and pe.get_data(end - base, 1) == b"\xCC":
+            end += 1
         return end - va
     disasm = ROOT / "analysis" / build / "disasm"
     problems = []
     interiors = set()
     for va, sym in redirects:
         if extent(va) < PATCH_SIZE:
-            problems.append(f"{sym} {va:X}: not a function entry of at least {PATCH_SIZE} bytes in .pdata")
+            problems.append(f"{sym} {va:X}: not a function entry with room for {PATCH_SIZE} bytes")
         interiors.update(range(va + 1, va + PATCH_SIZE))
     hits = []
     if interiors and disasm.is_dir():
@@ -165,6 +177,14 @@ def check_targets(build, exe_path, pe, redirects):
                     hits.append(line.strip())
             if scan.wait():
                 sys.exit(f"could not disassemble {exe_path} to check redirect targets")
+    # A replaced function's own loops back to its start are gone with it: every entry is a jump before any of them runs.
+    def own(line):
+        source, target = re.match(r"\s*(?:\S+:)?\s*([0-9A-Fa-f]{9})\b", line), re.search(r"0x([0-9a-fA-F]+)\s*$", line.split("<")[0])
+        if not source or not target:
+            return False
+        a, b = int(source[1], 16), int(target[1], 16)
+        return any(va < b < va + PATCH_SIZE and va <= a < va + extent(va) for va, _ in redirects)
+    hits = [line for line in hits if not own(line)]
     if hits:
         problems.append(f"the exe branches into the first {PATCH_SIZE} bytes of a redirect target:\n    "
                         + "\n    ".join(hits[:10]))

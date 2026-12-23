@@ -158,7 +158,9 @@ struct GfxVkStageBindings
 	VkSampler samplers[GFXVK_SAMPLER_SLOTS];
 	GfxVkView resources[GFXVK_RESOURCE_SLOTS];
 	GfxVkView unordered[GFXVK_UNORDERED_SLOTS];
-	bool dirty;
+	bool dirty;                    // the set no longer says what is bound: the next draw writes another
+	bool unbound;                  // only it, or an offset into the constants, has to be bound again
+	VkDescriptorSet set;           // the last one written, for the shader in force
 };
 
 class GfxDevice
@@ -167,6 +169,9 @@ public:
 	// Recording. One device records one command buffer at a time (the render thread's, or a worker's own).
 	void Begin(VkCommandBuffer commands);
 	void End();
+	// Goes on in another command buffer (GfxVk_Flush), or after other commands changed what this one has bound: everything
+	// set stays set, and is given to Vulkan again. The render pass must have been ended.
+	void Continue(VkCommandBuffer commands);
 	// Ends the render pass, for commands Vulkan only takes outside one (copies, barriers); the next draw starts it again.
 	void EndPass() { EndRendering(); }
 
@@ -177,9 +182,22 @@ public:
 	void SetSrgbWrite(bool enable);
 	void ClearColor(GfxVkImage *image, const float *rgba);
 	void ClearDepthStencil(GfxVkImage *image, bool clearDepth, float depth, bool clearStencil, u8 stencil);
+	// Clears rectangles of the render targets in force: `aspects` picks all the colour targets, the depth, the stencil. The
+	// colour is stored as it is given, whatever SetSrgbWrite says. Keeps the render pass, and counts for no occlusion query.
+	bool ClearTargets(VkImageAspectFlags aspects, const float *rgba, float depth, u8 stencil, const VkRect2D *rects, u32 count);
+	// A copy of a rectangle of level 0 to a rectangle of another image's: as it is, scaled (VK_FILTER_NEAREST or LINEAR), into
+	// another format, or resolved from several samples (only as it is). False when the two don't allow it.
+	bool CopyRect(GfxVkImage *from, const VkRect2D *fromRect, GfxVkImage *to, const VkRect2D *toRect, VkFilter filter);
+	// A whole depth-stencil image of several samples to one of one sample: Vulkan has every GPU give the first sample's.
+	bool ResolveDepthStencil(GfxVkImage *from, GfxVkImage *to);
+	// From here to the matching close, the samples this device's draws pass are counted (GfxVkOcclusion_Samples).
+	void OpenOcclusion(GfxVkOcclusion *query);
+	void CloseOcclusion(GfxVkOcclusion *query);
+	// Whether this device's draws count for the queries open (they are shared by all): the engine's do, copies' don't.
+	void SetCountsSamples(bool enable) { countsSamples = enable; }
 	void SetViewport(const int *rect, float minDepth, float maxDepth);
 	// Where pixel centres are: at .5 (Vulkan's rule and Direct3D 10's, the default) or at whole coordinates (Direct3D
-	// 9's), which moves everything drawn half a pixel right and down. Applies from the next SetViewport.
+	// 9's), which moves everything drawn half a pixel right and down.
 	void SetPixelCenters(bool whole);
 	void SetScissor(const int *rect);
 	void SetRenderStates(const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
@@ -217,9 +235,12 @@ private:
 	bool PrepareImages(u32 firstStage, u32 stageCount);
 	bool BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint, VkPipelineLayout layout);
 	bool FlushDraw();
+	void EndSegment();
 
 	VkCommandBuffer cmd;
 	bool rendering;
+	VkExtent2D area;               // of the render pass in progress
+	bool countsSamples, segment;   // segment: a stretch of drawing is being counted (GfxVkOcclusion)
 	u32 colorCount;
 	GfxVkImage *color[GFXVK_MAX_COLOR_TARGETS];
 	GfxVkImage *depth;

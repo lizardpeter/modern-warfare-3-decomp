@@ -8,7 +8,9 @@ On the differential test's model adapters (tests/differential/test_r_modes.py):
 - sizes below 640x480 and duplicates don't use up the 256 slots;
 - more than 256 usable modes: every mode of the monitor's own size is kept, then the highest rates;
 - 256 distinct rates: all offered, nothing written past the list;
-- names that don't fit in dx.modeText end the list there; nothing is written past it.
+- names that don't fit in dx.modeText end the list there; nothing is written past it;
+- without an IDirect3D9 (the Vulkan renderer) the modes Windows gives for the monitor at vid_xpos, vid_ypos make the same
+  names and defaults as the same modes from Direct3D.
 """
 import random
 import struct
@@ -109,6 +111,63 @@ def check_names_bounded(ctx):
     assert len(names) == 232 and rates == ["60 Hz"], (len(names), rates)  # 232 * 22 bytes, then 6 of the 16 left
 
 
+def check_windows_modes(ctx):
+    VARS = T.OBJECTS + 0x40000
+
+    def monitor_from_point(m, mu):
+        point = T.arg(mu, 0)
+        assert (point & 0xFFFFFFFF, point >> 32, T.arg(mu, 1) & 0xFFFFFFFF) == (2000, 0xFFFFFFF6, 1), hex(point)  # -10
+        T.ret(mu, T.MONITOR)
+
+    def monitor_info(m, mu):
+        info = T.arg(mu, 1)
+        if T.u32(mu, info) == 72:  # MONITORINFOEXA: the device's name too
+            m.program_write(info + 40, b"\\\\.\\DISPLAY2\0")
+            return T.ret(mu, 1)
+        T.get_monitor_info(m, mu)
+
+    def display_settings(m, mu):
+        assert m.read_cstr(T.arg(mu, 0)) == b"\\\\.\\DISPLAY2"
+        index, out = T.arg(mu, 1) & 0xFFFFFFFF, T.arg(mu, 2)
+        assert struct.unpack("<H", bytes(mu.mem_read(out + 36, 2)))[0] == 156
+        if index >= 2 * T.u32(mu, T.SCENARIO + 32):
+            return T.ret(mu, 0)
+        w, h, hz, _ = struct.unpack("<4I", bytes(mu.mem_read(T.MODES + 16 * (index // 2), 16)))
+        # each mode with 32 bits a pixel, and one more with 16 that Direct3D's X8R8G8B8 list wouldn't have
+        bits = 16 if index & 1 else 32
+        m.program_write(out + 104, struct.pack("<5I", bits, w + (index & 1), h, 0, hz))
+        T.ret(mu, 1)
+
+    def find_var(mu):
+        name = bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RCX), 9)).split(b"\0")[0]
+        return {b"vid_xpos": VARS, b"vid_ypos": VARS + 0x100}[name]
+
+    imports = {**T.IMPORTS, "user32.dll!GetMonitorInfoA": (monitor_info, 0),
+               "user32.dll!MonitorFromPoint": (monitor_from_point, 0),
+               "user32.dll!EnumDisplaySettingsA": (display_settings, 0)}
+    for modes in (T.COMMON + [(1920, 1080, 1), (1366, 768, 0)], T.random_modes(120),
+                  [(1920 + i, 1080, 60) for i in range(260)] + [(3840, 2160, 240)]):
+        modes = [m[:3] for m in modes]
+        # Direct3D reports the default rate as 0, Windows as 0 or 1
+        want = enum(ctx, ctx.enhanced("R_EnumDisplayModes"),
+                    T.scenario([(w, h, 0 if hz == 1 else hz) for w, h, hz in modes], monitor=(0, 0, 3840, 2160)))
+        inp = T.scenario(modes, monitor=(0, 0, 3840, 2160))
+
+        def setup(w, inner=inp["setup"]):
+            inner(w)
+            w.ptr(T.DX, 0)
+            w.write(VARS + 0x10, struct.pack("<i", 2000))
+            w.write(VARS + 0x110, struct.pack("<i", -10))
+        ctx.imports(imports)
+        REGISTERED.clear()
+        fakes = ctx.hooks({"Dvar_RegisterEnum": register, "va": T.va, "Sys_DirectXFatalError": lambda mu: 0,
+                           "Dvar_FindMalleableVar": find_var})
+        r = ctx.m.call(ctx.enhanced("R_EnumDisplayModes"), [0], "void", setup, fakes, {})
+        assert not isinstance(r[0], str), r[0]
+        got = tuple((names, default) for _, names, default in REGISTERED)
+        assert got == want, (got, want)
+
+
 CHECKS = [check_same_as_original_within_its_limits, check_monitors_own_mode_past_256,
           check_small_and_duplicate_modes_take_no_slot, check_highest_rates_kept_past_256, check_256_rates,
-          check_names_bounded]
+          check_names_bounded, check_windows_modes]

@@ -2,7 +2,7 @@
 (the later sections say what each covers).
 
 The five r_texFilter dvars changed or not in every combination (the first changed one is cleared, R_SetTexFilter
-runs once), dx's stopUpdatingSamplers on and off, hi-res shots, and a command-only frame. R_SetTexFilter,
+runs once), dx's deviceLost on and off, hi-res shots, and a command-only frame. R_SetTexFilter,
 sub_1401BC8F0 and sub_1401C2DB0 are logging fakes; the dvars, dx and the back end's globals are compared.
 """
 import random
@@ -324,4 +324,67 @@ CASES += [
                 for cols, rows in ((1, 1), (16, 9), (7, 12), (0, 4), (4, 0), (-3, 2), (3, -2))
                 for padding in (0, 4, 36) for rect in ((0, 0, 1280, 720), (-20, 35, 100, -7))
                 for result in (0, 0x8876017C) if not result or padding == 0]},
+]
+
+
+# RB_SwapBuffers (1401ADD20): shown, or a tile of a high resolution shot, or the frame after one; Present's results; the
+# query ring's wrap. sub_1401DDF80 is the reconstruction's own. sub_1401B00F0 and sub_1401FBB40 mark and wait.
+RING, SWAP_FENCE = 0x144435AF8, 0x144435C80
+
+
+def swap_buffers_world(hires, shot, present, next_fence, issued=5):
+    def run(w):
+        D.make_device(w)
+        objects = D.make_objects(w, 40)
+        # slot 3: IDirect3DSwapChain9's Present; slot 6: IDirect3DQuery9's Issue
+        w.m.on_import("IDirect3DObject9#3", D._logger(w.m, "Present", 5, lambda mu: present))
+        w.m.on_import("IDirect3DObject9#6", D._logger(w.m, "Issue", 1, None))
+        w.write(0x1444326C0, struct.pack("<Q", D.DEVICE))
+        w.write(0x1444324F0, struct.pack("<i", hires))
+        w.write(DATA, bytes([shot]))
+        w.write(0x144435C30, struct.pack("<QQii", 0x77, objects[33], 640, 480))
+        w.write(0x144435C24, struct.pack("<i", 0))
+        w.write(0x144760E28, struct.pack("<Q", objects[34]))
+        w.write(RING, struct.pack("<32Q", *objects[:32]))
+        w.write(0x144435BF8, struct.pack("<I", next_fence))
+        w.write(0x144435C9C, struct.pack("<i", issued))
+        w.write(0x14419D150, struct.pack("<Q", 0x14419D138))
+        w.write(0x14419D138, struct.pack("<ii", 777, 888))
+    return run
+
+
+SWAP_FAKES = {"sub_140217F30": D.logged("sub_140217F30"), "sub_1402174A0": D.logged("sub_1402174A0"),
+              "sub_140217490": D.logged("sub_140217490", "", lambda mu: 0x4400 | mu.mem_read(DATA, 1)[0]),
+              "sub_140217320": D.logged("sub_140217320", "qq"),
+              "R_ErrorDescription": D.logged("R_ErrorDescription", "i", D.OBJECTS + 0x9000),
+              "Com_Error": lambda mu: D.log_printf(mu, "Com_Error", 1)}
+
+
+def fence_world(marked, waits, after):
+    def run(w):
+        D.make_device(w)
+        objects = D.make_objects(w, 1)
+
+        def get_data(mu):
+            left = struct.unpack("<I", bytes(mu.mem_read(DATA, 4)))[0]
+            D.STATE["machine"].program_write(DATA, struct.pack("<I", left - 1 if left else 0))
+            return 1 if left else after
+        w.m.on_import("IDirect3DObject9#6", D._logger(w.m, "Issue", 1, None))
+        w.m.on_import("IDirect3DObject9#7", D._logger(w.m, "GetData ptr", 3, get_data))
+        w.write(DATA, struct.pack("<I", waits))
+        w.write(0x144435C48, struct.pack("<Q", objects[0]))
+        w.write(0x144435C50, bytes([marked]))
+    return run
+
+
+CASES += [
+    {"name": "RB_SwapBuffers", "ret": "void", "builds": ["iw5mp_ship"], "fakes": SWAP_FAKES,
+     "imports": {"kernel32.dll!Sleep": (lambda m, mu: D.log_line(mu, f"Sleep {mu.reg_read(X.UC_X86_REG_RCX):#x}"), 0)},
+     "inputs": [{"args": [], "setup": swap_buffers_world(h, s, p, n)} for h in (0, 1, 2) for s in (0, 1)
+                for p in (0, 1, 0x88760868, 0x88760869, 0x88760874) for n in (0, 31, 7)]},
+    {"name": "sub_1401B00F0", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [], "setup": fence_world(m, 0, 0)} for m in (0, 1)]},
+    {"name": "sub_1401FBB40", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [], "setup": fence_world(m, n, a)} for m in (0, 1) for n in (0, 1, 5)
+                for a in (0, 0x88760868, 0x80004005)]},
 ]

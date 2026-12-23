@@ -4,7 +4,9 @@
 #include "gfx_d3d/rb_backend.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_state.h"
+#include "gfx_d3d/r_buffers.h"
 #include "qcommon/dvar.h"
+#include "universal/q_shared.h"
 
 #include <string.h>
 
@@ -32,7 +34,7 @@ void RB_BeginFrame(const GfxBackEndData *data)
 	if (!data_1444324F0)
 		++data_14442F454;
 	data_14418F0F8 = data;
-	if (!dx.stopUpdatingSamplers)
+	if (!dx.deviceLost)
 	{
 		if (R_CheckDvarModified(r_texFilterAnisoMax) || R_CheckDvarModified(r_texFilterDisable)
 			|| R_CheckDvarModified(r_texFilterAnisoMin) || R_CheckDvarModified(r_texFilterMipMode)
@@ -274,4 +276,56 @@ void RB_StretchRawCmd(GfxRenderCommandExecState *execState)
 		(*(IUnknownVtbl **)surface)->Release(surface);
 	}
 	execState->cmd = (const GfxCmdHeader *)((const char *)execState->cmd + execState->cmd->byteCount);
+}
+
+// Store 1401ADD20  gfx_d3d/rb_backend.cpp:5663 (the PC version)
+// Shows the frame: presents it, unless a high resolution screenshot is being taken in tiles (r_glob.renderHiResShot),
+// whose tile goes to the encoder instead; the first frame after one gives the shot's surfaces back and isn't shown.
+// The video capture sees the frame first. Then an event query marks where the GPU is done with it.
+void RB_SwapBuffers()
+{
+	sub_140217F30();
+	if (data_1444324F0)
+	{
+		sub_140217320((IDirect3DDevice9 *)dx.device, gfxRenderTargets[1].color);
+	}
+	else if (sub_140217490())
+	{
+		sub_1402174A0();
+	}
+	else
+	{
+		Sleep(1);
+		IDirect3DSwapChain9 *swapChain = dx.windows[(int)dx.targetWindowIndex].swapChain;
+		long hr = (*(IDirect3DSwapChain9Vtbl **)swapChain)->Present(swapChain, nullptr, nullptr, nullptr, nullptr, 0);
+		if (hr < 0 && hr != (long)0x88760868)  // D3DERR_DEVICELOST
+			Com_Error(ERR_FATAL, "Direct3DDevice9::Present failed: %s\n", R_ErrorDescription(hr));
+	}
+	dx.swapFence = data_144435AF8[(unsigned int)data_144435BF8];
+	data_144435BF8 = (data_144435BF8 + 1) & 31;
+	dx.swapFence->lpVtbl->Issue(dx.swapFence, 1);  // D3DISSUE_END
+	sub_1401DDF80(dx.swapFence);
+	data_14419D150->used = 0;
+}
+
+// Store 1401B00F0  gfx_d3d (PC)
+// Marks where the GPU is with the event query sub_1401FBB40 waits for.
+void sub_1401B00F0()
+{
+	data_144435C48->lpVtbl->Issue(data_144435C48, 1);  // D3DISSUE_END
+	data_144435C50 = true;
+}
+
+// Store 1401FBB40  gfx_d3d (PC)
+// Waits, busy, until the GPU has reached sub_1401B00F0's mark, if one is out; a lost device ends the wait.
+void sub_1401FBB40()
+{
+	if (!data_144435C50)
+		return;
+	while (data_144435C48->lpVtbl->GetData(data_144435C48, nullptr, 0, 1) == 1)  // D3DGETDATA_FLUSH; S_FALSE
+	{
+		if (!data_144435C50)
+			return;
+	}
+	data_144435C50 = false;
 }

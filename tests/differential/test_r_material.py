@@ -54,3 +54,23 @@ CASES = [{"name": name, "ret": "void", "builds": ["iw5mp_ship"], "fakes": FAKES,
          for name, args in (("Load_CreateMaterialPixelShader", [LOAD_DEF, SHADER]),
                             ("Load_CreateMaterialVertexShader", [LOAD_DEF, SHADER]),
                             ("sub_1401E6AC0", [SHADER]), ("sub_1401E6BE0", [SHADER]))]
+
+
+# The releases before a device reset (1401E6910, 1401E6960, 1401E69B0, 1401E6A10): the shader's object, or a vertex
+# declaration's 16 in every pattern of a few.
+def release_world(offset, mask):
+    def run(w):
+        D.make_device(w)
+        objects = D.make_objects(w, 16)
+        w.write(SHADER, bytes(range(0xB0)))
+        w.write(SHADER + offset, struct.pack("<16Q" if offset == 0x30 else "<Q",
+                                             *(o if mask >> i & 1 else 0 for i, o in
+                                               enumerate(objects if offset == 0x30 else objects[:1]))))
+    return run
+
+
+CASES += [{"name": name, "ret": "void", "builds": ["iw5mp_ship"],
+           "inputs": [{"args": [SHADER], "setup": release_world(offset, mask)} for mask in masks]}
+          for name, offset, masks in (("sub_1401E6910", 8, (0, 1)), ("sub_1401E6960", 8, (0, 1)),
+                                      ("sub_1401E69B0", 0x30, (0, 1, 0x8000, 0xA5C3, 0xFFFF)),
+                                      ("sub_1401E6A10", 0x30, (0, 1, 0x8000, 0xA5C3, 0xFFFF)))]

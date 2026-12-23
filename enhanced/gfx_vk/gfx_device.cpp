@@ -16,6 +16,18 @@ void GfxDevice::Begin(VkCommandBuffer commands)
 		bindings[i].dirty = true;
 }
 
+void GfxDevice::Continue(VkCommandBuffer commands)
+{
+	cmd = commands;
+	pipeline = nullptr;
+	boundPipeline = VK_NULL_HANDLE;
+	boundLayout = VK_NULL_HANDLE;
+	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = true;
+	vertexDirty = indexDirty = imagesDirty = true;
+	for (u32 i = 0; i < GFXVK_STAGES; i++)
+		bindings[i].dirty = true;
+}
+
 void GfxDevice::End()
 {
 	EndRendering();
@@ -36,7 +48,9 @@ void GfxDevice::SetRenderTargets(u32 count, GfxVkImage *const *images, GfxVkImag
 		color[i] = i < count ? images[i] : nullptr;
 	depth = depthImage;
 	pipelineDirty = true;  // the formats are part of the pipeline
-	imagesDirty = true;    // a target may be bound as a texture
+	imagesDirty = true;    // a target may be bound as a texture: its slot reads nothing while it is, and it again after
+	for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
+		bindings[i].dirty = true;
 }
 
 void GfxDevice::SetSrgbWrite(bool enable)
@@ -53,10 +67,32 @@ void GfxDevice::SetSrgbWrite(bool enable)
 	}
 }
 
+void GfxDevice::EndSegment()
+{
+	if (segment)
+	{
+		GfxVkOcclusion_EndSegment(cmd);
+		segment = false;
+	}
+}
+
+void GfxDevice::OpenOcclusion(GfxVkOcclusion *query)
+{
+	EndSegment();
+	GfxVkOcclusion_Open(query);
+}
+
+void GfxDevice::CloseOcclusion(GfxVkOcclusion *query)
+{
+	EndSegment();
+	GfxVkOcclusion_Close(query);
+}
+
 void GfxDevice::EndRendering()
 {
 	if (rendering)
 	{
+		EndSegment();
 		vk.CmdEndRendering(cmd);
 		rendering = false;
 	}
@@ -67,7 +103,7 @@ bool GfxDevice::BeginRendering()
 	if (rendering)
 		return true;
 	VkRenderingAttachmentInfo colorInfo[GFXVK_MAX_COLOR_TARGETS];
-	VkExtent2D area = {0xFFFFFFFF, 0xFFFFFFFF};
+	area.width = area.height = 0xFFFFFFFF;
 	for (u32 i = 0; i < colorCount; i++)
 	{
 		GfxVkImage_Transition(cmd, color[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
@@ -148,12 +184,193 @@ void GfxDevice::ClearDepthStencil(GfxVkImage *image, bool clearDepth, float dept
 	imagesDirty = true;
 }
 
+bool GfxDevice::ClearTargets(VkImageAspectFlags aspects, const float *rgba, float depthValue, u8 stencil,
+	const VkRect2D *rects, u32 count)
+{
+	const VkImageAspectFlags depthAspects = depth
+		? aspects & depth->aspect & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT) : 0;
+	VkClearAttachment clears[GFXVK_MAX_COLOR_TARGETS + 1];
+	u32 clearCount = 0;
+	const bool clearsColor = aspects & VK_IMAGE_ASPECT_COLOR_BIT && colorCount;
+	for (u32 i = 0; clearsColor && i < colorCount; i++)
+	{
+		VkClearAttachment *clear = &clears[clearCount++];
+		clear->aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+		clear->colorAttachment = i;
+		memcpy(clear->clearValue.color.float32, rgba, sizeof(clear->clearValue.color.float32));
+	}
+	if (depthAspects)
+	{
+		VkClearAttachment *clear = &clears[clearCount++];
+		clear->aspectMask = depthAspects;
+		clear->colorAttachment = 0;
+		clear->clearValue.depthStencil = {depthValue, stencil};
+	}
+	if (!clearCount || !count)
+		return true;
+	// a target viewed as sRGB would convert the colour as it is cleared
+	const bool srgb = srgbWrite;
+	if (clearsColor)
+		SetSrgbWrite(false);
+	EndSegment();
+	if (!BeginRendering())
+		return false;
+	for (u32 done = 0; done < count; )
+	{
+		VkClearRect clearRects[32];
+		u32 n = 0;
+		for (; done < count && n < 32; done++)
+		{
+			// only what the render pass covers may be named
+			const VkRect2D *rect = &rects[done];
+			if (rect->offset.x < 0 || rect->offset.y < 0 || (u32)rect->offset.x >= area.width
+				|| (u32)rect->offset.y >= area.height || !rect->extent.width || !rect->extent.height)
+				continue;
+			VkClearRect *out = &clearRects[n++];
+			*out = {*rect, 0, 1};
+			if (out->rect.extent.width > area.width - (u32)rect->offset.x)
+				out->rect.extent.width = area.width - (u32)rect->offset.x;
+			if (out->rect.extent.height > area.height - (u32)rect->offset.y)
+				out->rect.extent.height = area.height - (u32)rect->offset.y;
+		}
+		if (n)
+			vk.CmdClearAttachments(cmd, clearCount, clears, n, clearRects);
+	}
+	SetSrgbWrite(srgb);
+	return true;
+}
+
+// ---- copies ------------------------------------------------------------------------------------------------
+static bool SameSize(const VkRect2D *a, const VkRect2D *b)
+{
+	return a->extent.width == b->extent.width && a->extent.height == b->extent.height;
+}
+
+static bool Inside(const VkRect2D *rect, const GfxVkImage *image)
+{
+	return rect->offset.x >= 0 && rect->offset.y >= 0 && rect->extent.width && rect->extent.height
+		&& (u32)rect->offset.x + rect->extent.width <= image->extent.width
+		&& (u32)rect->offset.y + rect->extent.height <= image->extent.height;
+}
+
+static bool Whole(const VkRect2D *rect, const GfxVkImage *image)
+{
+	return Inside(rect, image) && rect->extent.width == image->extent.width && rect->extent.height == image->extent.height;
+}
+
+static VkFormatFeatureFlags FeaturesOf(VkFormat format)
+{
+	VkFormatProperties properties;
+	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, format, &properties);
+	return properties.optimalTilingFeatures;
+}
+
+bool GfxDevice::CopyRect(GfxVkImage *from, const VkRect2D *fromRect, GfxVkImage *to, const VkRect2D *toRect, VkFilter filter)
+{
+	if (from == to || from->aspect != to->aspect || !Inside(fromRect, from) || !Inside(toRect, to))
+		return false;
+	const bool asIs = from->format == to->format && SameSize(fromRect, toRect);
+	const bool resolves = from->samples != VK_SAMPLE_COUNT_1_BIT && to->samples == VK_SAMPLE_COUNT_1_BIT;
+	if (resolves && (!asIs || from->aspect != VK_IMAGE_ASPECT_COLOR_BIT))
+		return false;
+	if (!resolves && from->samples != to->samples)
+		return false;
+	// images of several samples, and depth, are only copied whole
+	if ((from->samples != VK_SAMPLE_COUNT_1_BIT || from->aspect != VK_IMAGE_ASPECT_COLOR_BIT) && !resolves
+		&& (!asIs || !Whole(fromRect, from) || !Whole(toRect, to)))
+		return false;
+	if (!asIs)
+	{
+		const VkFormatFeatureFlags wanted = VK_FORMAT_FEATURE_BLIT_SRC_BIT
+			| (filter == VK_FILTER_LINEAR ? VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT : 0);
+		if ((FeaturesOf(from->format) & wanted) != wanted || !(FeaturesOf(to->format) & VK_FORMAT_FEATURE_BLIT_DST_BIT))
+			return false;
+	}
+	EndRendering();
+	GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	const VkImageSubresourceLayers layers = {from->aspect, 0, 0, 1};
+	const VkOffset3D fromOffset = {fromRect->offset.x, fromRect->offset.y, 0};
+	const VkOffset3D toOffset = {toRect->offset.x, toRect->offset.y, 0};
+	const VkExtent3D extent = {fromRect->extent.width, fromRect->extent.height, 1};
+	if (resolves)
+	{
+		const VkImageResolve region = {layers, fromOffset, layers, toOffset, extent};
+		vk.CmdResolveImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image,
+			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+	}
+	else if (asIs)
+	{
+		const VkImageCopy region = {layers, fromOffset, layers, toOffset, extent};
+		vk.CmdCopyImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image,
+			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+	}
+	else
+	{
+		const VkOffset3D fromEnd = {fromOffset.x + (int)extent.width, fromOffset.y + (int)extent.height, 1};
+		const VkOffset3D toEnd = {toOffset.x + (int)toRect->extent.width, toOffset.y + (int)toRect->extent.height, 1};
+		const VkImageBlit region = {layers, {fromOffset, fromEnd}, layers, {toOffset, toEnd}};
+		vk.CmdBlitImage(cmd, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image,
+			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, filter);
+	}
+	imagesDirty = true;
+	return true;
+}
+
+// Vulkan has no command to resolve depth: a render pass does it as it ends. That write is made by the colour output
+// stage, whatever the image, which the layouts' own barriers don't wait for.
+bool GfxDevice::ResolveDepthStencil(GfxVkImage *from, GfxVkImage *to)
+{
+	if (from->format != to->format || !(from->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) || from->samples == VK_SAMPLE_COUNT_1_BIT
+		|| to->samples != VK_SAMPLE_COUNT_1_BIT || from->extent.width != to->extent.width
+		|| from->extent.height != to->extent.height)
+		return false;
+	EndRendering();
+	GfxVkImage_Transition(cmd, from, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+	GfxVkImage_Transition(cmd, to, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+	VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+	barrier.srcStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+	barrier.srcAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+	barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+	barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+	VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+	dependency.memoryBarrierCount = 1;
+	dependency.pMemoryBarriers = &barrier;
+	vk.CmdPipelineBarrier2(cmd, &dependency);
+	VkRenderingAttachmentInfo attachment = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+	attachment.imageView = from->view;
+	attachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+	attachment.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+	attachment.resolveImageView = to->view;
+	attachment.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+	attachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+	attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+	VkRenderingInfo info = {VK_STRUCTURE_TYPE_RENDERING_INFO};
+	info.renderArea.extent = {from->extent.width, from->extent.height};
+	info.layerCount = 1;
+	info.pDepthAttachment = &attachment;
+	info.pStencilAttachment = from->aspect & VK_IMAGE_ASPECT_STENCIL_BIT ? &attachment : nullptr;
+	vk.CmdBeginRendering(cmd, &info);
+	vk.CmdEndRendering(cmd);
+	barrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+	barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+	barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+	vk.CmdPipelineBarrier2(cmd, &dependency);
+	imagesDirty = true;
+	return true;
+}
+
 // ---- state -------------------------------------------------------------------------------------------------
 // The viewport is given Direct3D's way (y down from the top-left, clip-space y up). Vulkan's clip-space y points
 // down, so the viewport is flipped with a negative height: the same pixels, and triangles keep their winding.
 void GfxDevice::SetViewport(const int *rect, float minDepth, float maxDepth)
 {
 	const float center = wholePixelCenters ? 0.5f : 0.0f;
+	if (viewport.x == (float)rect[0] + center && viewport.y == (float)rect[1] + (float)rect[3] + center
+		&& viewport.width == (float)rect[2] && viewport.height == -(float)rect[3] && viewport.minDepth == minDepth
+		&& viewport.maxDepth == maxDepth)
+		return;
 	viewport.x = (float)rect[0] + center;
 	viewport.y = (float)rect[1] + (float)rect[3] + center;
 	viewport.width = (float)rect[2];
@@ -165,7 +382,13 @@ void GfxDevice::SetViewport(const int *rect, float minDepth, float maxDepth)
 
 void GfxDevice::SetPixelCenters(bool whole)
 {
+	if (wholePixelCenters == whole)
+		return;
 	wholePixelCenters = whole;
+	const float move = whole ? 0.5f : -0.5f;
+	viewport.x += move;
+	viewport.y += move;
+	viewportDirty = true;
 }
 
 void GfxDevice::SetScissor(const int *rect)
@@ -253,6 +476,8 @@ void GfxDevice::SetTopology(VkPrimitiveTopology newTopology)
 
 void GfxDevice::SetVertexBuffer(u32 stream, VkBuffer buffer, VkDeviceSize offset, u32 stride)
 {
+	if (vertexBuffer[stream] == buffer && vertexOffset[stream] == offset && vertexStride[stream] == stride)
+		return;
 	vertexBuffer[stream] = buffer;
 	vertexOffset[stream] = offset;
 	vertexStride[stream] = stride;
@@ -261,6 +486,8 @@ void GfxDevice::SetVertexBuffer(u32 stream, VkBuffer buffer, VkDeviceSize offset
 
 void GfxDevice::SetIndexBuffer(VkBuffer buffer, VkDeviceSize offset, VkIndexType type)
 {
+	if (indexBuffer == buffer && indexOffset == offset && indexType == type)
+		return;
 	indexBuffer = buffer;
 	indexOffset = offset;
 	indexType = type;
@@ -268,9 +495,29 @@ void GfxDevice::SetIndexBuffer(VkBuffer buffer, VkDeviceSize offset, VkIndexType
 }
 
 // ---- bindings ----------------------------------------------------------------------------------------------
+// The slot's offset is given as the set is bound, and isn't part of the set (GfxVkShader_CreateSm3).
+static bool HasDynamicConstants(const GfxVkShader *shader, u32 slot)
+{
+	for (u32 i = 0; shader && i < shader->bindingCount && shader->bindings[i].binding <= slot; i++)
+		if (shader->bindings[i].binding == slot)
+			return shader->bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+	return false;
+}
+
 void GfxDevice::SetConstants(GfxVkStage stage, u32 slot, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range)
 {
 	GfxVkStageBindings *b = &bindings[stage];
+	if (b->constantBuffer[slot] == buffer && b->constantRange[slot] == range)
+	{
+		if (b->constantOffset[slot] == offset)
+			return;
+		b->constantOffset[slot] = offset;
+		if (HasDynamicConstants(shaders[stage], slot))
+			b->unbound = true;
+		else
+			b->dirty = true;
+		return;
+	}
 	b->constantBuffer[slot] = buffer;
 	b->constantOffset[slot] = offset;
 	b->constantRange[slot] = range;
@@ -323,6 +570,9 @@ static bool HoldsDepth(const GfxVkImage *image)
 
 void GfxDevice::SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view)
 {
+	const GfxVkView *bound = &bindings[stage].resources[slot];
+	if (bound->image == image && bound->imageView == view && !bound->buffer)
+		return;
 	SetView(&bindings[stage].resources[slot], image, view, nullptr, 0, 0);
 	bindings[stage].dirty = true;
 	imagesDirty = true;
@@ -365,17 +615,30 @@ static bool IsTarget(const GfxVkImage *image, GfxVkImage *const *color, u32 colo
 	return false;
 }
 
-// What a shader's sampled image binding reads. A pixel shader converted from Direct3D 9 has two for a sampler that may
+// 2D, cube and volume textures: an image of one kind can't be bound where a shader reads another. (0, 1D, is a binding
+// that didn't say: 2D.)
+static u32 KindOf(VkImageViewType type)
+{
+	return type == VK_IMAGE_VIEW_TYPE_CUBE || type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY ? 1 : type == VK_IMAGE_VIEW_TYPE_3D ? 2 : 0;
+}
+
+// What a shader's sampled image binding reads. A texture of another kind than the shader reads (one left from the last
+// shader, on a sampler this pass doesn't set) counts as none: Direct3D 9 defines nothing for it. A pixel shader converted from Direct3D 9 has two for a sampler that may
 // have a depth texture, one to read and one to compare with: the texture is at the one for its format, and the other,
 // which the shader then doesn't use, gets nothing.
-static const GfxVkView *SampledView(const GfxVkShader *shader, const GfxVkStageBindings *bindings, u32 binding)
+static const GfxVkView *SampledView(const GfxVkShader *shader, const GfxVkStageBindings *bindings,
+	const GfxVkShaderBinding *declared)
 {
+	const u32 binding = declared->binding;
 	static const GfxVkView nothing = {};
 	const u32 slot = binding - GFXVK_BINDING_RESOURCE;
 	const u32 sampler = slot % GFXVK_SAMPLER_SLOTS;
-	if (slot >= 2 * GFXVK_SAMPLER_SLOTS || !(shader->depthSamplers >> sampler & 1))
-		return &bindings->resources[slot];
-	const GfxVkView *view = &bindings->resources[sampler];
+	const bool either = slot < 2 * GFXVK_SAMPLER_SLOTS && shader->depthSamplers >> sampler & 1;
+	const GfxVkView *view = &bindings->resources[either ? sampler : slot];
+	if (view->image && KindOf(view->image->viewType) != KindOf(declared->viewType))
+		return &nothing;
+	if (!either)
+		return view;
 	return HoldsDepth(view->image) == (binding >= GFXVK_BINDING_DEPTH) ? view : &nothing;
 }
 
@@ -404,7 +667,7 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 			VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;
 			if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
 			{
-				image = SampledView(shader, &bindings[stage], binding)->image;
+				image = SampledView(shader, &bindings[stage], &shader->bindings[i])->image;
 				if (image)
 					layout = ReadLayout(image);
 			}
@@ -423,6 +686,18 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 	return true;
 }
 
+static void BindSet(VkCommandBuffer cmd, VkPipelineBindPoint bindPoint, VkPipelineLayout layout, u32 index,
+	const GfxVkShader *shader, GfxVkStageBindings *b)
+{
+	u32 offsets[GFXVK_CONSTANT_SLOTS];
+	u32 count = 0;
+	for (u32 i = 0; i < shader->bindingCount; i++)  // in the order of their binding numbers, as the converter gives them
+		if (shader->bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+			offsets[count++] = (u32)b->constantOffset[shader->bindings[i].binding];
+	vk.CmdBindDescriptorSets(cmd, bindPoint, layout, index, 1, &b->set, count, offsets);
+	b->unbound = false;
+}
+
 bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint,
 	VkPipelineLayout layout)
 {
@@ -431,11 +706,19 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 	{
 		const GfxVkShader *shader = shaders[stage];
 		GfxVkStageBindings *b = &bindings[stage];
-		if (!shader || !b->dirty)
+		if (!shader || (!b->dirty && !b->unbound))
 			continue;
-		b->dirty = false;
 		if (!shader->bindingCount)
+		{
+			b->dirty = b->unbound = false;
 			continue;
+		}
+		if (!b->dirty)
+		{
+			BindSet(cmd, bindPoint, layout, graphics ? stage : 0, shader, b);
+			continue;
+		}
+		b->dirty = false;
 		VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
 		alloc.descriptorPool = gfxVk.frames[gfxVk.frame].descriptors;
 		alloc.descriptorSetCount = 1;
@@ -464,7 +747,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			write->pImageInfo = &images[i];
 			write->pBufferInfo = &buffers[i];
 			memset(&images[i], 0, sizeof(images[i]));
-			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
 			{
 				buffers[i].buffer = b->constantBuffer[binding];
 				buffers[i].offset = b->constantOffset[binding];
@@ -475,6 +758,8 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 					buffers[i].offset = 0;
 					buffers[i].range = gfxVk.nullBuffer.size;
 				}
+				if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+					buffers[i].offset = 0;  // BindSet gives it
 			}
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLER)
 			{
@@ -485,7 +770,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
 			{
 				const bool sampled = type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-				const GfxVkView *view = sampled ? SampledView(shader, b, binding)
+				const GfxVkView *view = sampled ? SampledView(shader, b, &shader->bindings[i])
 					: &b->unordered[binding - GFXVK_BINDING_UNORDERED];
 				const GfxVkImage *image = view->image;
 				if (image && graphics && IsTarget(image, color, colorCount, depth))
@@ -501,8 +786,9 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 					const bool depthSlot = binding >= GFXVK_BINDING_DEPTH
 						&& shader->depthSamplers >> (binding - GFXVK_BINDING_DEPTH) & 1;
 					images[i].imageView = depthSlot ? gfxVk.nullDepth.view
-						: viewType == VK_IMAGE_VIEW_TYPE_CUBE ? gfxVk.nullCube.view
-						: viewType == VK_IMAGE_VIEW_TYPE_3D ? gfxVk.nullVolume.view : gfxVk.nullImage.view;
+						: viewType == VK_IMAGE_VIEW_TYPE_CUBE ? gfxVk.nullCube.textureView
+						: viewType == VK_IMAGE_VIEW_TYPE_3D ? gfxVk.nullVolume.textureView
+						: sampled ? gfxVk.nullImage.textureView : gfxVk.nullImage.view;
 					images[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 				}
 			}
@@ -526,7 +812,8 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			}
 		}
 		vk.UpdateDescriptorSets(gfxVk.device, shader->bindingCount, writes, 0, nullptr);
-		vk.CmdBindDescriptorSets(cmd, bindPoint, layout, graphics ? stage : 0, 1, &set, 0, nullptr);
+		b->set = set;
+		BindSet(cmd, bindPoint, layout, graphics ? stage : 0, shader, b);
 		descriptorSets++;
 	}
 	return true;
@@ -583,6 +870,8 @@ bool GfxDevice::FlushDraw()
 	}
 	if (!BeginRendering())
 		return false;
+	if (countsSamples && !segment && GfxVkOcclusion_AnyOpen())
+		segment = GfxVkOcclusion_BeginSegment(cmd);
 	if (boundPipeline != pipeline->pipeline)
 	{
 		vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->pipeline);
@@ -590,10 +879,10 @@ bool GfxDevice::FlushDraw()
 		pipelineBinds++;
 		if (boundLayout != pipeline->layout)
 		{
-			// sets bound for another layout do not carry over: every stage binds again
+			// sets bound for another layout do not carry over: every stage binds again (the sets are still right)
 			boundLayout = pipeline->layout;
 			for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
-				bindings[i].dirty = true;
+				bindings[i].unbound = true;
 		}
 	}
 	if (viewportDirty)
@@ -684,5 +973,15 @@ void GfxDevice::CopyImageToBuffer(GfxVkImage *image, GfxVkBuffer *buffer)
 	region.imageSubresource.layerCount = 1;
 	region.imageExtent = image->extent;
 	vk.CmdCopyImageToBuffer(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer->buffer, 1, &region);
+	// the end of a submission makes what it wrote visible to the GPU only, not to the CPU
+	VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+	barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+	barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+	barrier.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT;
+	barrier.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+	VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+	dependency.memoryBarrierCount = 1;
+	dependency.pMemoryBarriers = &barrier;
+	vk.CmdPipelineBarrier2(cmd, &dependency);
 	imagesDirty = true;
 }

@@ -652,8 +652,8 @@ iw5mp_ship	144435C9C	data	data_144435C9C		gfx_d3d/rb_backend.cpp	semantic	the sw
 iw5mp_ship	1401F3630	function	sub_1401F3630		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
 iw5mp_ship	1401F5560	function	sub_1401F5560		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
 iw5mp_ship	1401FBB30	function	sub_1401FBB30		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
-iw5mp_ship	1401FBB40	function	sub_1401FBB40		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
-iw5mp_ship	1401B00F0	function	sub_1401B00F0		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401FBB40	function	sub_1401FBB40		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame	0.6
+iw5mp_ship	1401B00F0	function	sub_1401B00F0		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame	0.6
 iw5mp_ship	1401FBB80	function	sub_1401FBB80		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
 iw5mp_ship	1401DB2C0	function	Image_GetSurface		gfx_d3d/r_image.cpp	semantic	(image) -> surface: texture->GetSurfaceLevel(0) (slot 18): IW4 PC's Image_GetSurface	0.8
 iw5mp_ship	1401B0120	function	sub_1401B0120		gfx_d3d/r_state.cpp	semantic	(context, image): StretchRect(gfxRenderTargets[state+0xBD8].color, null, Image_GetSurface(image), null, LINEAR), then the surface's Release; 3 callers	0.8
@@ -731,7 +731,7 @@ iw5mp_ship	1401FF010	function	sub_1401FF010		gfx_d3d/r_state.cpp	semantic	(sourc
 iw5mp_ship	1401D6120	function	R_DrawSunShadowMapCallback		gfx_d3d/r_draw_sunshadow.cpp	semantic	(userData, context): passed to R_DrawCall (1401FF280) by 1401D6020 with the partition index, partition, draw list, sunShadowResolution and render target the reference's R_DrawSunShadowMap passes; sets the target, clears for partition 0, scissor, sm_sunPolygonOffset bias, draws, disables the scissor	0.9
 iw5mp_ship	1401B8C70	function	R_DrawSpotShadowMapCallback		gfx_d3d/rb_spotshadow.cpp	semantic	(userData, context): passed to R_DrawCall (1401FF280) by 1401B8BA0 with a spot shadow (backEndData+0x42210, 0x1F0 each) and its draw list, as the reference's R_DrawSpotShadowMap; sm_spotPolygonOffset bias on the PC	0.9
 iw5mp_ship	1401AF940	function	R_DrawSurfs_Unsorted		gfx_d3d/rb_backend.cpp	semantic	(context, drawList): the draw call in both shadow map callbacks, where the reference calls R_DrawSurfs_Unsorted; begins the list and iterates its surface types; not yet reconstructed	0.8
-iw5mp_ship	1401FEE70	function	R_ClearScreen		gfx_d3d/r_state.cpp	semantic	(device, whichToClear, color, depth, stencil, viewport): colour to D3DCOLOR and IDirect3DDevice9::Clear with the viewport as its rectangle; both shadow callbacks call it where the reference calls R_ClearScreen; not yet reconstructed	0.9
+iw5mp_ship	1401FEE70	function	R_ClearScreen		gfx_d3d/r_state.cpp	semantic	(device, whichToClear, color, depth, stencil, viewport): colour to D3DCOLOR and IDirect3DDevice9::Clear with the viewport as its rectangle; both shadow callbacks call it where the reference calls R_ClearScreen	0.9
 iw5mp_ship	1401E84E0	function	R_DrawQuadMesh		gfx_d3d/r_meshdata.cpp	semantic	(context, material, mesh): R_BeginMaterial(material, 4), R_Set2D, viewport, R_SetupPass(0), mesh stream, 4 vertices and 2 triangles, as the reference's R_DrawQuadMesh; not yet reconstructed	0.9
 iw5mp_ship	140499550	data	shadowmapClearColor		gfx_d3d/r_draw_sunshadow.cpp	semantic	four 1.0 floats both shadow callbacks give R_ClearScreen, the reference's shadowmapClearColor	0.85
 iw5mp_ship	1404B9B90	data	colorWhite		universal/q_shared.cpp	semantic	four 1.0 floats: the clear colour and the material colour constant (0x2A) in RB_CalcSunSpriteSamples	0.75
@@ -758,7 +758,7 @@ iw5mp_ship	140201F30	function	R_Set2D		gfx_d3d/r_state_utils.cpp	semantic	(sourc
 iw5mp_ship	1401B03E0	function	RB_Draw3DInternal		gfx_d3d/rb_draw3d.cpp	semantic	(viewInfo): RB_Draw3D's call on the frame's view; a jump to 1401B05D0 (RB_StandardDrawCommands in the reference); not yet reconstructed	0.85
 iw5mp_ship	1401B03D0	function	RB_Draw3DCommon		gfx_d3d/rb_draw3d.cpp	semantic	(): RB_CallExecuteRenderCommands' call when there are views or pictures in picture; a jump to 1401B0B90 (RB_StandardDrawCommandsCommon in the reference); not yet reconstructed	0.85
 iw5mp_ship	1401C2D80	function	RB_Cinematic_UpdateFrame2		gfx_d3d/r_cinematic.cpp	semantic	(): RB_Draw3D's call between the 3D view and the wait; tests 1443DDAAC and sets the cinematic's images; not yet reconstructed	0.8
-iw5mp_ship	1401ADD20	function	RB_SwapBuffers		gfx_d3d/rb_backend.cpp	semantic	(): Present on the swap chain ("Direct3DDevice9::Present failed"), then issues the next event query as dx.swapFence: the reference's RB_SwapBuffers; not yet reconstructed	0.9
+iw5mp_ship	1401ADD20	function	RB_SwapBuffers		gfx_d3d/rb_backend.cpp	semantic	(): Present on the swap chain ("Direct3DDevice9::Present failed"), then issues the next event query as dx.swapFence: the reference's RB_SwapBuffers	0.9
 iw5mp_ship	140289330	function	Sys_RenderCompleted		qcommon/threads.cpp	semantic	(): SetEvent(144B91410), then g_renderWaitCount (144B913F8) down by one: the reference's Sys_RenderCompleted; not yet reconstructed	0.9
 iw5mp_ship	1401DF8A0	function	R_RenderBegin		gfx_d3d/r_init.cpp	semantic	(): g_prevBeginSmpFrameTime = g_beginSmpFrameTime, valid = 0, g_beginSmpFrameTime = Sys_Milliseconds(): the reference's R_RenderBegin	0.95
 iw5mp_ship	1401DF8D0	function	R_RenderCompleted		gfx_d3d/r_init.cpp	semantic	(): g_renderCompleteTime = Sys_Milliseconds(), g_beginSmpFrameTimeValid = 1: the reference's R_RenderCompleted	0.95
@@ -1440,3 +1440,235 @@ iw5sp_ship	1403FC690	function	bdECCKey::init	init@bdECCKey	DemonWare/bdCore/bdCr
 iw5sp_ship	1403FC970	function	bdSequenceNumber::set	set@bdSequenceNumber	DemonWare/bdCore/bdContainers/bdSequenceNumber.cpp	string	its log calls name 'bdSequenceNumber::set' and this file	0.9
 iw5sp_ship	1403FCFA0	function	bdCypher3Des::init	init@bdCypher3Des	DemonWare/bdCore/bdCrypto/bdCypher3Des.cpp	string	its log calls name 'bdCypher3Des::init' and this file	0.9
 iw5sp_ship	1403FD1F0	function	bdPlatformStreamSocket::close	close@bdPlatformStreamSocket	DemonWare/bdPlatform/bdPlatformSocket/bdPlatformStreamSocket-xboxone.cpp	string	its log calls name 'bdPlatformStreamSocket::close' and this file	0.9
+iw5mp_ship	1489158D0	data	alwaysfails		gfx_d3d/r_init.cpp	semantic	the variable every release loop of the renderer tests after Release and clearing the pointer (do ... while (alwaysfails)): the IW engine's debugging macro; nothing writes it	0.85
+iw5mp_ship	1401B7430	function	RB_DrawOcclusionQueries		gfx_d3d/rb_query.cpp	semantic	(localClientNum): each enabled slot's 16x16 billboard inside its query of the frame's parity, the result over the sun sprite's sample count: RB_StandardDrawCommands_DrawOcclusionQueriesAndSun's RB_DrawOcclusionQueries(viewInfoIndex)	0.95
+iw5mp_ship	1401B7620	function	RB_FreeOcclusionQueries		gfx_d3d/rb_query.cpp	semantic	inside critical section 0x26, releases the 16 pairs of queries sub_1401B7110 makes; called by R_ReleaseForShutdownOrReset	0.8
+iw5mp_ship	1401B7E50	function	sub_1401B7E50		gfx_d3d/rb_query.cpp	semantic	(query): without a device query, the square's part on the screen and a collision trace (1401B4A00) give the visibility at +0x14 and the hit at +0x1C	0.8
+iw5mp_ship	1401AD100	function	RB_SetIdentity		gfx_d3d/rb_state.cpp	semantic	(): matrix mode 3 on the source state, ends the batch, copies the identity viewParms and calls R_SetIdentity..(140201780); reference RB_DrawSunSprite calls it after RB_SetTessTechnique	0.9
+iw5mp_ship	1401B8430	function	RB_SetTessTechnique		gfx_d3d/rb_shade.cpp	semantic	(material, techType, statsTarget): ends the batch when material or technique differ, then takes the technique from the material's remapped set	0.95
+iw5mp_ship	1401B7AA0	function	RB_TessRectBillboard		gfx_d3d/rb_sky.cpp	semantic	(position, inWorld, width, height, color, depthBias): four vertices around the projected point, sized in pixels: the reference's RB_TessRectBillboard	0.95
+iw5mp_ship	1401DB3A0	function	Image_Release		gfx_d3d/r_image.cpp	semantic	releases image->texture and clears it and cardMemory: IW4 PC's Image_Release	0.95
+iw5mp_ship	1401DADC0	function	Image_AssignDefaultTexture		gfx_d3d/r_image.cpp	semantic	(image): a MAPTYPE_2D image takes the texture of the normal map, specular or white image by semantic, with AddRef: IW4 PC's Image_AssignDefaultTexture	0.95
+iw5mp_ship	1401DB440	function	Image_UpdatePicmip		gfx_d3d/r_image.cpp	semantic	(image): category 3 without the no-picmip flag, reloads when Image_GetPicmip differs ("failed to load image '%s'"): IW4 PC's Image_UpdatePicmip	0.95
+iw5mp_ship	1401DC1C0	function	Image_GetPicmip		gfx_d3d/r_image.cpp	semantic	(image, picmip): 0 with flag 2, else the picmip dvar by the image's semantic (1401DB2F0): IW4 PC's Image_GetPicmip	0.9
+iw5mp_ship	1401DD370	function	sub_1401DD370		gfx_d3d/r_image.cpp	semantic	(image) -> bool: 1401DCF90 as Image_LoadFromFile, with 1403030B0 as the reader instead of 1403031A0; Image_UpdatePicmip and 1401DBD90 load with it	0.8
+iw5mp_ship	1401DB890	function	R_DelayLoadImage		gfx_d3d/r_image.cpp	semantic	(image): called for each image with the delayLoadPixels flag (14010D320); Image_LoadFromFile or a default, "Couldn't load image '%s'", DB_LoadedExternalData: IW4 PC's R_DelayLoadImage	0.9
+iw5mp_ship	1401DB920	function	R_ReleaseLostImage		gfx_d3d/r_image.cpp	semantic	the callback 1401DBE30 (before Reset) gives DB_EnumXAssets for images: releases those of category 5 and up	0.75
+iw5mp_ship	1401DB950	function	R_ImageList_f		gfx_d3d/r_image.cpp	semantic	the "imagelist" command (1401C4FA0): collects the images, with "all" the renderer's own, sorts them and calls GetLevelDesc on each	0.95
+iw5mp_ship	1401DB880	function	R_GetImageList		gfx_d3d/r_image.cpp	semantic	the callback R_ImageList_f gives DB_EnumXAssets_FastFile: appends to {count, images[0x2000]}	0.85
+iw5mp_ship	1401DC060	function	imagecompare		gfx_d3d/r_image.cpp	semantic	the comparison R_ImageList_f sorts with	0.8
+iw5mp_ship	1401DAA50	function	sub_1401DAA50		gfx_d3d/r_image.cpp	semantic	std::sort's _Sort<GfxImage **>(first, last, ideal, pred), called by R_ImageList_f	0.85
+iw5mp_ship	14030C4B0	function	DB_EnumXAssets_FastFile		database/db_registry.cpp	semantic	(type, callback, data, includeOverride): a jump to 14010BB30; R_ImageList_f with type 10 and R_GetImageList	0.85
+iw5mp_ship	144AA87B0	data	cmd_args		qcommon/cmd.cpp	semantic	{nesting, localClientNum[8], controllerIndex[8], argc[8], argv[8]} as the reference's CmdArgs: R_ImageList_f reads argc and argv[1] ("all") through it	0.9
+iw5mp_ship	1401C1EE0	function	Load_VertexBuffer		gfx_d3d/r_buffers.cpp	semantic	(vb, data, bytes): R_AllocStaticVertexBuffer(vb, bytes, "Load_VertexBuffer"), memcpy, Unlock: its own name in the string	0.95
+iw5mp_ship	1401C2A50	function	R_FreeStaticVertexBuffer		gfx_d3d/r_buffers.cpp	semantic	(vb): Release in the alwaysfails loop; 1401C1820 frees the world's vertex buffers with it: IW4 PC's R_FreeStaticVertexBuffer	0.85
+iw5mp_ship	1401C2890	function	R_DestroyDynamicBuffers		gfx_d3d/r_buffers.cpp	semantic	releases every buffer R_CreateDynamicBuffers makes, then R_ShutdownTempSkinBuf: IW4 PC's R_DestroyDynamicBuffers	0.95
+iw5mp_ship	1401C2990	function	R_DestroyParticleCloudBuffer		gfx_d3d/r_buffers.cpp	semantic	releases the four buffers R_CreateParticleCloudBuffer makes	0.95
+iw5mp_ship	1401E8DE0	function	sub_1401E8DE0		gfx_d3d/r_pretess.cpp	semantic	(): when 14419D188 is set, clears it and unlocks the frame's skinnedCacheVb unless the device is lost	0.75
+iw5mp_ship	1401F5500	function	R_ShutdownTempSkinBuf		gfx_d3d/r_rendercmds.cpp	semantic	frees and clears the two buffers R_InitTempSkinBuf allocates (1444825D0 + 18AD80 i)	0.95
+iw5mp_ship	1448614A0	data	data_1448614A0		gfx_d3d/r_staticmodelcache.cpp	semantic	the static model cache's list heads, linked to themselves by 140203630; null before: whether there is a cache	0.8
+iw5mp_ship	140202C80	function	sub_140202C80		gfx_d3d/r_buffers.cpp	semantic	(arg): clears every world static model's cache ids (+0x4C), 140203630(arg), releases the cache's vertex buffer (14419D0F0): the counterpart of sub_140202C50	0.85
+iw5mp_ship	1401E6910	function	sub_1401E6910		gfx_d3d/r_material.cpp	semantic	callback of 1401E68C0 for asset types 7 and 6 (shaders): releases and clears +8	0.8
+iw5mp_ship	1401E6960	function	sub_1401E6960		gfx_d3d/r_material.cpp	semantic	the same code as 1401E6910, nothing refers to it	0.6
+iw5mp_ship	1401E69B0	function	sub_1401E69B0		gfx_d3d/r_material.cpp	semantic	callback of 1401E68C0 for asset type 8 (vertex declarations): releases and clears the 16 at +0x30	0.8
+iw5mp_ship	1401E6A10	function	sub_1401E6A10		gfx_d3d/r_material.cpp	semantic	the same code as 1401E69B0, nothing refers to it	0.6
+iw5mp_ship	1401DE670	function	R_CreateDeviceInternal		gfx_d3d/r_init.cpp	semantic	(hwnd, behavior, d3dpp) -> hr: CreateDevice up to 20 times, then on adapter 0, then the adapter's display mode into dx: IW4 PC's R_CreateDeviceInternal	0.95
+iw5mp_ship	1401DF920	function	R_SetD3DPresentParameters		gfx_d3d/r_init.cpp	semantic	(d3dpp, wndParms): CheckDeviceMultiSampleType from r_aaSamples down, then the D3DPRESENT_PARAMETERS: the reference's R_SetD3DPresentParameters with R_SetupAntiAliasing inlined	0.95
+iw5mp_ship	1401F5BC0	function	R_GetDepthStencilFormat		gfx_d3d/r_rendertarget.cpp	semantic	(renderTargetFormat): D24FS8 when the adapter takes it, else D24S8: the reference's name for the same choice	0.95
+iw5mp_ship	1401DFEB0	function	R_StoreDirect3DCaps		gfx_d3d/r_init.cpp	semantic	(adapterIndex): GetDeviceCaps ("GetDeviceCaps failed: %s"), the renderer choice, vidConfig and gfxMetrics, shadow map formats: the reference's R_StoreDirect3DCaps (R_GetDirect3DCaps, R_SetShadowmapFormats_DX inlined)	0.95
+iw5mp_ship	1401C2C00	function	sub_1401C2C00		gfx_d3d/r_caps.cpp	semantic	(caps): checks 33 capability bits and 10 ranges, a fatal error names the first missing, returns 1	0.8
+iw5mp_ship	1401DFA50	function	R_SetWndParms		gfx_d3d/r_init.cpp	semantic	(wndParms): r_displayMode, r_mode, r_aspectRatio, r_displayRefresh and r_aaSamples into GfxWindowParms: the reference's R_SetWndParms	0.95
+iw5mp_ship	1401DE890	function	R_InitHardware		gfx_d3d/r_init.cpp	semantic	(wndParms) -> bool: CreateWindowExA, then 1401DF1F0 (the device): R_InitGraphicsApi loops on it as the reference's R_InitHardware	0.85
+iw5mp_ship	1401DF000	function	R_InitGraphicsApi		gfx_d3d/r_init.cpp	semantic	(): with a device R_InitImages, Material_Init and the lights; else Direct3DCreate9, the adapter of the monitor at vid_xpos, caps, modes, then windows until one works: the reference's R_InitGraphicsApi	0.95
+iw5mp_ship	1401DF730	function	R_ReleaseForShutdownOrReset		gfx_d3d/r_init.cpp	semantic	(arg): releases the swap chains, render targets, buffers and queries; called before Reset and by R_Shutdown: IW4 PC's R_ReleaseForShutdownOrReset	0.9
+iw5mp_ship	1401DDFB0	function	R_BeginRegistration		gfx_d3d/r_init.cpp	semantic	(vidConfigOut): R_Init's calls in the reference's order (inlined), copies vidConfig, starts the render thread and gives it the device	0.95
+iw5mp_ship	1401DFCC0	function	R_Shutdown		gfx_d3d/r_init.cpp	semantic	(destroyWindow): the reference's R_Shutdown; with destroyWindow also what IW4 PC's R_Shutdown does: windows, device and IDirect3D9	0.95
+iw5mp_ship	1401DF650	function	sub_1401DF650		gfx_d3d/r_init.cpp	semantic	(): waits until the GPU is at most 2 frames behind, counts g_frontEndSwapFrame up and stores it as the back end data's endSwapFrame; called by R_IssueRenderCommandsBegin	0.85
+iw5mp_ship	1401DDF80	function	sub_1401DDF80		gfx_d3d/r_init.cpp	semantic	(query): stores it for frame 144435C9C in the ring of 8 at 144435CA0 and counts that frame up; RB_SwapBuffers calls it with the swap's query	0.85
+iw5mp_ship	1401DDE10	function	sub_1401DDE10		gfx_d3d/r_init.cpp	semantic	_com_error's scalar deleting destructor (its vftable is 140497588)	0.9
+iw5mp_ship	140497588	data	data_140497588		gfx_d3d/r_init.cpp	semantic	_com_error::vftable (RTTI)	0.95
+iw5mp_ship	14043AD38	function	sub_14043AD38		crt	semantic	operator delete(void *, size_t)	0.9
+iw5mp_ship	144435CF0	data	data_144435CF0		gfx_d3d/r_init.cpp	semantic	the 0x400 characters R_ErrorDescription returns	0.95
+iw5mp_ship	1401E05B0	function	sprintf_s		crt	semantic	(buffer, size, format, ...): the CRT's sprintf_s, called with 32 and "IDispatch error #%d"	0.85
+iw5mp_ship	14031A760	function	Com_sprintf		universal/q_shared.cpp	semantic	(dest, size, format, ...): R_ErrorDescription's "(error 0x%x)" into 0x400 characters	0.85
+iw5mp_ship	144435CA0	data	data_144435CA0		gfx_d3d/r_init.cpp	semantic	the ring of 8 swap event queries sub_1401E04D0 polls and sub_1401DDF80 fills	0.9
+iw5mp_ship	14442EAF0	data	r_displayMode		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_displayMode" (1401D7244)	0.95
+iw5mp_ship	14442ED78	data	r_vsync		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_vsync" (1401D8033)	0.95
+iw5mp_ship	14442ED80	data	r_aaMaxQuality		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_aaMaxQuality" (1401D8015)	0.95
+iw5mp_ship	14442ED88	data	r_aaSamples		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_aaSamples" (1401D7FDC)	0.95
+iw5mp_ship	14442EB58	data	r_rendererPreference		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_rendererPreference" (1401D9258)	0.95
+iw5mp_ship	14442EE38	data	r_floatz		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_floatz" (1401D83DD)	0.95
+iw5mp_ship	1441909C0	data	r_ssao		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_ssao" (1401B96D7)	0.95
+iw5mp_ship	140313430	function	Dvar_GetInt		universal/dvar.cpp	semantic	(name) -> int: called with "vid_xpos" and "vid_ypos"	0.85
+iw5mp_ship	140315A40	function	Dvar_SetInt		universal/dvar.cpp	semantic	(dvar, value): R_InitGraphicsApi steps r_aaSamples, r_displayRefresh, r_mode and r_displayMode with it	0.85
+iw5mp_ship	1402891F0	function	Sys_IsMainThread		qcommon/threads.cpp	semantic	() -> bool: R_CheckLostDevice resets the device only when it says so; the remote screen updates check it	0.8
+iw5mp_ship	14020AFB0	function	sub_14020AFB0		gfx_d3d/r_workercmds.cpp	semantic	(): R_CheckLostDevice's first call before a reset	0.6
+iw5mp_ship	1401F50F0	function	R_PopRemoteScreenUpdate		gfx_d3d/r_rendercmds.cpp	semantic	() -> how many remote screen updates were open, all ended: IW4 PC's R_PopRemoteScreenUpdate	0.9
+iw5mp_ship	1401F5200	function	R_PushRemoteScreenUpdate		gfx_d3d/r_rendercmds.cpp	semantic	(nesting): begins a remote screen update that many times: IW4 PC's R_PushRemoteScreenUpdate	0.9
+iw5mp_ship	14010E490	function	sub_14010E490		database/db_registry.cpp	semantic	(): R_CheckLostDevice's call between two render thread syncs before the reset	0.6
+iw5mp_ship	14010B840	function	sub_14010B840		database/db_registry.cpp	semantic	(): database code called before the reset (14010BA90 after it)	0.6
+iw5mp_ship	14010BA90	function	sub_14010BA90		database/db_registry.cpp	semantic	(): database code called after the reset (14010B840 before it)	0.6
+iw5mp_ship	1401C3210	function	R_Cinematic_BeginLostDevice		gfx_d3d/r_cinematic.cpp	semantic	(): stops Bink's background IO, pauses the movie, releases the cinematic's images, before a reset: IW4 PC's R_Cinematic_BeginLostDevice	0.85
+iw5mp_ship	1401C3980	function	R_Cinematic_EndLostDevice		gfx_d3d/r_cinematic.cpp	semantic	(): makes the movie's textures again after a reset and fills them black: IW4 PC's R_Cinematic_EndLostDevice	0.85
+iw5mp_ship	1401E9F30	function	R_ResetModelLighting		gfx_d3d/r_model_lighting.cpp	semantic	(): empties the model lighting entries; in the reference's R_Shutdown at the same place	0.85
+iw5mp_ship	1401DBE30	function	R_ReleaseLostImages		gfx_d3d/r_image.cpp	semantic	(): R_ReleaseLostImage on every image: IW4 PC's R_ReleaseLostImages	0.85
+iw5mp_ship	1401DBE60	function	R_ReloadLostImages		gfx_d3d/r_image.cpp	semantic	(): 1401DBD90 on every image after the reset: IW4 PC's R_ReloadLostImages	0.85
+iw5mp_ship	1401E68C0	function	sub_1401E68C0		gfx_d3d/r_material.cpp	semantic	(): releases every vertex declaration, vertex shader and pixel shader (asset types 8, 7, 6) before a reset	0.85
+iw5mp_ship	1401E6A70	function	sub_1401E6A70		gfx_d3d/r_material.cpp	semantic	(): makes them again (asset types 6, 7, 8) after a reset	0.85
+iw5mp_ship	1401C1820	function	R_ReleaseWorld		gfx_d3d/r_bsp.cpp	semantic	(): the world's model lighting, static model cache and, with the device lost, its two vertex buffers: IW4 PC's R_ReleaseWorld	0.85
+iw5mp_ship	1401C18A0	function	R_ReloadWorld		gfx_d3d/r_bsp.cpp	semantic	(): the world's two vertex buffers made again: IW4 PC's R_ReloadWorld	0.85
+iw5mp_ship	140202B70	function	sub_140202B70		gfx_d3d/r_staticmodelcache.cpp	semantic	(): empties the static model cache for this front end frame after a reset	0.8
+iw5mp_ship	140202BD0	function	sub_140202BD0		gfx_d3d/r_staticmodelcache.cpp	semantic	(arg): empties the static model cache	0.8
+iw5mp_ship	1401F6360	function	R_ShutdownRenderTargets		gfx_d3d/r_rendertarget.cpp	semantic	(): releases the 15 render targets' surfaces and images and clears them and dx.singleSampleDepthStencilSurface: the reference's R_ShutdownRenderTargets	0.95
+iw5mp_ship	1401F6250	function	R_InitShadowmapRenderTarget		gfx_d3d/r_rendertarget.cpp	semantic	(imageProgType, tileRes, tileCount, renderTarget): the depth image tileRes by tileRes * tileCount and the colour or depth surface it is drawn with: the reference's R_InitShadowmapRenderTarget	0.95
+iw5mp_ship	1401EA600	function	R_ShutdownModelLighting		gfx_d3d/r_model_lighting.cpp	semantic	(): releases the model lighting images (Image_Release) before a reset	0.8
+iw5mp_ship	1401B97D0	function	sub_1401B97D0		gfx_d3d/rb_ssao.cpp	semantic	(): releases the random rotations image sub_1401B9600 makes	0.8
+iw5mp_ship	1401F52B0	function	R_ShutdownRenderBuffers		gfx_d3d/r_rendercmds.cpp	semantic	(): frees the meshes' indices and releases their vertex buffers in both back end data and the front end's: IW4 PC's R_ShutdownRenderBuffers	0.9
+iw5mp_ship	1401B8A40	function	RB_FreeSunSpriteQueries		gfx_d3d/rb_sky.cpp	semantic	(): R_BeginRegistration calls it when RB_CalcSunSpriteSamples counts none, R_ReleaseForShutdownOrReset with the other queries: IW4 PC's RB_FreeSunSpriteQueries	0.8
+iw5mp_ship	1401DBAB0	function	R_InitImages		gfx_d3d/r_image.cpp	semantic	first of R_InitGraphicsApi's calls when the device exists, as the reference	0.9
+iw5mp_ship	1401E66B0	function	Material_Init		gfx_d3d/r_material.cpp	semantic	second of R_InitGraphicsApi's calls when the device exists, as the reference	0.9
+iw5mp_ship	1401E2310	function	sub_1401E2310		gfx_d3d/r_light.cpp	semantic	third of R_InitGraphicsApi's calls when the device exists (R_InitLightDefs in the reference)	0.7
+iw5mp_ship	1401D9440	function	sub_1401D9440		gfx_d3d/r_fog.cpp	semantic	fourth of R_InitGraphicsApi's calls when the device exists (R_ClearFogs in the reference)	0.7
+iw5mp_ship	14031BA00	function	Swap_Init		universal/com_shared.cpp	semantic	R_Init's first call, as the reference	0.85
+iw5mp_ship	1401C4FA0	function	R_RegisterCmds		gfx_d3d/r_cmds.cpp	semantic	adds "imagelist" and the other renderer commands; R_Init's third call	0.95
+iw5mp_ship	1401C5030	function	R_UnregisterCmds		gfx_d3d/r_cmds.cpp	semantic	removes the commands R_RegisterCmds adds; R_Shutdown's last call	0.95
+iw5mp_ship	1401AC170	function	RB_InitBackendGlobalStructs		gfx_d3d/rb_backend.cpp	semantic	the back end's code images, sampler states and their names; R_InitGlobalStructs' call	0.9
+iw5mp_ship	1403085D0	function	MatrixIdentity44		universal/com_math.cpp	semantic	(out): R_InitGlobalStructs calls it on rg's four identity matrices	0.9
+iw5mp_ship	140208FD0	function	R_WarnInit		gfx_d3d/r_warn.cpp	semantic	clears the warning counts (300 bytes); R_InitGlobalStructs' last call	0.95
+iw5mp_ship	1401D4570	function	R_InitDrawMethod		gfx_d3d/r_draw_method.cpp	semantic	R_Init's call after R_InitGlobalStructs, as the reference	0.85
+iw5mp_ship	1401AC6F0	function	RB_RegisterBackendAssets		gfx_d3d/rb_backend.cpp	semantic	registers fonts/smalldevfont; R_Init's call after R_InitGraphicsApi	0.95
+iw5mp_ship	140209350	function	R_InitWater		gfx_d3d/r_water.cpp	semantic	the sine table of 1024 for the water; R_Init's last call	0.95
+iw5mp_ship	1401F5280	function	R_ReleaseThreadOwnership		gfx_d3d/r_rendercmds.cpp	semantic	gives the render thread the device; R_BeginRegistration's last call	0.9
+iw5mp_ship	1401B4A10	function	sub_1401B4A10		gfx_d3d/r_light.cpp	semantic	(): writes the world's .grid file when one was recorded (R_SaveLightVisHistory in the reference's R_Shutdown)	0.7
+iw5mp_ship	1401C1930	function	sub_1401C1930		gfx_d3d/r_bsp.cpp	semantic	(): R_ReleaseWorld inlined, then rgp.world and the g_world pointers cleared (R_UnloadWorld in the reference)	0.8
+iw5mp_ship	1400CFC30	function	sub_1400CFC30		client_mp/cl_main_mp.cpp	semantic	R_Shutdown's first call when the window goes	0.6
+iw5mp_ship	14010D4E0	function	DB_LoadXAssets		database/db_file_load.cpp	semantic	(zoneInfo, zoneCount, sync): R_Shutdown calls it with {null, 0, 6}, 1, 3	0.85
+iw5mp_ship	14026C910	function	sub_14026C910		qcommon/common.cpp	semantic	R_Shutdown's call after DB_LoadXAssets	0.5
+iw5mp_ship	14010E220	function	sub_14010E220		database/db_registry.cpp	semantic	R_Shutdown's call before the images go	0.5
+iw5mp_ship	1401C4140	function	sub_1401C4140		gfx_d3d/r_cinematic.cpp	semantic	(): releases the cinematic's images at shutdown	0.7
+iw5mp_ship	1401F54B0	function	sub_1401F54B0		gfx_d3d/r_rendercmds.cpp	semantic	(): frees the render commands' memory (R_ShutdownRenderCommands)	0.75
+iw5mp_ship	1401DD380	function	sub_1401DD380		gfx_d3d/r_image_load_obj.cpp	semantic	R_Shutdown's last call when the window goes	0.5
+iw5mp_ship	144432674	data	data_144432674		gfx_d3d/r_init.cpp	semantic	vidConfig.displayFrequency: the wndParms.hz R_CheckLostDevice resets with	0.9
+iw5mp_ship	144432684	data	data_144432684		gfx_d3d/r_init.cpp	semantic	vidConfig's window mode: the wndParms.windowMode R_CheckLostDevice resets with	0.9
+iw5mp_ship	144432694	data	data_144432694		gfx_d3d/r_init.cpp	semantic	vidConfig.maxTextureSize: the smaller of the caps' MaxTextureWidth and Height	0.9
+iw5mp_ship	1444326A0	data	data_1444326A0		gfx_d3d/r_init.cpp	semantic	vidConfig.deviceSupportsGamma: bit 17 of Caps2 (D3DCAPS2_FULLSCREENGAMMA)	0.9
+iw5mp_ship	144431EEC	data	data_144431EEC		gfx_d3d/r_init.cpp	semantic	the frame count the static model cache is emptied for (rg.frontEndFrameCount)	0.7
+iw5mp_ship	14442F418	data	data_14442F418		gfx_d3d/r_init.cpp	semantic	bit 10 of the caps' TextureFilterCaps (MINFANISOTROPIC)	0.95
+iw5mp_ship	14442F419	data	data_14442F419		gfx_d3d/r_init.cpp	semantic	bit 26 of the caps' TextureFilterCaps (MAGFANISOTROPIC)	0.95
+iw5mp_ship	14442F41C	data	data_14442F41C		gfx_d3d/r_init.cpp	semantic	the caps' MaxAnisotropy	0.95
+iw5mp_ship	14442F420	data	data_14442F420		gfx_d3d/r_init.cpp	semantic	the caps' MaxUserClipPlanes, at most 6	0.9
+iw5mp_ship	14442F437	data	data_14442F437		gfx_d3d/r_init.cpp	semantic	CheckDeviceFormat(SURFACE, 'SSAA'): NVIDIA's transparency antialiasing; false without multisampling	0.9
+iw5mp_ship	14442F428	data	data_14442F428		gfx_d3d/r_init.cpp	semantic	gfxMetrics.shadowmapFormatPrimary: a depth texture (NULL colour) or R32F	0.9
+iw5mp_ship	14442F42C	data	data_14442F42C		gfx_d3d/r_init.cpp	semantic	gfxMetrics.shadowmapFormatSecondary	0.9
+iw5mp_ship	14442F430	data	data_14442F430		gfx_d3d/r_init.cpp	semantic	gfxMetrics.shadowmapBuildTechType: 2 depth, 3 colour	0.9
+iw5mp_ship	14442F434	data	data_14442F434		gfx_d3d/r_init.cpp	semantic	gfxMetrics.shadowmapSamplerState: 0x62 linear for depth textures, 0x61	0.9
+iw5mp_ship	14442F449	data	data_14442F449		gfx_d3d/r_init.cpp	semantic	r_glob.startedRenderThread: set by R_BeginRegistration, cleared by R_Shutdown	0.9
+iw5mp_ship	144431D80	data	data_144431D80		gfx_d3d/r_init.cpp	semantic	rg (0x8B0 bytes), its identityViewParms first: R_BeginRegistration clears it as the reference's R_InitGlobalStructs	0.95
+iw5mp_ship	144431A80	data	data_144431A80		gfx_d3d/r_init.cpp	semantic	rgp.needSortMaterials: set to 1 by R_InitGlobalStructs, as the reference	0.9
+iw5mp_ship	144431A84	data	data_144431A84		gfx_d3d/r_init.cpp	semantic	rgp after its first member (0x2FC bytes cleared by R_InitGlobalStructs)	0.9
+iw5mp_ship	144432450	data	data_144432450		gfx_d3d/r_init.cpp	semantic	rg.colorFacebookBlue: 0xFF995C3C as the reference's bytes 3C 5C 99 FF	0.95
+iw5mp_ship	144432630	data	data_144432630		gfx_d3d/r_init.cpp	semantic	one of the g_world pointers R_Shutdown clears	0.7
+iw5mp_ship	144432638	data	data_144432638		gfx_d3d/r_init.cpp	semantic	one of the g_world pointers R_Shutdown clears; R_ResetModelLighting reads the static models through it (g_worldDpvs)	0.75
+iw5mp_ship	144432640	data	data_144432640		gfx_d3d/r_init.cpp	semantic	one of the g_world pointers R_Shutdown clears	0.7
+iw5mp_ship	144432648	data	data_144432648		gfx_d3d/r_init.cpp	semantic	one of the g_world pointers R_Shutdown clears	0.7
+iw5mp_ship	14442F43C	data	data_14442F43C		gfx_d3d/r_init.cpp	semantic	cleared with the g_world pointers (g_worldCellCountPlusOne in the reference's R_Shutdown)	0.8
+iw5mp_ship	144432670	data	data_144432670		gfx_d3d/r_init.cpp	semantic	vidConfig's spot shadow map size (16 bits, 1024): R_InitRenderTargets makes render target 11 four of them high	0.9
+iw5mp_ship	144432672	data	data_144432672		gfx_d3d/r_init.cpp	semantic	vidConfig's sun shadow map size (16 bits, 2048): R_InitRenderTargets makes render target 10 two of them high	0.9
+iw5mp_ship	144440C00	data	data_144440C00		gfx_d3d/r_rendercmds.cpp	semantic	s_backEndData[2], 0x18AD80 bytes each: R_ShutdownRenderBuffers walks the mesh buffers at +0x1640	0.9
+iw5mp_ship	1444361E0	data	data_1444361E0		gfx_d3d/r_rendercmds.cpp	semantic	four meshes 0x40 apart that R_InitRenderBuffers makes and R_ShutdownRenderBuffers frees	0.75
+iw5mp_ship	1444362E0	data	data_1444362E0		gfx_d3d/r_rendercmds.cpp	semantic	four GfxMeshData freed by R_ShutdownRenderBuffers	0.75
+iw5mp_ship	1444363A0	data	data_1444363A0		gfx_d3d/r_rendercmds.cpp	semantic	two GfxMeshData freed by R_ShutdownRenderBuffers	0.75
+iw5mp_ship	14419D0E0	data	data_14419D0E0		gfx_d3d/r_buffers.cpp	semantic	gfxBuf's first member: memory at +8 that 1401C2B80 frees	0.7
+iw5mp_ship	14030D600	function	sub_14030D600		universal/com_memory.cpp	semantic	(memory): frees it (through the jump 140208E70 for the meshes' indices, R_ShutdownTempSkinBuf's buffers)	0.8
+iw5mp_ship	1401C2B80	function	sub_1401C2B80		gfx_d3d/r_buffers.cpp	semantic	(buffer): frees and clears the pointer at +8	0.85
+iw5mp_ship	140217F30	function	sub_140217F30		mjpeg/mjpeg.cpp	semantic	(): while capturing video, converts the frame (14021BF30) and pulses the encoder's event	0.85
+iw5mp_ship	140217490	function	sub_140217490		mjpeg/mjpeg.cpp	semantic	() -> bool: whether the screenshot surfaces (1448CD4E0) are there	0.9
+iw5mp_ship	1402174A0	function	sub_1402174A0		mjpeg/mjpeg.cpp	semantic	(): releases and clears the screenshot surfaces (1448CD4E0, 1448CD4E8)	0.9
+iw5mp_ship	140217320	function	sub_140217320		mjpeg/mjpeg.cpp	semantic	(device, surface): the screenshot's frame into a system memory surface, resolved first when multisampled, locked while the encoder's thread takes it	0.85
+iw5mp_ship	1448CD4D0	data	data_1448CD4D0		mjpeg/mjpeg.cpp	semantic	the semaphore 140217320 releases once the frame is locked	0.85
+iw5mp_ship	1448CD4D8	data	data_1448CD4D8		mjpeg/mjpeg.cpp	semantic	the object 140217320 waits on before it unlocks the frame	0.85
+iw5mp_ship	1448CD4E0	data	data_1448CD4E0		mjpeg/mjpeg.cpp	semantic	the screenshot's system memory surface (CreateOffscreenPlainSurface, SYSTEMMEM)	0.95
+iw5mp_ship	1448CD4E8	data	data_1448CD4E8		mjpeg/mjpeg.cpp	semantic	the screenshot's surface without multisampling (CreateRenderTarget)	0.95
+iw5mp_ship	1448CD4F8	data	data_1448CD4F8		mjpeg/mjpeg.cpp	semantic	the locked frame's pixels, for the encoder's thread	0.9
+iw5mp_ship	1443DD728	data	data_1443DD728		gfx_d3d/r_cinematic.cpp	semantic	the movie's HBINK (BinkPause's first argument in 1401C3210)	0.95
+iw5mp_ship	1443DD798	data	data_1443DD798		gfx_d3d/r_cinematic.cpp	semantic	the height of the movie's Y and alpha planes	0.85
+iw5mp_ship	1443DD7A0	data	data_1443DD7A0		gfx_d3d/r_cinematic.cpp	semantic	the height of the movie's cR and cB planes	0.85
+iw5mp_ship	1443DD878	data	data_1443DD878		gfx_d3d/r_cinematic.cpp	semantic	the Y plane's texture, cleared to 0	0.85
+iw5mp_ship	1443DD880	data	data_1443DD880		gfx_d3d/r_cinematic.cpp	semantic	a chrominance plane's texture, cleared to 0x80	0.85
+iw5mp_ship	1443DD888	data	data_1443DD888		gfx_d3d/r_cinematic.cpp	semantic	the other chrominance plane's texture, cleared to 0x80	0.85
+iw5mp_ship	1443DD890	data	data_1443DD890		gfx_d3d/r_cinematic.cpp	semantic	the alpha plane's texture or null, cleared to 0	0.85
+iw5mp_ship	1443DD8AC	data	data_1443DD8AC		gfx_d3d/r_cinematic.cpp	semantic	the playback's state: 1 while the device is lost	0.75
+iw5mp_ship	1443DD8B4	data	data_1443DD8B4		gfx_d3d/r_cinematic.cpp	semantic	the state R_Cinematic_BeginLostDevice put aside	0.8
+iw5mp_ship	1401C3F50	function	R_Cinematic_InitBinkTextures		gfx_d3d/r_cinematic.cpp	semantic	(): makes the movie planes' textures; called by R_Cinematic_EndLostDevice before it clears them	0.75
+iw5mp_ship	14020A280	function	R_EndFencePending		gfx_d3d/r_workercmds.cpp	semantic	() -> 1 while the back end data's endFence query (+0x419C8) hasn't signalled: the reference's R_EndFencePending	0.95
+iw5mp_ship	140209DF0	function	R_EndFenceBusy		gfx_d3d/r_workercmds.cpp	semantic	the check of worker command types 15, 16 and 24 (smodelcache, skin model, fx verts; table at 140560080): the fence alone, where the reference's R_EndFenceBusy also looks at queues	0.85
+iw5mp_ship	140209D20	function	R_MarkDrawPending		gfx_d3d/r_workercmds.cpp	semantic	the check of worker command type 22 (mark verts): type 12 not empty or the fence is out	0.85
+iw5mp_ship	140209E50	function	R_GenerateGlassVertsNeedsToWait		gfx_d3d/r_workercmds.cpp	semantic	the check of worker command type 21 (glass verts): types 19 and 20 not empty or the fence is out: the reference's R_GenerateGlassVertsNeedsToWait	0.95
+iw5mp_ship	14486CB80	data	g_workerCmds		gfx_d3d/r_workercmds.cpp	semantic	25 queues of 0x80 bytes, by type; +0xC counts the commands added, +0x10 those waiting (R_AddWorkerCmd 14020A110, 14020A7A0)	0.9
+iw5mp_ship	144861C38	data	data_144861C38		gfx_d3d/r_texturemem.cpp	semantic	ddraw.dll's module, while R_AvailableTextureMemory asks it	0.95
+iw5mp_ship	144861C30	data	data_144861C30		gfx_d3d/r_texturemem.cpp	semantic	the most R_AvailableTextureMemory has returned (1402088E0)	0.95
+iw5mp_ship	140499B70	data	data_140499B70		gfx_d3d/r_texturemem.cpp	semantic	IID_IDirectDraw7 (15E65EC0-3B9C-11D2-B92F-00609797EA5B)	0.95
+iw5mp_ship	140208960	function	R_AvailableTextureMemory		gfx_d3d/r_texturemem.cpp	semantic	() -> megabytes: DirectDraw's local video memory against GetAvailableTextureMem: IW4 PC's R_AvailableTextureMemory	0.9
+iw5mp_ship	140208AF0	function	sub_140208AF0		gfx_d3d/r_texturemem.cpp	semantic	(guid, name) -> bytes: an exclusive full-screen DirectDraw device's DDSCAPS_VIDEOMEMORY total	0.85
+iw5mp_ship	140208C30	function	sub_140208C30		gfx_d3d/r_texturemem.cpp	semantic	(guid) -> bytes: a DirectDraw device's DDSCAPS_LOCALVIDMEM total	0.85
+iw5mp_ship	140208910	function	sub_140208910		gfx_d3d/r_texturemem.cpp	semantic	DirectDrawEnumerateExA callback: the most sub_140208C30 says for devices without a monitor	0.85
+iw5mp_ship	140208940	function	sub_140208940		gfx_d3d/r_texturemem.cpp	semantic	DirectDrawEnumerateExA callback: the most sub_140208AF0 says	0.85
+iw5mp_ship	1402088E0	function	sub_1402088E0		gfx_d3d/r_texturemem.cpp	semantic	() -> megabytes: R_AvailableTextureMemory, never less than before	0.85
+iw5mp_ship	1401B8DB0	function	sub_1401B8DB0		gfx_d3d/r_init.cpp	semantic	(float) -> half float bits, rounded: used by sub_1401B9370	0.9
+iw5mp_ship	14489A820	data	data_14489A820		groupvoice/dsound_play.cpp	semantic	the IDirectSound8 that voices play through (dsound.dll ordinal 11, DirectSoundCreate8)	0.95
+iw5mp_ship	14489A828	data	data_14489A828		groupvoice/dsound_play.cpp	semantic	whether DSound_Init succeeded	0.95
+iw5mp_ship	14489C348	data	data_14489C348		groupvoice/dsound_record.cpp	semantic	the IDirectSoundCapture8 the microphone is recorded through	0.9
+iw5mp_ship	14489BD40	data	data_14489BD40		groupvoice/dsound_record.cpp	semantic	whether recording is set up	0.9
+iw5mp_ship	14489BD41	data	data_14489BD41		groupvoice/dsound_record.cpp	semantic	whether it is recording	0.9
+iw5mp_ship	14489C350	data	data_14489C350		groupvoice/dsound_record.cpp	semantic	the sample being recorded into	0.9
+iw5mp_ship	14489BD48	data	data_14489BD48		groupvoice/dsound_record.cpp	semantic	the function given what was recorded (14020BC20, a jump to Record_QueueAudioDataForEncoding's code)	0.85
+iw5mp_ship	140560150	data	data_140560150		groupvoice/dsound_play.cpp	semantic	a voice buffer's size, 51200	0.9
+iw5mp_ship	140560154	data	data_140560154		groupvoice/dsound_play.cpp	semantic	below this many queued bytes a voice plays slower (320)	0.9
+iw5mp_ship	140560158	data	data_140560158		groupvoice/dsound_play.cpp	semantic	above this many it plays faster (10000)	0.9
+iw5mp_ship	14056015C	data	data_14056015C		groupvoice/dsound_play.cpp	semantic	with this many a voice starts, and its speed is right again (6000)	0.9
+iw5mp_ship	140560160	data	data_140560160		groupvoice/dsound_play.cpp	semantic	how much slower (0.01)	0.9
+iw5mp_ship	140560164	data	data_140560164		groupvoice/dsound_play.cpp	semantic	how much faster (0.01)	0.9
+iw5mp_ship	140560168	data	data_140560168		groupvoice/dsound_record.cpp	semantic	the capture buffer's size, 51200	0.9
+iw5mp_ship	14056016C	data	data_14056016C		groupvoice/dsound_record.cpp	semantic	the recording's samples a second, 8192	0.9
+iw5mp_ship	140560174	data	data_140560174		groupvoice/dsound_record.cpp	semantic	the recording's channels, 1	0.9
+iw5mp_ship	14020C180	function	sub_14020C180		groupvoice/dsound_record.cpp	semantic	() -> the next dsound_sample_t of the pool at *14489C340, cleared to the defaults; null before recording is set up	0.85
+iw5mp_ship	14020B6A0	function	DSound_Init		groupvoice/dsound_play.cpp	semantic	(unused, hwnd): DirectSoundCreate8 and SetCooperativeLevel(PRIORITY); through 14020B650 from Voice_Init. Descriptive name, the original isn't known	0.6
+iw5mp_ship	14020B700	function	DSound_NewSample		groupvoice/dsound_play.cpp	semantic	() -> a sample with a playing buffer (CreateSoundBuffer), for each of Voice_Init's 18 clients. Descriptive name	0.6
+iw5mp_ship	14020B800	function	DSound_PlayFrame		groupvoice/dsound_play.cpp	semantic	(sample): starts, paces and ends a client's voice; 14033E9E0 calls it for each. Descriptive name	0.6
+iw5mp_ship	14020BA20	function	DSound_Shutdown		groupvoice/dsound_play.cpp	semantic	(): releases the IDirectSound8; the end of Voice_Shutdown. Descriptive name	0.6
+iw5mp_ship	14020BA50	function	DSound_StopSample		groupvoice/dsound_play.cpp	semantic	(sample) -> bool: Stop, position 0. Descriptive name	0.6
+iw5mp_ship	14020BAB0	function	DSound_AddSamples		groupvoice/dsound_play.cpp	semantic	(sample, data, size) -> bytes queued or -1; 14033E660 gives it a received voice packet's decoded samples. Descriptive name	0.6
+iw5mp_ship	14020BF10	function	DSoundRecord_DestroySample		groupvoice/dsound_record.cpp	semantic	(sample): releases its playing buffer; Voice_Shutdown calls it for each client. Descriptive name	0.6
+iw5mp_ship	14020BF50	function	DSoundRecord_Frame		groupvoice/dsound_record.cpp	semantic	(): locks what was captured since the last call and hands it to 14489BD48; 14033E520 calls it every frame. Descriptive name	0.6
+iw5mp_ship	14020C1F0	function	DSoundRecord_Shutdown		groupvoice/dsound_record.cpp	semantic	(): releases the IDirectSoundCapture8. Descriptive name	0.6
+iw5mp_ship	14020C220	function	DSoundRecord_Start		groupvoice/dsound_record.cpp	semantic	(sample) -> Start's result or -1: CreateCaptureBuffer once, then Start(LOOPING). Descriptive name	0.6
+iw5mp_ship	14020C320	function	DSoundRecord_Stop		groupvoice/dsound_record.cpp	semantic	(sample) -> Release's result or -1: Stop, then releases the capture buffer. Descriptive name	0.6
+iw5mp_ship	1401B05D0	function	RB_StandardDrawCommands		gfx_d3d/rb_draw3d.cpp	semantic	(viewInfo): the jump of RB_Draw3DInternal; its calls follow the reference's RB_StandardDrawCommands (shadow maps, opaque, sun, emissive, sun post effects) with the frame's end fence issued last	0.95
+iw5mp_ship	140202C30	function	sub_140202C30		gfx_d3d/r_staticmodelcache.cpp	semantic	(cachedIndex) -> its 8-byte entry at 1447FF7F0 (the index is one more)	0.85
+iw5mp_ship	140499AB0	data	data_140499AB0		gfx_d3d/r_staticmodelcache.cpp	semantic	the vertices a static model cache entry of each allocation level has room for (16, 21, 28, 32, ...)	0.85
+iw5mp_ship	14442EE50	data	r_depthPrepass		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_depthPrepass" (1401D845E)	0.95
+iw5mp_ship	1401B2630	function	sub_1401B2630		gfx_d3d/rb_draw3d.cpp	semantic	(backEndData + 0x4193C): RB_StandardDrawCommands' call before the shadow maps	0.6
+iw5mp_ship	1401F4740	function	R_AnySunHasShadowMap		gfx_d3d/r_rendercmds.cpp	semantic	(data) -> bool: any sun light's bit in sceneLightHasShadowMap: the reference's R_AnySunHasShadowMap	0.95
+iw5mp_ship	1401B9A80	function	RB_SunShadowMaps		gfx_d3d/rb_sunshadow.cpp	semantic	(data, viewInfo): after R_AnySunHasShadowMap, as the reference	0.95
+iw5mp_ship	1401B8AB0	function	RB_SpotShadowMaps		gfx_d3d/rb_spotshadow.cpp	semantic	(data, viewInfo): when spotShadowCount, as the reference	0.95
+iw5mp_ship	1401B04E0	function	RB_IsOpaqueReady		gfx_d3d/rb_draw3d.cpp	semantic	the callback of RB_StandardDrawCommands' first wait, as the reference	0.9
+iw5mp_ship	1401B04B0	function	RB_IsEmissiveReady		gfx_d3d/rb_draw3d.cpp	semantic	the callback of its wait before the emissive surfaces, as the reference	0.9
+iw5mp_ship	1401C4F80	function	R_InitContext		gfx_d3d/r_cmdbuf.cpp	semantic	(data, cmdBuf): cmdBuf->device = dx.device; before each draw list, as the reference's R_InitContext	0.95
+iw5mp_ship	1401B01D0	function	sub_1401B01D0		gfx_d3d/rb_depthprepass.cpp	semantic	(renderTargetId, viewInfo, cmdBuf, arg3): draws the depth prepass's lists into a target (callback 1401B0280)	0.8
+iw5mp_ship	140208E80	function	sub_140208E80		gfx_d3d/r_utils.cpp	semantic	(color, clientIndex): the clear colour by r_clear, r_clearColor or the view's fog colour	0.85
+iw5mp_ship	1401B0510	function	RB_PIP_ClearViewportZ		gfx_d3d/rb_draw3d.cpp	semantic	(depth, clientIndex): clears the picture in picture viewport's depth on the scene target, as the reference	0.9
+iw5mp_ship	1401D3D80	function	sub_1401D3D80		gfx_d3d/r_draw_lit.cpp	semantic	(viewInfo, drawList, cmdBuf): the first list drawn after the clear	0.7
+iw5mp_ship	1401D3F40	function	sub_1401D3F40		gfx_d3d/r_draw_lit.cpp	semantic	(viewInfo, drawList, cmdBuf, arg3): the list drawn after the depth prepass	0.7
+iw5mp_ship	1401D3FE0	function	sub_1401D3FE0		gfx_d3d/r_draw_lit.cpp	semantic	(viewInfo, drawList, cmdBuf): the list drawn before ambient occlusion	0.7
+iw5mp_ship	1401D3C50	function	R_DrawEmissive		gfx_d3d/r_draw_emissive.cpp	semantic	(viewInfo, drawList, cmdBuf): after RB_IsEmissiveReady, as the reference	0.9
+iw5mp_ship	1401B9810	function	sub_1401B9810		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo) -> bool: not a PIP view, +0x9FC set and data_14442F439	0.85
+iw5mp_ship	1401B9800	function	sub_1401B9800		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo) -> its byte at +0x9FE: the downsampled ambient occlusion	0.85
+iw5mp_ship	1401B8F90	function	sub_1401B8F90		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo): "SSAO Calc/Apply Downsampled"	0.9
+iw5mp_ship	1401B9020	function	sub_1401B9020		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo): "SSAO Calc/Apply Fullres"	0.9
+iw5mp_ship	1401B0E90	function	RB_StandardDrawCommands_PreDrawOcclusionQueriesAndSun		gfx_d3d/rb_draw3d.cpp	semantic	(viewInfo): R_InitCmdBufSourceState, the target, R_BeginView and R_SetViewportStruct in the reference's order	0.95
+iw5mp_ship	1401B8530	function	RB_DrawSun		gfx_d3d/rb_sky.cpp	semantic	(viewInfoIndex): after the occlusion queries, as the reference	0.95
+iw5mp_ship	1401B86B0	function	RB_DrawSunPostEffects		gfx_d3d/rb_sky.cpp	semantic	(viewInfoIndex): after R_DrawEmissive, as the reference	0.95
+iw5mp_ship	1402013D0	function	R_BeginView		gfx_d3d/r_state_utils.cpp	semantic	(source, sceneDef, viewParms): the reference's R_BeginView	0.95
+iw5mp_ship	140201200	function	R_SetViewportStruct		gfx_d3d/r_state_utils.cpp	semantic	(source, viewport): the reference's R_SetViewportStruct	0.95
+iw5mp_ship	14442F0A0	data	developer		gfx_d3d/r_dvars.cpp	semantic	registered with the name "developer" (1401D91DE)	0.9
+iw5mp_ship	14021C6D0	function	sub_14021C6D0		gfx_d3d/r_video_convert.cpp	semantic	(): frees the planes and releases the seven device objects sub_14021C3D0 makes; called by 140217ED0 when the capture ends	0.9

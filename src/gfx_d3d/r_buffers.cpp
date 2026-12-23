@@ -2,9 +2,11 @@
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_state.h"
+#include "gfx_d3d/r_draw_staticmodel.h"
 #include "qcommon/dvar.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 static inline IDirect3DDevice9 *R_Device()
 {
@@ -207,4 +209,74 @@ void sub_140202C50()
 {
 	R_AllocDynamicVertexBuffer(&data_14419D0F0, 0xC00000);
 	sub_140203630(0);
+}
+
+// Store 1401C1EE0  gfx_d3d/r_buffers.cpp (PC: Load_VertexBuffer)
+// A zone's vertex data as a static vertex buffer; none without data or r_loadForRenderer.
+void Load_VertexBuffer(IDirect3DVertexBuffer9 **vb, const void *data, int sizeInBytes)
+{
+	if (!r_loadForRenderer->current.enabled || !data)
+	{
+		*vb = nullptr;
+		return;
+	}
+	memcpy(R_AllocStaticVertexBuffer(vb, sizeInBytes), data, sizeInBytes);
+	(*(IDirect3DBufferVtbl **)*vb)->Unlock(*vb);
+}
+
+// Store 1401C2A50  gfx_d3d/r_buffers.cpp (PC: R_FreeStaticVertexBuffer)
+void R_FreeStaticVertexBuffer(IDirect3DVertexBuffer9 *vb)
+{
+	R_ReleaseAndClear(vb);
+}
+
+static inline void R_ReleaseBuffer(void *&buffer)
+{
+	if (buffer)
+		R_ReleaseAndClear(buffer);
+}
+
+// Store 1401C2890  gfx_d3d/r_buffers.cpp (PC: R_DestroyDynamicBuffers)
+// Releases what R_CreateDynamicBuffers made.
+void R_DestroyDynamicBuffers()
+{
+	sub_1401E8DE0();
+	for (int i = 0; i < 2; ++i)
+		R_ReleaseBuffer(data_14419D0F8[i].buffer);
+	R_ReleaseBuffer(data_14419D138.buffer);
+	for (int i = 0; i < 2; ++i)
+		R_ReleaseBuffer(data_14419D158[i].buffer);
+	R_ReleaseBuffer(data_14419D190.buffer);
+	R_ShutdownTempSkinBuf();
+}
+
+// Store 1401C2990  gfx_d3d/r_buffers.cpp (PC: R_DestroyParticleCloudBuffer)
+void R_DestroyParticleCloudBuffer()
+{
+	if (particleCloudVertexBuffer)
+		R_ReleaseAndClear(particleCloudVertexBuffer);
+	if (particleCloudIndexBuffer)
+		R_ReleaseAndClear(particleCloudIndexBuffer);
+	if (particleCloudSparkVertexBuffer)
+		R_ReleaseAndClear(particleCloudSparkVertexBuffer);
+	if (particleCloudSparkIndexBuffer)
+		R_ReleaseAndClear(particleCloudSparkIndexBuffer);
+}
+
+// Store 140202C80  gfx_d3d (PC only)
+// Empties the static model cache, when there is one (no model of the world is in it any more), and releases its vertex
+// buffer: sub_140202C50's counterpart.
+void sub_140202C80(int arg)
+{
+	if (*(void **)data_1448614A0)
+	{
+		if (data_144431BB0)
+		{
+			for (unsigned int i = 0; i < data_144431BB0->smodelCount; ++i)
+				memset((void *)data_144431BB0->smodelDrawInsts[i].cacheId, 0, sizeof(data_144431BB0->smodelDrawInsts[i].cacheId));
+		}
+		sub_140203630(arg);
+	}
+	if (data_14419D0F0)
+		R_ReleaseAndClear(data_14419D0F0);
 }

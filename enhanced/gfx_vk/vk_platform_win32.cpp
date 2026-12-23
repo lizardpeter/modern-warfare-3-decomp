@@ -22,6 +22,20 @@ void GfxVkPlatform_Log(const char *text)
 	OutputDebugStringA(text);
 }
 
+void GfxVkPlatform_Fatal(const char *text)
+{
+	// not Com_Error: that shuts the renderer down, and would wait for a GPU that is gone
+	OutputDebugStringA(text);
+	MessageBoxA(nullptr, text, "Modern Warfare 3: Vulkan", MB_ICONERROR);
+	TerminateProcess(GetCurrentProcess(), 1);
+	__builtin_trap();
+}
+
+unsigned int GfxVkPlatform_ThreadId()
+{
+	return GetCurrentThreadId();
+}
+
 void *GfxVkPlatform_Alloc(unsigned long long size)
 {
 	void *block = malloc(size);
@@ -38,6 +52,20 @@ void *GfxVkPlatform_Realloc(void *block, unsigned long long size)
 void GfxVkPlatform_Free(void *block)
 {
 	free(block);
+}
+
+// Slim reader/writer locks (a pointer, zero when free), which the reconstruction's windows.h doesn't have.
+extern "C" __declspec(dllimport) void __stdcall AcquireSRWLockExclusive(void **lock);
+extern "C" __declspec(dllimport) void __stdcall ReleaseSRWLockExclusive(void **lock);
+
+void GfxVkPlatform_Lock(GfxVkMutex *mutex)
+{
+	AcquireSRWLockExclusive(mutex->state);
+}
+
+void GfxVkPlatform_Unlock(GfxVkMutex *mutex)
+{
+	ReleaseSRWLockExclusive(mutex->state);
 }
 
 const char *GfxVkPlatform_SurfaceExtension()

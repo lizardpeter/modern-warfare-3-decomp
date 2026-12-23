@@ -25,6 +25,7 @@ function	size	sites	methods
 1401C2070	199	1	CreateVertexBuffer:1
 1401C2140	394	2	CreateIndexBuffer:2
 1401C22D0	1471	2	CreateIndexBuffer:2
+1401C2AA0	163	1	CreateVertexBuffer:1
 1401D3780	880	3	SetTexture:3
 1401D3B00	324	4	SetStreamSource:4
 1401D5190	457	1	SetIndices:1
@@ -34,16 +35,19 @@ function	size	sites	methods
 1401D6FE0	276	3	SetIndices:1 SetStreamSource:2
 1401DAE20	296	1	CreateTexture:1
 1401DAF50	316	1	CreateTexture:1
+1401DB090	330	1	CreateVolumeTexture:1
 1401DB1E0	220	1	CreateCubeTexture:1
 1401DB500	895	2	CreateCubeTexture:1 CreateVolumeTexture:1
 1401DE540	141	1	EndScene:1
-1401DE770	285	2	CreateQuery:2
+1401DE770	285	3	CreateQuery:3
 1401E6210	262	1	CreatePixelShader:1
 1401E6320	295	1	CreateVertexShader:1
 1401E6AC0	245	1	CreatePixelShader:1
 1401E6BE0	278	1	CreateVertexShader:1
 1401E8E20	1282	1	UpdateTexture:1
 1401F5C50	316	1	CreateDepthStencilSurface:1
+1401F5E40	1036	1	CreateDepthStencilSurface:1
+1401F6250	270	1	CreateRenderTarget:1
 1401FBBE0	253	1	SetIndices:1
 1401FBD00	415	3	SetPixelShaderConstantF:3
 1401FBEA0	472	1	SetVertexShaderConstantF:1
@@ -56,9 +60,10 @@ function	size	sites	methods
 1401FC9F0	375	1	SetVertexShaderConstantF:1
 1401FCBC0	202	2	SetVertexDeclaration:1 SetVertexShader:1
 1401FE7D0	247	2	SetScissorRect:1 SetViewport:1
-1401FE9A0	571	7	SetRenderState:7
+1401FE9A0	571	8	SetRenderState:8
 1401FEBE0	513	7	SetRenderState:7
 1401FEDF0	128	2	SetStreamSource:2
+1401FEE70	407	1	Clear:1
 1401FF230	67	1	SetTexture:1
 1401FF320	52	1	DrawIndexedPrimitive:1
 1401FF360	883	2	SetScissorRect:1 SetViewport:1
@@ -71,7 +76,7 @@ function	size	sites	methods
 140200090	123	3	SetRenderState:3
 140200110	393	8	SetSamplerState:8
 1402002A0	121	1	SetScissorRect:1
-140200340	786	17	SetRenderState:17
+140200340	786	18	SetRenderState:18
 140200660	77	3	SetRenderState:3
 140200760	180	2	SetStreamSource:2
 1402008D0	425	4	SetDepthStencilSurface:1 SetRenderState:1 SetRenderTarget:1 SetTexture:1

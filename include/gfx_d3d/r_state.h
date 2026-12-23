@@ -627,9 +627,9 @@ struct OcclusionQuery
 	bool isValidPos;
 	float position[3];
 	float depthBias;
-	int hitNum;
+	float lastVisibility;  // the share of its samples seen last, 0 to 1
 	int localClientNum;
-	float lastVisibility;
+	int hitNum;            // what sub_1401B7E50's trace hit last
 	bool issued[2];
 	IDirect3DQuery9 *query[2];
 };
@@ -642,6 +642,13 @@ extern bool s_occlusionQueriesInited;
 void Sys_EnterCriticalSection(int critSect);
 void Sys_LeaveCriticalSection(int critSect);
 void sub_1401B7110();
+void sub_1401B7E50(OcclusionQuery *query);
+void RB_DrawOcclusionQueries(int localClientNum);
+void RB_FreeOcclusionQueries();
+void RB_SetIdentity();
+void RB_SetTessTechnique(const Material *material, int techType, int statsTarget);
+void RB_TessRectBillboard(const float *position, bool inWorld, float width, float height, unsigned int color,
+	float depthBias);
 void RB_InitOcclusionQueries();
 unsigned short RB_AllocOcclusionQuery(int localClientNum, const float *position, bool arg2, float depthBias);
 void R_WarnOncePerFrame(int warnType, ...);

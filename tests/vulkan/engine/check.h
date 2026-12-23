@@ -19,7 +19,7 @@ static int s_failures;
 		} \
 	} while (0)
 
-static bool StartVulkan()
+inline bool StartVulkan()
 {
 	GfxVkInitParms parms = {};
 	parms.validation = true;
@@ -29,7 +29,7 @@ static bool StartVulkan()
 	return false;
 }
 
-static int Finish(const char *what)
+inline int Finish(const char *what)
 {
 	GfxVkD3d9_Shutdown();
 	GfxVk_Shutdown();

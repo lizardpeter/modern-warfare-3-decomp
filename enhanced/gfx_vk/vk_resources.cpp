@@ -4,7 +4,7 @@
 
 #include "vk_device.h"
 
-bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible)
+static bool CreateBuffer(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties)
 {
 	memset(buffer, 0, sizeof(*buffer));
 	VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -19,9 +19,13 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 	}
 	VkMemoryRequirements requirements;
 	vk.GetBufferMemoryRequirements(gfxVk.device, buffer->buffer, &requirements);
-	const VkMemoryPropertyFlags properties = hostVisible
-		? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-		: (VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+	// memory the CPU caches is only a wish: Vulkan promises a buffer visible and coherent memory, not that
+	bool found = false;
+	for (u32 i = 0; i < gfxVk.memory.memoryTypeCount; i++)
+		found |= requirements.memoryTypeBits >> i & 1
+			&& (gfxVk.memory.memoryTypes[i].propertyFlags & properties) == properties;
+	if (!found)
+		properties &= ~(VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
 	if (!GfxVkMemory_Alloc(&requirements, properties, &buffer->allocation))
 	{
 		vk.DestroyBuffer(gfxVk.device, buffer->buffer, nullptr);
@@ -37,6 +41,19 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 	buffer->size = size;
 	buffer->usage = usage;
 	return true;
+}
+
+static const VkMemoryPropertyFlags HOST_MEMORY = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
+bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible)
+{
+	return CreateBuffer(buffer, size, usage,
+		hostVisible ? HOST_MEMORY : (VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+}
+
+bool GfxVkBuffer_CreateReadBack(GfxVkBuffer *buffer, VkDeviceSize size)
+{
+	return CreateBuffer(buffer, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, HOST_MEMORY | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
 }
 
 static VkImageAspectFlags AspectOf(VkFormat format)
@@ -100,8 +117,24 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	if (parms->cube)
 		info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
 	const VkFormat textureFormat = parms->textureFormat ? parms->textureFormat : parms->format;
-	if (textureFormat != parms->format || parms->srgbTargetFormat)
+	// Every format a view of it has, so that the GPU can still keep it compressed.
+	const VkFormat all[4] = {parms->format, textureFormat, parms->srgbTextureFormat, parms->srgbTargetFormat};
+	VkFormat formats[4];
+	VkImageFormatListCreateInfo list = {VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
+	list.pViewFormats = formats;
+	for (VkFormat format : all)
+	{
+		bool known = format == VK_FORMAT_UNDEFINED;
+		for (u32 i = 0; i < list.viewFormatCount; i++)
+			known |= formats[i] == format;
+		if (!known)
+			formats[list.viewFormatCount++] = format;
+	}
+	if (list.viewFormatCount > 1)
+	{
 		info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+		info.pNext = &list;
+	}
 	VkResult result = vk.CreateImage(gfxVk.device, &info, nullptr, &image->image);
 	if (result != VK_SUCCESS)
 	{
@@ -134,6 +167,7 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	const VkImageViewType type = volume ? VK_IMAGE_VIEW_TYPE_3D
 		: parms->cube ? (parms->arrayLayers > 6 ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_CUBE)
 		: parms->arrayLayers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+	image->viewType = type;
 	image->view = GfxVkImage_CreateView(image, type, 0, parms->mipLevels, 0, parms->arrayLayers);
 	image->textureView = image->view;
 	const VkComponentMapping *map = &parms->components;
@@ -145,6 +179,13 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 		const VkImageSubresourceRange range = {twoAspects ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : image->aspect,
 			0, parms->mipLevels, 0, parms->arrayLayers};
 		image->textureView = CreateView(image, type, textureFormat, *map, &range);
+	}
+	if (image->view && parms->usage & VK_IMAGE_USAGE_SAMPLED_BIT && parms->srgbTextureFormat)
+	{
+		const VkImageSubresourceRange range = {image->aspect, 0, parms->mipLevels, 0, parms->arrayLayers};
+		image->srgbTextureView = CreateView(image, type, parms->srgbTextureFormat, *map, &range);
+		if (!image->srgbTextureView)
+			return false;
 	}
 	if (image->view && parms->srgbTargetFormat)
 	{
@@ -204,7 +245,8 @@ static LayoutUse UseOf(VkImageLayout layout)
 
 void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout)
 {
-	if (image->layout == layout)
+	// Clears and copies into an image one after the other need an order too.
+	if (image->layout == layout && layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
 		return;
 	const LayoutUse from = UseOf(image->layout);
 	const LayoutUse to = UseOf(layout);

@@ -17,7 +17,8 @@ struct GfxStaticModelDrawInst
 	unsigned short lightingHandle;  // 1: lit by its ground lighting alone
 	char unknown44[0x48 - 0x44];
 	unsigned int groundLighting;    // GfxColor
-	char unknown4C[0x58 - 0x4C];
+	unsigned short cacheId[4];      // where its surfaces are in the static model cache, per level of detail; 0: nowhere
+	char unknown54[0x58 - 0x54];
 };
 static_assert(sizeof(GfxStaticModelDrawInst) == 0x58, "GfxStaticModelDrawInst (Store)");
 
@@ -63,12 +64,16 @@ struct GfxWorld
 {
 	char unknown0[0x118];
 	const unsigned short *indices;                  // draw.indices
-	char unknown120[0x330 - 0x120];
+	char unknown120[0x2B8 - 0x120];
+	unsigned int smodelCount;                       // dpvs.smodelCount
+	char unknown2BC[0x330 - 0x2BC];
 	const GfxSurface *surfaces;                     // dpvs.surfaces
 	char unknown338[0x340 - 0x338];
 	const GfxStaticModelDrawInst *smodelDrawInsts;  // dpvs.smodelDrawInsts
 };
 static_assert(__builtin_offsetof(GfxWorld, indices) == 0x118, "GfxWorld::draw.indices (Store)");
+static_assert(__builtin_offsetof(GfxStaticModelDrawInst, cacheId) == 0x4C, "GfxStaticModelDrawInst::cacheId (Store)");
+static_assert(__builtin_offsetof(GfxWorld, smodelCount) == 0x2B8, "GfxWorld::dpvs.smodelCount (Store)");
 static_assert(__builtin_offsetof(GfxWorld, surfaces) == 0x330, "GfxWorld::dpvs.surfaces (Store)");
 static_assert(__builtin_offsetof(GfxWorld, smodelDrawInsts) == 0x340, "GfxWorld::dpvs.smodelDrawInsts (Store)");
 

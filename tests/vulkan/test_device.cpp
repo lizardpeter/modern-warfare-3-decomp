@@ -304,7 +304,11 @@ static int SwapChain()
 		VkCommandBuffer cmd = GfxVk_BeginFrame();
 		GfxDevice device;
 		device.Begin(cmd);
-		device.ClearColor(GfxVk_BackBuffer(), colors[i & 1]);
+		GfxVkImage *image;
+		CHECK(GfxVk_AcquireBackBuffer(&image) && image, "frame %u: no image to present: %s", i, gfxVk.error);
+		if (!image)
+			break;
+		device.ClearColor(image, colors[i & 1]);
 		device.End();
 		CHECK(GfxVk_EndFrame(), "frame %u: %s", i, gfxVk.error);
 	}
