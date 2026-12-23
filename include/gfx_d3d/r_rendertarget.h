@@ -26,7 +26,7 @@ void R_InitFullscreenRenderTargetImage(int imageProgType, FullscreenType screenT
 	int usage, GfxRenderTarget *renderTarget);
 
 extern const dvar_t *r_floatz;
-extern const dvar_t *r_ssaoStrength;
+extern const dvar_t *r_ssao;
 void R_InitShadowmapRenderTarget(int imageProgType, unsigned short tileRes, unsigned short tileCount,
 	GfxRenderTarget *renderTarget);
 void R_InitRenderTargets();

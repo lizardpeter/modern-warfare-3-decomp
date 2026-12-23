@@ -283,3 +283,4 @@ extern void *data_144432638;
 extern void *data_144432640;
 extern void *data_144432648;
 extern int data_14442F43C;
+unsigned short sub_1401B8DB0(float value);  // a float as a half float

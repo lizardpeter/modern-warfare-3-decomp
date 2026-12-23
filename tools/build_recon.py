@@ -163,9 +163,10 @@ def import_slots(pe):
     return out
 
 
-# imports by ordinal, named (the exes import XInput by ordinal only)
+# imports by ordinal, named (the exes import XInput and DirectSound by ordinal only)
 BY_ORDINAL = {(dll, ordinal): name for dll in ("xinput1_3.dll", "xinput1_4.dll")
               for ordinal, name in ((2, "XInputGetState"), (3, "XInputSetState"), (4, "XInputGetCapabilities"))}
+BY_ORDINAL["dsound.dll", 11] = "DirectSoundCreate8"
 
 
 def hybrid_entry(exe_base, enhanced=False):

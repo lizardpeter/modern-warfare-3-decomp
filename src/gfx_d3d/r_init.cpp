@@ -15,6 +15,7 @@
 #include "gfx_d3d/r_model_lighting.h"
 #include "gfx_d3d/r_state.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -908,4 +909,29 @@ void R_Shutdown(int destroyWindow)
 		sub_1401DD380();
 	}
 	R_UnregisterCmds();
+}
+
+// Store 1401B9370  gfx_d3d (PC only)
+// The ambient occlusion's random rotations: each of the 4 x 4 texels the sine and cosine of a sixteenth of a half turn
+// (0 to 15 of them, scattered), as half floats. The rows are taken to be 16 bytes apart (bugs.tsv B0038).
+void sub_1401B9370(GfxImage *image)
+{
+	static const unsigned char texels[16] = {5, 7, 13, 9, 15, 0, 3, 2, 11, 1, 12, 14, 4, 8, 6, 10};
+	float sines[16];
+	float cosines[16];
+	for (int i = 0; i < 16; ++i)
+	{
+		float angle = (float)i * 3.1415927f * 0.0625f;
+		sines[i] = sinf(angle);
+		cosines[i] = cosf(angle);
+	}
+	D3DLOCKED_RECT locked;
+	(*(IDirect3DTexture9Vtbl **)image->texture)->LockRect(image->texture, 0, &locked, nullptr, 0);
+	unsigned short *pixels = (unsigned short *)locked.pBits;
+	for (int i = 0; i < 16; ++i)
+	{
+		pixels[2 * texels[i]] = sub_1401B8DB0(sines[i]);
+		pixels[2 * texels[i] + 1] = sub_1401B8DB0(cosines[i]);
+	}
+	(*(IDirect3DTexture9Vtbl **)image->texture)->UnlockRect(image->texture, 0);
 }

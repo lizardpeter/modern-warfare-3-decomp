@@ -165,7 +165,7 @@ void R_InitRenderTargets()
 		desc.Format, 2, &gfxRenderTargets[0]);
 	R_InitShadowmapRenderTarget(0, data_144432672, 2, &gfxRenderTargets[10]);
 	R_InitShadowmapRenderTarget(1, data_144432670, 4, &gfxRenderTargets[11]);
-	if (r_ssaoStrength->current.integer)
+	if (r_ssao->current.integer)
 	{
 		R_InitFullscreenRenderTargetImage(13, FULLSCREEN_SCENE, 1, desc.Format, 1, &gfxRenderTargets[12]);
 		R_InitFullscreenRenderTargetImage(14, FULLSCREEN_SCENE, 1, desc.Format, 1, &gfxRenderTargets[13]);

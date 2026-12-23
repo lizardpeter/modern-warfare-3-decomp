@@ -898,7 +898,7 @@ iw5mp_ship	14442ED80	data	r_aaMaxQuality		gfx_d3d/r_dvars.cpp	semantic	registere
 iw5mp_ship	14442ED88	data	r_aaSamples		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_aaSamples" (1401D7FDC)	0.95
 iw5mp_ship	14442EB58	data	r_rendererPreference		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_rendererPreference" (1401D9258)	0.95
 iw5mp_ship	14442EE38	data	r_floatz		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_floatz" (1401D83DD)	0.95
-iw5mp_ship	1441909C0	data	r_ssaoStrength		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_ssaoStrength" near 1401B96D7	0.7
+iw5mp_ship	1441909C0	data	r_ssao		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_ssao" (1401B96D7)	0.95
 iw5mp_ship	140313430	function	Dvar_GetInt		universal/dvar.cpp	semantic	(name) -> int: called with "vid_xpos" and "vid_ypos"	0.85
 iw5mp_ship	140315A40	function	Dvar_SetInt		universal/dvar.cpp	semantic	(dvar, value): R_InitGraphicsApi steps r_aaSamples, r_displayRefresh, r_mode and r_displayMode with it	0.85
 iw5mp_ship	1402891F0	function	Sys_IsMainThread		qcommon/threads.cpp	semantic	() -> bool: R_CheckLostDevice resets the device only when it says so; the remote screen updates check it	0.8
@@ -1000,3 +1000,46 @@ iw5mp_ship	1443DD890	data	data_1443DD890		gfx_d3d/r_cinematic.cpp	semantic	the a
 iw5mp_ship	1443DD8AC	data	data_1443DD8AC		gfx_d3d/r_cinematic.cpp	semantic	the playback's state: 1 while the device is lost	0.75
 iw5mp_ship	1443DD8B4	data	data_1443DD8B4		gfx_d3d/r_cinematic.cpp	semantic	the state R_Cinematic_BeginLostDevice put aside	0.8
 iw5mp_ship	1401C3F50	function	R_Cinematic_InitBinkTextures		gfx_d3d/r_cinematic.cpp	semantic	(): makes the movie planes' textures; called by R_Cinematic_EndLostDevice before it clears them	0.75
+iw5mp_ship	14020A280	function	R_EndFencePending		gfx_d3d/r_workercmds.cpp	semantic	() -> 1 while the back end data's endFence query (+0x419C8) hasn't signalled: the reference's R_EndFencePending	0.95
+iw5mp_ship	140209DF0	function	R_EndFenceBusy		gfx_d3d/r_workercmds.cpp	semantic	the check of worker command types 15, 16 and 24 (smodelcache, skin model, fx verts; table at 140560080): the fence alone, where the reference's R_EndFenceBusy also looks at queues	0.85
+iw5mp_ship	140209D20	function	R_MarkDrawPending		gfx_d3d/r_workercmds.cpp	semantic	the check of worker command type 22 (mark verts): type 12 not empty or the fence is out	0.85
+iw5mp_ship	140209E50	function	R_GenerateGlassVertsNeedsToWait		gfx_d3d/r_workercmds.cpp	semantic	the check of worker command type 21 (glass verts): types 19 and 20 not empty or the fence is out: the reference's R_GenerateGlassVertsNeedsToWait	0.95
+iw5mp_ship	14486CB80	data	g_workerCmds		gfx_d3d/r_workercmds.cpp	semantic	25 queues of 0x80 bytes, by type; +0xC counts the commands added, +0x10 those waiting (R_AddWorkerCmd 14020A110, 14020A7A0)	0.9
+iw5mp_ship	144861C38	data	data_144861C38		gfx_d3d/r_texturemem.cpp	semantic	ddraw.dll's module, while R_AvailableTextureMemory asks it	0.95
+iw5mp_ship	144861C30	data	data_144861C30		gfx_d3d/r_texturemem.cpp	semantic	the most R_AvailableTextureMemory has returned (1402088E0)	0.95
+iw5mp_ship	140499B70	data	data_140499B70		gfx_d3d/r_texturemem.cpp	semantic	IID_IDirectDraw7 (15E65EC0-3B9C-11D2-B92F-00609797EA5B)	0.95
+iw5mp_ship	140208960	function	R_AvailableTextureMemory		gfx_d3d/r_texturemem.cpp	semantic	() -> megabytes: DirectDraw's local video memory against GetAvailableTextureMem: IW4 PC's R_AvailableTextureMemory	0.9
+iw5mp_ship	140208AF0	function	sub_140208AF0		gfx_d3d/r_texturemem.cpp	semantic	(guid, name) -> bytes: an exclusive full-screen DirectDraw device's DDSCAPS_VIDEOMEMORY total	0.85
+iw5mp_ship	140208C30	function	sub_140208C30		gfx_d3d/r_texturemem.cpp	semantic	(guid) -> bytes: a DirectDraw device's DDSCAPS_LOCALVIDMEM total	0.85
+iw5mp_ship	140208910	function	sub_140208910		gfx_d3d/r_texturemem.cpp	semantic	DirectDrawEnumerateExA callback: the most sub_140208C30 says for devices without a monitor	0.85
+iw5mp_ship	140208940	function	sub_140208940		gfx_d3d/r_texturemem.cpp	semantic	DirectDrawEnumerateExA callback: the most sub_140208AF0 says	0.85
+iw5mp_ship	1402088E0	function	sub_1402088E0		gfx_d3d/r_texturemem.cpp	semantic	() -> megabytes: R_AvailableTextureMemory, never less than before	0.85
+iw5mp_ship	1401B8DB0	function	sub_1401B8DB0		gfx_d3d/r_init.cpp	semantic	(float) -> half float bits, rounded: used by sub_1401B9370	0.9
+iw5mp_ship	14489A820	data	data_14489A820		groupvoice/dsound_play.cpp	semantic	the IDirectSound8 that voices play through (dsound.dll ordinal 11, DirectSoundCreate8)	0.95
+iw5mp_ship	14489A828	data	data_14489A828		groupvoice/dsound_play.cpp	semantic	whether DSound_Init succeeded	0.95
+iw5mp_ship	14489C348	data	data_14489C348		groupvoice/dsound_record.cpp	semantic	the IDirectSoundCapture8 the microphone is recorded through	0.9
+iw5mp_ship	14489BD40	data	data_14489BD40		groupvoice/dsound_record.cpp	semantic	whether recording is set up	0.9
+iw5mp_ship	14489BD41	data	data_14489BD41		groupvoice/dsound_record.cpp	semantic	whether it is recording	0.9
+iw5mp_ship	14489C350	data	data_14489C350		groupvoice/dsound_record.cpp	semantic	the sample being recorded into	0.9
+iw5mp_ship	14489BD48	data	data_14489BD48		groupvoice/dsound_record.cpp	semantic	the function given what was recorded (14020BC20, a jump to Record_QueueAudioDataForEncoding's code)	0.85
+iw5mp_ship	140560150	data	data_140560150		groupvoice/dsound_play.cpp	semantic	a voice buffer's size, 51200	0.9
+iw5mp_ship	140560154	data	data_140560154		groupvoice/dsound_play.cpp	semantic	below this many queued bytes a voice plays slower (320)	0.9
+iw5mp_ship	140560158	data	data_140560158		groupvoice/dsound_play.cpp	semantic	above this many it plays faster (10000)	0.9
+iw5mp_ship	14056015C	data	data_14056015C		groupvoice/dsound_play.cpp	semantic	with this many a voice starts, and its speed is right again (6000)	0.9
+iw5mp_ship	140560160	data	data_140560160		groupvoice/dsound_play.cpp	semantic	how much slower (0.01)	0.9
+iw5mp_ship	140560164	data	data_140560164		groupvoice/dsound_play.cpp	semantic	how much faster (0.01)	0.9
+iw5mp_ship	140560168	data	data_140560168		groupvoice/dsound_record.cpp	semantic	the capture buffer's size, 51200	0.9
+iw5mp_ship	14056016C	data	data_14056016C		groupvoice/dsound_record.cpp	semantic	the recording's samples a second, 8192	0.9
+iw5mp_ship	140560174	data	data_140560174		groupvoice/dsound_record.cpp	semantic	the recording's channels, 1	0.9
+iw5mp_ship	14020C180	function	sub_14020C180		groupvoice/dsound_record.cpp	semantic	() -> the next dsound_sample_t of the pool at *14489C340, cleared to the defaults; null before recording is set up	0.85
+iw5mp_ship	14020B6A0	function	DSound_Init		groupvoice/dsound_play.cpp	semantic	(unused, hwnd): DirectSoundCreate8 and SetCooperativeLevel(PRIORITY); through 14020B650 from Voice_Init. Descriptive name, the original isn't known	0.6
+iw5mp_ship	14020B700	function	DSound_NewSample		groupvoice/dsound_play.cpp	semantic	() -> a sample with a playing buffer (CreateSoundBuffer), for each of Voice_Init's 18 clients. Descriptive name	0.6
+iw5mp_ship	14020B800	function	DSound_PlayFrame		groupvoice/dsound_play.cpp	semantic	(sample): starts, paces and ends a client's voice; 14033E9E0 calls it for each. Descriptive name	0.6
+iw5mp_ship	14020BA20	function	DSound_Shutdown		groupvoice/dsound_play.cpp	semantic	(): releases the IDirectSound8; the end of Voice_Shutdown. Descriptive name	0.6
+iw5mp_ship	14020BA50	function	DSound_StopSample		groupvoice/dsound_play.cpp	semantic	(sample) -> bool: Stop, position 0. Descriptive name	0.6
+iw5mp_ship	14020BAB0	function	DSound_AddSamples		groupvoice/dsound_play.cpp	semantic	(sample, data, size) -> bytes queued or -1; 14033E660 gives it a received voice packet's decoded samples. Descriptive name	0.6
+iw5mp_ship	14020BF10	function	DSoundRecord_DestroySample		groupvoice/dsound_record.cpp	semantic	(sample): releases its playing buffer; Voice_Shutdown calls it for each client. Descriptive name	0.6
+iw5mp_ship	14020BF50	function	DSoundRecord_Frame		groupvoice/dsound_record.cpp	semantic	(): locks what was captured since the last call and hands it to 14489BD48; 14033E520 calls it every frame. Descriptive name	0.6
+iw5mp_ship	14020C1F0	function	DSoundRecord_Shutdown		groupvoice/dsound_record.cpp	semantic	(): releases the IDirectSoundCapture8. Descriptive name	0.6
+iw5mp_ship	14020C220	function	DSoundRecord_Start		groupvoice/dsound_record.cpp	semantic	(sample) -> Start's result or -1: CreateCaptureBuffer once, then Start(LOOPING). Descriptive name	0.6
+iw5mp_ship	14020C320	function	DSoundRecord_Stop		groupvoice/dsound_record.cpp	semantic	(sample) -> Release's result or -1: Stop, then releases the capture buffer. Descriptive name	0.6
