@@ -11,6 +11,7 @@
 
 #include "gfx_device.h"
 #include "d3d9_state.h"
+#include "sm3_spirv.h"
 #include "gfx_d3d/r_state.h"
 
 // ---- what stands behind the engine's Direct3D pointers ---------------------------------------------------------
@@ -74,17 +75,20 @@ inline VkTexture *VkTextureOf(IDirect3DBaseTexture9 *texture) { return (VkTextur
 inline VkTexture *VkTextureOf(IDirect3DSurface9 *surface) { return (VkTexture *)surface; }
 inline VkGeometryBuffer *VkBufferOf(IDirect3DVertexBuffer9 *buffer) { return (VkGeometryBuffer *)buffer; }
 inline VkGeometryBuffer *VkBufferOf(IDirect3DIndexBuffer9 *buffer) { return (VkGeometryBuffer *)buffer; }
-// MaterialVertexShader::prog.vs, MaterialPixelShader::prog.ps
+// MaterialVertexShader::prog.vs, MaterialPixelShader::prog.ps. Made by VkShader_Create, one for each different program:
+// materials, zones and maps that hold the same bytecode share it, and it lives until VkDraw_Shutdown, so its pipelines are
+// still there when a map comes back.
 struct VkEngineShader
 {
 	GfxVkShader *shader;
+	u32 readConstants[GFXVK_SM3_FLOAT_CONSTANTS / 32];  // bit n: c<n> is read (all of them, where any is through a0)
 	u32 floatConstants;            // how many of c0 up the program reads (GfxVkSm3Shader::floatConstantCount)
 	bool intConstants;             // it reads integer or boolean registers (GfxVkSm3IntBlock, b1)
 	u16 samplers;                  // bit n: s<n> is sampled
 };
 inline VkEngineShader *VkShaderOf(IDirect3DVertexShader9 *shader) { return (VkEngineShader *)shader; }
 inline VkEngineShader *VkShaderOf(IDirect3DPixelShader9 *shader) { return (VkEngineShader *)shader; }
-// MaterialVertexStreamRouting::decl
+// MaterialVertexStreamRouting::decl. Made by VkLayout_Create, shared and kept like the shaders.
 inline const GfxVkVertexLayout *VkLayoutOf(IDirect3DVertexDeclaration9 *decl) { return (const GfxVkVertexLayout *)decl; }
 
 // ---- recording (vk_frame.cpp) ----------------------------------------------------------------------------------
@@ -218,16 +222,35 @@ extern u32 vkResourcesWaiting;  // textures with writes for VkResources_Flush
 inline bool VkResources_Waiting() { return __atomic_load_n(&vkResourcesWaiting, __ATOMIC_ACQUIRE) != 0; }
 
 // ---- drawing (vk_draw.cpp) -------------------------------------------------------------------------------------
+// These take what the original gives the device and the engine's caches don't hold (or not at every draw); everything else
+// (state words, shaders, vertex declaration, streams, index buffer, render target) is read from GfxCmdBufState by the draw,
+// so a replacement that changes one of those only writes the engine's cache. The render thread's alone.
+
 // Direct3D 9's float registers of each stage, as SetVertexShaderConstantF and SetPixelShaderConstantF leave them.
 void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count);
-// What the engine sets on the device apart from the state words (d3d9_state.h).
+// D3DRS_DEPTHBIAS and D3DRS_SLOPESCALEDEPTHBIAS.
 void VkState_SetDepthBias(float bias, float slopeScaledBias);
 // Samplers by Direct3D's numbers: 0-15 the pixel shader's, 0x101-0x104 the vertex shader's (D3DVERTEXTEXTURESAMPLER0 on).
 // SetTexture: null for none. A bound texture is kept (references) until something else is bound, as Direct3D does.
 void VkState_SetTexture(u32 sampler, IDirect3DBaseTexture9 *texture);
-// Gives the device everything the engine's caches say is in force (states, shaders, constants, streams), then draws.
+// SetSamplerState, all of a sampler's at once: a decoded word (GfxCmdBufState::decodedSamplerState).
+void VkState_SetSampler(u32 sampler, u32 decoded);
+void VkState_SetMipBias(float bias);  // D3DSAMP_MIPMAPLODBIAS, which the engine sets alike on every sampler
+// Gives the device everything in force that it doesn't have yet (states, shaders, constants, streams), then draws. What
+// can't be drawn ends the game with the reason (Com_Error). `prim` is a GfxCmdBufState's.
 void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles);
 void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primitives, const void *vertices, u32 stride);
+// For code that sets shaders, constants, textures or states on the GfxDevice itself (the video's drawing): the next draw
+// gives it all of its own again.
+void VkDraw_Forget();
+// Unbinds the textures and destroys the shaders and layouts. The GPU must be done. Before GfxVk_Shutdown.
+void VkDraw_Shutdown();
+
+// The shader of a Direct3D 9 program (tokens: at most this many are read) and a vertex declaration's layout, from any
+// thread. One that can't be made ends the game with its name and the reason, and returns null. There is nothing to release:
+// what the original releases, a replacement only forgets.
+VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens, const char *name);
+const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements);
 
 // ---- starting (install.cpp) ------------------------------------------------------------------------------------
 // Whether this run of the game draws with Vulkan: "+set r_vulkan 1" on its command line.

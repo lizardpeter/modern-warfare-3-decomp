@@ -48,7 +48,9 @@ void GfxDevice::SetRenderTargets(u32 count, GfxVkImage *const *images, GfxVkImag
 		color[i] = i < count ? images[i] : nullptr;
 	depth = depthImage;
 	pipelineDirty = true;  // the formats are part of the pipeline
-	imagesDirty = true;    // a target may be bound as a texture
+	imagesDirty = true;    // a target may be bound as a texture: its slot reads nothing while it is, and it again after
+	for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
+		bindings[i].dirty = true;
 }
 
 void GfxDevice::SetSrgbWrite(bool enable)
@@ -365,6 +367,10 @@ bool GfxDevice::ResolveDepthStencil(GfxVkImage *from, GfxVkImage *to)
 void GfxDevice::SetViewport(const int *rect, float minDepth, float maxDepth)
 {
 	const float center = wholePixelCenters ? 0.5f : 0.0f;
+	if (viewport.x == (float)rect[0] + center && viewport.y == (float)rect[1] + (float)rect[3] + center
+		&& viewport.width == (float)rect[2] && viewport.height == -(float)rect[3] && viewport.minDepth == minDepth
+		&& viewport.maxDepth == maxDepth)
+		return;
 	viewport.x = (float)rect[0] + center;
 	viewport.y = (float)rect[1] + (float)rect[3] + center;
 	viewport.width = (float)rect[2];
@@ -376,7 +382,13 @@ void GfxDevice::SetViewport(const int *rect, float minDepth, float maxDepth)
 
 void GfxDevice::SetPixelCenters(bool whole)
 {
+	if (wholePixelCenters == whole)
+		return;
 	wholePixelCenters = whole;
+	const float move = whole ? 0.5f : -0.5f;
+	viewport.x += move;
+	viewport.y += move;
+	viewportDirty = true;
 }
 
 void GfxDevice::SetScissor(const int *rect)
@@ -464,6 +476,8 @@ void GfxDevice::SetTopology(VkPrimitiveTopology newTopology)
 
 void GfxDevice::SetVertexBuffer(u32 stream, VkBuffer buffer, VkDeviceSize offset, u32 stride)
 {
+	if (vertexBuffer[stream] == buffer && vertexOffset[stream] == offset && vertexStride[stream] == stride)
+		return;
 	vertexBuffer[stream] = buffer;
 	vertexOffset[stream] = offset;
 	vertexStride[stream] = stride;
@@ -472,6 +486,8 @@ void GfxDevice::SetVertexBuffer(u32 stream, VkBuffer buffer, VkDeviceSize offset
 
 void GfxDevice::SetIndexBuffer(VkBuffer buffer, VkDeviceSize offset, VkIndexType type)
 {
+	if (indexBuffer == buffer && indexOffset == offset && indexType == type)
+		return;
 	indexBuffer = buffer;
 	indexOffset = offset;
 	indexType = type;
@@ -479,9 +495,29 @@ void GfxDevice::SetIndexBuffer(VkBuffer buffer, VkDeviceSize offset, VkIndexType
 }
 
 // ---- bindings ----------------------------------------------------------------------------------------------
+// The slot's offset is given as the set is bound, and isn't part of the set (GfxVkShader_CreateSm3).
+static bool HasDynamicConstants(const GfxVkShader *shader, u32 slot)
+{
+	for (u32 i = 0; shader && i < shader->bindingCount && shader->bindings[i].binding <= slot; i++)
+		if (shader->bindings[i].binding == slot)
+			return shader->bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+	return false;
+}
+
 void GfxDevice::SetConstants(GfxVkStage stage, u32 slot, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range)
 {
 	GfxVkStageBindings *b = &bindings[stage];
+	if (b->constantBuffer[slot] == buffer && b->constantRange[slot] == range)
+	{
+		if (b->constantOffset[slot] == offset)
+			return;
+		b->constantOffset[slot] = offset;
+		if (HasDynamicConstants(shaders[stage], slot))
+			b->unbound = true;
+		else
+			b->dirty = true;
+		return;
+	}
 	b->constantBuffer[slot] = buffer;
 	b->constantOffset[slot] = offset;
 	b->constantRange[slot] = range;
@@ -534,6 +570,9 @@ static bool HoldsDepth(const GfxVkImage *image)
 
 void GfxDevice::SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view)
 {
+	const GfxVkView *bound = &bindings[stage].resources[slot];
+	if (bound->image == image && bound->imageView == view && !bound->buffer)
+		return;
 	SetView(&bindings[stage].resources[slot], image, view, nullptr, 0, 0);
 	bindings[stage].dirty = true;
 	imagesDirty = true;
@@ -576,17 +615,30 @@ static bool IsTarget(const GfxVkImage *image, GfxVkImage *const *color, u32 colo
 	return false;
 }
 
-// What a shader's sampled image binding reads. A pixel shader converted from Direct3D 9 has two for a sampler that may
+// 2D, cube and volume textures: an image of one kind can't be bound where a shader reads another. (0, 1D, is a binding
+// that didn't say: 2D.)
+static u32 KindOf(VkImageViewType type)
+{
+	return type == VK_IMAGE_VIEW_TYPE_CUBE || type == VK_IMAGE_VIEW_TYPE_CUBE_ARRAY ? 1 : type == VK_IMAGE_VIEW_TYPE_3D ? 2 : 0;
+}
+
+// What a shader's sampled image binding reads. A texture of another kind than the shader reads (one left from the last
+// shader, on a sampler this pass doesn't set) counts as none: Direct3D 9 defines nothing for it. A pixel shader converted from Direct3D 9 has two for a sampler that may
 // have a depth texture, one to read and one to compare with: the texture is at the one for its format, and the other,
 // which the shader then doesn't use, gets nothing.
-static const GfxVkView *SampledView(const GfxVkShader *shader, const GfxVkStageBindings *bindings, u32 binding)
+static const GfxVkView *SampledView(const GfxVkShader *shader, const GfxVkStageBindings *bindings,
+	const GfxVkShaderBinding *declared)
 {
+	const u32 binding = declared->binding;
 	static const GfxVkView nothing = {};
 	const u32 slot = binding - GFXVK_BINDING_RESOURCE;
 	const u32 sampler = slot % GFXVK_SAMPLER_SLOTS;
-	if (slot >= 2 * GFXVK_SAMPLER_SLOTS || !(shader->depthSamplers >> sampler & 1))
-		return &bindings->resources[slot];
-	const GfxVkView *view = &bindings->resources[sampler];
+	const bool either = slot < 2 * GFXVK_SAMPLER_SLOTS && shader->depthSamplers >> sampler & 1;
+	const GfxVkView *view = &bindings->resources[either ? sampler : slot];
+	if (view->image && KindOf(view->image->viewType) != KindOf(declared->viewType))
+		return &nothing;
+	if (!either)
+		return view;
 	return HoldsDepth(view->image) == (binding >= GFXVK_BINDING_DEPTH) ? view : &nothing;
 }
 
@@ -615,7 +667,7 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 			VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;
 			if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
 			{
-				image = SampledView(shader, &bindings[stage], binding)->image;
+				image = SampledView(shader, &bindings[stage], &shader->bindings[i])->image;
 				if (image)
 					layout = ReadLayout(image);
 			}
@@ -634,6 +686,18 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 	return true;
 }
 
+static void BindSet(VkCommandBuffer cmd, VkPipelineBindPoint bindPoint, VkPipelineLayout layout, u32 index,
+	const GfxVkShader *shader, GfxVkStageBindings *b)
+{
+	u32 offsets[GFXVK_CONSTANT_SLOTS];
+	u32 count = 0;
+	for (u32 i = 0; i < shader->bindingCount; i++)  // in the order of their binding numbers, as the converter gives them
+		if (shader->bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+			offsets[count++] = (u32)b->constantOffset[shader->bindings[i].binding];
+	vk.CmdBindDescriptorSets(cmd, bindPoint, layout, index, 1, &b->set, count, offsets);
+	b->unbound = false;
+}
+
 bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint,
 	VkPipelineLayout layout)
 {
@@ -642,11 +706,19 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 	{
 		const GfxVkShader *shader = shaders[stage];
 		GfxVkStageBindings *b = &bindings[stage];
-		if (!shader || !b->dirty)
+		if (!shader || (!b->dirty && !b->unbound))
 			continue;
-		b->dirty = false;
 		if (!shader->bindingCount)
+		{
+			b->dirty = b->unbound = false;
 			continue;
+		}
+		if (!b->dirty)
+		{
+			BindSet(cmd, bindPoint, layout, graphics ? stage : 0, shader, b);
+			continue;
+		}
+		b->dirty = false;
 		VkDescriptorSetAllocateInfo alloc = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
 		alloc.descriptorPool = gfxVk.frames[gfxVk.frame].descriptors;
 		alloc.descriptorSetCount = 1;
@@ -675,7 +747,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			write->pImageInfo = &images[i];
 			write->pBufferInfo = &buffers[i];
 			memset(&images[i], 0, sizeof(images[i]));
-			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER)
+			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
 			{
 				buffers[i].buffer = b->constantBuffer[binding];
 				buffers[i].offset = b->constantOffset[binding];
@@ -686,6 +758,8 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 					buffers[i].offset = 0;
 					buffers[i].range = gfxVk.nullBuffer.size;
 				}
+				if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
+					buffers[i].offset = 0;  // BindSet gives it
 			}
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLER)
 			{
@@ -696,7 +770,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
 			{
 				const bool sampled = type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-				const GfxVkView *view = sampled ? SampledView(shader, b, binding)
+				const GfxVkView *view = sampled ? SampledView(shader, b, &shader->bindings[i])
 					: &b->unordered[binding - GFXVK_BINDING_UNORDERED];
 				const GfxVkImage *image = view->image;
 				if (image && graphics && IsTarget(image, color, colorCount, depth))
@@ -712,8 +786,9 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 					const bool depthSlot = binding >= GFXVK_BINDING_DEPTH
 						&& shader->depthSamplers >> (binding - GFXVK_BINDING_DEPTH) & 1;
 					images[i].imageView = depthSlot ? gfxVk.nullDepth.view
-						: viewType == VK_IMAGE_VIEW_TYPE_CUBE ? gfxVk.nullCube.view
-						: viewType == VK_IMAGE_VIEW_TYPE_3D ? gfxVk.nullVolume.view : gfxVk.nullImage.view;
+						: viewType == VK_IMAGE_VIEW_TYPE_CUBE ? gfxVk.nullCube.textureView
+						: viewType == VK_IMAGE_VIEW_TYPE_3D ? gfxVk.nullVolume.textureView
+						: sampled ? gfxVk.nullImage.textureView : gfxVk.nullImage.view;
 					images[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 				}
 			}
@@ -737,7 +812,8 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			}
 		}
 		vk.UpdateDescriptorSets(gfxVk.device, shader->bindingCount, writes, 0, nullptr);
-		vk.CmdBindDescriptorSets(cmd, bindPoint, layout, graphics ? stage : 0, 1, &set, 0, nullptr);
+		b->set = set;
+		BindSet(cmd, bindPoint, layout, graphics ? stage : 0, shader, b);
 		descriptorSets++;
 	}
 	return true;
@@ -803,10 +879,10 @@ bool GfxDevice::FlushDraw()
 		pipelineBinds++;
 		if (boundLayout != pipeline->layout)
 		{
-			// sets bound for another layout do not carry over: every stage binds again
+			// sets bound for another layout do not carry over: every stage binds again (the sets are still right)
 			boundLayout = pipeline->layout;
 			for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
-				bindings[i].dirty = true;
+				bindings[i].unbound = true;
 		}
 	}
 	if (viewportDirty)

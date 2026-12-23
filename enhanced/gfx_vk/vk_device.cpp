@@ -607,7 +607,8 @@ static bool CreateFrames()
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateFence", result);
 		const VkDescriptorPoolSize sizes[] = {
-			{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_SAMPLER, 16384},
+			{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 16384}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 16384},
+			{VK_DESCRIPTOR_TYPE_SAMPLER, 65536},
 			{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 65536}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 8192},
 			{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 16384},
 		};
@@ -772,6 +773,7 @@ static bool RemakeSwapChain()
 		image->usage = info.imageUsage;
 		image->layout = VK_IMAGE_LAYOUT_UNDEFINED;
 		image->ownsImage = false;
+		image->viewType = VK_IMAGE_VIEW_TYPE_2D;
 		image->view = GfxVkImage_CreateView(image, VK_IMAGE_VIEW_TYPE_2D, 0, 1, 0, 1);
 		if (!image->view)
 			return false;
@@ -843,8 +845,9 @@ bool GfxVk_DepthFormatSupported(VkFormat format)
 }
 
 // ---- the null resources ------------------------------------------------------------------------------------
-// Direct3D lets a shader read a slot nothing is bound to (it reads zero), and the game relies on it. Vulkan needs
-// every descriptor a shader can reach to hold something, so unbound slots get these.
+// Direct3D lets a shader read a slot nothing is bound to, and the game relies on it: a buffer reads zero, a texture
+// opaque black in Direct3D 9 (0, 0, 0, 1). Vulkan needs every descriptor a shader can reach to hold something, so
+// unbound slots get these.
 static bool CreateNullResources()
 {
 	GfxVkImageParms parms = {};
@@ -853,6 +856,7 @@ static bool CreateNullResources()
 	parms.mipLevels = parms.arrayLayers = 1;
 	parms.samples = VK_SAMPLE_COUNT_1_BIT;
 	parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	parms.components.a = VK_COMPONENT_SWIZZLE_ONE;
 	if (!GfxVkImage_Create(&gfxVk.nullImage, &parms))
 		return false;
 	// a cube and a volume too: a shader's image is of one kind, and the view bound to it must be of that kind
@@ -867,6 +871,7 @@ static bool CreateNullResources()
 	if (!GfxVkImage_Create(&gfxVk.nullVolume, &parms))
 		return false;
 	parms.volume = false;
+	parms.components = {};
 	parms.format = VK_FORMAT_D32_SFLOAT;
 	if (!GfxVkImage_Create(&gfxVk.nullDepth, &parms))
 		return false;

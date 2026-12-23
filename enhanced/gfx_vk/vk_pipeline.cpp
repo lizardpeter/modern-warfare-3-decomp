@@ -13,7 +13,7 @@
 
 enum
 {
-	PIPELINE_TABLE = 16384,  // slots, a power of two; filled to at most half
+	PIPELINE_TABLE = 65536,  // slots, a power of two; filled to at most half (shaders, and so these, live on from map to map)
 };
 
 static GfxVkPipeline *s_pipelines[PIPELINE_TABLE];
@@ -109,7 +109,16 @@ GfxVkShader *GfxVkShader_Create(GfxVkStage stage, const u32 *spirv, u32 wordCoun
 
 GfxVkShader *GfxVkShader_CreateSm3(const GfxVkSm3Shader *sm3)
 {
-	GfxVkShader *shader = GfxVkShader_Create(sm3->stage, sm3->spirv, sm3->wordCount, sm3->bindings, sm3->bindingCount, 0);
+	// The float registers change with nearly every draw, and what else is bound doesn't: bound at an offset given with the
+	// set (a dynamic uniform buffer), new values need no new descriptor set.
+	GfxVkShaderBinding bindings[sizeof(sm3->bindings) / sizeof(sm3->bindings[0])];
+	for (u32 i = 0; i < sm3->bindingCount; i++)
+	{
+		bindings[i] = sm3->bindings[i];
+		if (bindings[i].binding == 0)
+			bindings[i].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+	}
+	GfxVkShader *shader = GfxVkShader_Create(sm3->stage, sm3->spirv, sm3->wordCount, bindings, sm3->bindingCount, 0);
 	if (!shader)
 		return nullptr;
 	shader->pixelVariants = sm3->stage == GFXVK_PS;
