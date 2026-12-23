@@ -1,4 +1,4 @@
-// sources: rb_state.cpp vk_frame.cpp
+// sources: rb_state.cpp vk_frame.cpp vk_resources_engine.cpp
 // The scissor rectangle (Vk_R_HW_SetScissor): recorded in the engine's state, the frame started by the first use.
 #include "check.h"
 

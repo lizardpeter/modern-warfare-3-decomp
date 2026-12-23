@@ -916,8 +916,9 @@ bool GfxVk_EndFrame()
 	VkResult result = vk.EndCommandBuffer(frame->cmd);
 	if (result != VK_SUCCESS)
 		return Fail("vkEndCommandBuffer", result);
-	if (gfxVk.submitting)
-		gfxVk.submitting();
+	// another thread may be setting it: for work this frame, which is recorded, can't depend on
+	if (void (*submitting)() = __atomic_load_n(&gfxVk.submitting, __ATOMIC_ACQUIRE))
+		submitting();
 	VkCommandBufferSubmitInfo cmd = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
 	cmd.commandBuffer = frame->cmd;
 	VkSemaphoreSubmitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};

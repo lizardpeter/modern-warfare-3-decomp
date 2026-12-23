@@ -60,6 +60,12 @@ static VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
 	return (value + alignment - 1) / alignment * alignment;
 }
 
+// The frame being recorded, which the render thread moves on at any time.
+static u64 FrameNumber()
+{
+	return __atomic_load_n(&gfxVk.frameNumber, __ATOMIC_SEQ_CST);
+}
+
 // Grows an array by doubling. False when out of memory: the array is as it was.
 template <typename T> static bool Reserve(T **array, u32 count, u32 *capacity)
 {
@@ -177,7 +183,7 @@ static void BeforeFrame()
 	SubmitBatch();
 	FinishBatches();
 	for (UploadBatch &batch : s_batches)
-		if (batch.pool && !batch.submitted && batch.frame + KEEP_FRAMES < gfxVk.frameNumber)
+		if (batch.pool && !batch.submitted && batch.frame + KEEP_FRAMES < FrameNumber())
 			DestroyBatch(&batch);
 }
 
@@ -238,8 +244,8 @@ static UploadBatch *BatchWithRoom(VkDeviceSize size, VkDeviceSize *offset)
 		return nullptr;
 	if (!s_batch)
 	{
-		gfxVk.submitting = BeforeFrame;
-		gfxVk.shuttingDown = ShutDown;
+		__atomic_store_n(&gfxVk.shuttingDown, &ShutDown, __ATOMIC_RELEASE);
+		__atomic_store_n(&gfxVk.submitting, &BeforeFrame, __ATOMIC_RELEASE);
 		FinishBatches();
 		// one that is free, better one that has its memory; else the one submitted first
 		UploadBatch *batch = nullptr;
@@ -279,7 +285,7 @@ static UploadBatch *BatchWithRoom(VkDeviceSize size, VkDeviceSize *offset)
 	}
 	*offset = AlignUp(s_batch->used, alignment);
 	s_batch->used = *offset + size;
-	s_batch->frame = gfxVk.frameNumber;
+	s_batch->frame = FrameNumber();
 	return s_batch;
 }
 
@@ -453,7 +459,8 @@ static bool CopyPiece(VkTexture *texture, const VkTextureBox *box, const u8 *tex
 	}
 	texture->written[box->face] |= bit;
 	texture->batch = batch->serial;
-	GfxVkImage_Transition(batch->cmd, &texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	if (texture->image.layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
+		GfxVkImage_Transition(batch->cmd, &texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 	const VkBufferImageCopy region = CopyRegion(box, offset);
 	vk.CmdCopyBufferToImage(batch->cmd, batch->staging.buffer, texture->image.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 		1, &region);
@@ -586,9 +593,9 @@ static bool FrameStaging(VkDeviceSize size, GfxVkUpload *out)
 {
 	static u64 ringFrame;
 	static VkDeviceSize ringUsed;
-	if (ringFrame != gfxVk.frameNumber)
+	if (ringFrame != FrameNumber())
 	{
-		ringFrame = gfxVk.frameNumber;
+		ringFrame = FrameNumber();
 		ringUsed = 0;
 	}
 	const VkDeviceSize ringFree = GFXVK_UPLOAD_RING - gfxVk.frames[gfxVk.frame].uploadUsed;
@@ -636,8 +643,6 @@ static bool CopyGroup(VkCommandBuffer cmd, VkTexture *texture, const VkTextureBo
 
 static void Rewrite(VkCommandBuffer cmd, VkTexture *texture)
 {
-	if (texture->image.layout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
-		MemoryBarrier(cmd, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);  // a batch wrote it
 	GfxVkImage_Transition(cmd, &texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 	VkTextureBox group[COPY_GROUP];
 	u32 count = 0;
@@ -709,7 +714,7 @@ static bool CreateImage(VkTexture *texture, const VkTextureParms *parms)
 	const VkSampleCountFlagBits samples = Samples(parms->samples);
 	const VkSampleCountFlags supported = depth
 		? limits->framebufferDepthSampleCounts & limits->framebufferStencilSampleCounts : limits->framebufferColorSampleCounts;
-	if (samples != VK_SAMPLE_COUNT_1_BIT && (!(samples & supported) || !(target || depth)))
+	if (samples != VK_SAMPLE_COUNT_1_BIT && (samples & (samples - 1) || !(samples & supported) || !(target || depth)))
 		return Fail("a number of samples the GPU doesn't have for a texture", samples);
 	if (texture->blockSize > 1 && !gfxVk.enabled.textureCompressionBC)
 		return Fail("the GPU doesn't read DXT textures");
@@ -940,7 +945,7 @@ VkGeometryBuffer *VkGeometryBuffer_Create(u32 size, bool index, bool dynamic)
 // Moves a dynamic buffer to memory the GPU doesn't read, leaving the old to the draws recorded with it.
 static bool Move(VkGeometryBuffer *buffer, bool keepContents)
 {
-	const u64 now = __atomic_load_n(&gfxVk.frameNumber, __ATOMIC_SEQ_CST);
+	const u64 now = FrameNumber();
 	GfxVkBuffer next = {};
 	u32 kept = 0;
 	for (u32 i = 0; i < buffer->spareCount; i++)
@@ -969,7 +974,7 @@ static bool Move(VkGeometryBuffer *buffer, bool keepContents)
 	buffer->buffer = next;
 	__atomic_store_n(&buffer->current, next.buffer, __ATOMIC_SEQ_CST);
 	// Read after the store: a draw that still took the old place was recorded in this frame or an earlier one.
-	spare->frame = __atomic_load_n(&gfxVk.frameNumber, __ATOMIC_SEQ_CST);
+	spare->frame = FrameNumber();
 	return true;
 }
 
