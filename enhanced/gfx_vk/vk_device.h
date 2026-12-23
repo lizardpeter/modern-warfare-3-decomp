@@ -50,6 +50,7 @@ struct GfxVkImage
 	VkImage image;
 	VkImageView view;              // the whole image, as it is: what a render pass draws to
 	VkImageView textureView;       // as shaders sample it (GfxVkImageParms); the same view when nothing sets them apart
+	VkImageView srgbTextureView;   // the same, read as sRGB (GfxVkImageParms), or null
 	VkImageView srgbTargetView;    // the image as an sRGB colour target (GfxVkImageParms), or null
 	VkFormat srgbTargetFormat;
 	VkFormat format;
@@ -77,6 +78,8 @@ struct GfxVkImageParms
 	// Shaders read it through these: another format of the same size (sRGB), and which component comes from where.
 	VkFormat textureFormat;        // UNDEFINED: format
 	VkComponentMapping components;
+	// Or, where the reader asks (Direct3D 9's D3DSAMP_SRGBTEXTURE, a sampler's state), as this sRGB format. UNDEFINED: never.
+	VkFormat srgbTextureFormat;
 	// A colour target drawn to through this sRGB format too, when GfxDevice::SetSrgbWrite asks. UNDEFINED: never.
 	VkFormat srgbTargetFormat;
 };
@@ -119,7 +122,7 @@ struct GfxVkRetired
 {
 	VkBuffer buffer;
 	VkImage image;
-	VkImageView view, textureView, srgbTargetView;
+	VkImageView view, textureView, srgbTextureView, srgbTargetView;
 	GfxVkAllocation allocation;
 };
 

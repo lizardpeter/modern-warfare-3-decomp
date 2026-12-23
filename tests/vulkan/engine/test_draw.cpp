@@ -97,6 +97,7 @@ static VkTexture MakeTexture(u32 d3dFormat, u32 width, u32 height, u32 usage, bo
 	parms.cube = cube;
 	parms.samples = VK_SAMPLE_COUNT_1_BIT;
 	parms.components = texture.format.components;
+	parms.srgbTextureFormat = texture.format.srgbFormat;
 	parms.usage = usage | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 	if (usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)
 		parms.srgbTargetFormat = texture.format.srgbFormat;
@@ -521,7 +522,7 @@ static void TestTextures()
 	images[1].texture = (IDirect3DBaseTexture9 *)&cube;
 	images[2].texture = (IDirect3DBaseTexture9 *)&shadow;
 	const GfxCmdBufContext context = {nullptr, s_state};
-	float expected[17][4];
+	float expected[20][4];
 	States(PLAIN, NO_DEPTH);
 	Use(&s_plainVs, &sample);
 	// 0-3: each texel, point filtered
@@ -590,8 +591,20 @@ static void TestTextures()
 	DrawCell(16, second);
 	memcpy(expected[15], colors[3], 16);
 	memcpy(expected[16], colors[3], 16);
+	// 17-19: the image's sRGB flag is a sampler's state, which the game changes from draw to draw (1401DB3D0): off, on and
+	// off again, the texture and its other states the same
+	Use(&s_plainVs, &sample);
+	for (u32 n = 17; n < 20; n++)
+	{
+		images[0].flags = n == 18;
+		Vk_R_SetSampler(context, 2, 0x21, &images[0]);
+		DrawCell(n, past);
+		memcpy(expected[n], colors[1], 16);
+		if (n == 18)
+			expected[n][1] = FromSrgb(colors[1][1]);
+	}
 	EndFrame();
-	for (u32 n = 0; n < 17; n++)
+	for (u32 n = 0; n < 20; n++)
 		ExpectCell(n, expected[n], "textures");
 	CHECK(plain.references == 4 && cube.references == 1 && shadow.references == 1, "references %d %d %d", plain.references,
 		cube.references, shadow.references);
@@ -601,7 +614,7 @@ static void TestTextures()
 	CHECK(plain.references == 1, "references %d", plain.references);
 	for (VkTexture *texture : {&plain, &cube, &shadow})
 		GfxVkImage_Destroy(&texture->image);
-	printf("textures: 17 cells\n");
+	printf("textures: 20 cells\n");
 }
 
 // ---- vertices ------------------------------------------------------------------------------------------------------------

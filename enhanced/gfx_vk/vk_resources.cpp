@@ -117,8 +117,24 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	if (parms->cube)
 		info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
 	const VkFormat textureFormat = parms->textureFormat ? parms->textureFormat : parms->format;
-	if (textureFormat != parms->format || parms->srgbTargetFormat)
+	// Every format a view of it has, so that the GPU can still keep it compressed.
+	const VkFormat all[4] = {parms->format, textureFormat, parms->srgbTextureFormat, parms->srgbTargetFormat};
+	VkFormat formats[4];
+	VkImageFormatListCreateInfo list = {VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
+	list.pViewFormats = formats;
+	for (VkFormat format : all)
+	{
+		bool known = format == VK_FORMAT_UNDEFINED;
+		for (u32 i = 0; i < list.viewFormatCount; i++)
+			known |= formats[i] == format;
+		if (!known)
+			formats[list.viewFormatCount++] = format;
+	}
+	if (list.viewFormatCount > 1)
+	{
 		info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+		info.pNext = &list;
+	}
 	VkResult result = vk.CreateImage(gfxVk.device, &info, nullptr, &image->image);
 	if (result != VK_SUCCESS)
 	{
@@ -163,6 +179,13 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 		const VkImageSubresourceRange range = {twoAspects ? (VkImageAspectFlags)VK_IMAGE_ASPECT_DEPTH_BIT : image->aspect,
 			0, parms->mipLevels, 0, parms->arrayLayers};
 		image->textureView = CreateView(image, type, textureFormat, *map, &range);
+	}
+	if (image->view && parms->usage & VK_IMAGE_USAGE_SAMPLED_BIT && parms->srgbTextureFormat)
+	{
+		const VkImageSubresourceRange range = {image->aspect, 0, parms->mipLevels, 0, parms->arrayLayers};
+		image->srgbTextureView = CreateView(image, type, parms->srgbTextureFormat, *map, &range);
+		if (!image->srgbTextureView)
+			return false;
 	}
 	if (image->view && parms->srgbTargetFormat)
 	{

@@ -561,10 +561,10 @@ static void TestDynamicBuffers()
 }
 
 // ---- textures that change between draws ---------------------------------------------------------------------
-static void Bind(VkTexture *texture)
+static void Bind(VkTexture *texture, bool srgb = false)
 {
 	s_device.SetSampler(GFXVK_PS, 0, GfxVkD3d9_Sampler(0x1111101, 0, false));
-	s_device.SetTexture(GFXVK_PS, 0, &texture->image, texture->image.textureView);
+	s_device.SetTexture(GFXVK_PS, 0, &texture->image, srgb ? texture->image.srgbTextureView : texture->image.textureView);
 }
 
 static void TestRewrites()
@@ -612,7 +612,7 @@ static void TestRewrites()
 		const u8 texel[4] = {128, format == A8L8 ? (u8)77 : (u8)128, 128, 77};
 		VkTexture_Write(texture, 0, 0, 0, 0, 0, 1, 1, 1, texel, 4, 4);
 		BeginDrawing(s_textured);
-		Bind(texture);
+		Bind(texture, true);
 		Draw(vb, 0);
 		const float(*pixels)[4] = EndDrawing();
 		const float alpha = format == L8 ? 1.0f : 77 / 255.0f;

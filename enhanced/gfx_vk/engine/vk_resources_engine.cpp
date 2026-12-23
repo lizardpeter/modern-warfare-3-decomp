@@ -779,8 +779,7 @@ static bool CreateImage(VkTexture *texture, const VkTextureParms *parms)
 	image.volume = parms->volume;
 	image.components = texture->format.components;
 	const VkFormat srgb = texture->format.srgbFormat;
-	if (parms->srgbReads && srgb)
-		image.textureFormat = srgb;
+	image.srgbTextureFormat = srgb;  // whether it is read so is the sampler's, and the game changes its mind (1401DB3D0)
 	if (target && srgb != texture->format.format)
 		image.srgbTargetFormat = srgb;
 	if (GfxVkImage_Create(&texture->image, &image))

@@ -194,7 +194,7 @@ struct VkTextureParms
 	u32 usage, pool, d3dFormat;
 	u32 samples;                   // D3DMULTISAMPLE_TYPE: 0 and 1 are one
 	bool cube, volume;
-	bool srgbReads;                // GfxImage::flags & 1
+	bool srgbReads;                // GfxImage::flags & 1 as it is made: a luminance texture is made for sRGB reads or not
 };
 VkTexture *VkTexture_Create(const VkTextureParms *parms);  // null: GfxVk's error says why
 // Texels for a box of one level of one face, in the Direct3D format, as Direct3D locks lay them out. From any thread: they

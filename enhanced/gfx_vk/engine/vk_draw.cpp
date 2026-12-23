@@ -235,13 +235,15 @@ static bool GiveSamplers(GfxDevice *device, GfxVkStage stage, u32 first, u32 cha
 		const u32 slot = (u32)__builtin_ctz(changed);
 		const SamplerSlot *from = &s_samplers[first + slot];
 		VkTexture *texture = from->texture;
-		// a texture is made for sRGB reads or not (GfxImage::flags), which is also where the engine's sampler word has it from
 		const VkSampler sampler = GfxVkD3d9_Sampler(from->decoded, s_mipBias,
 			stage == GFXVK_PS && texture && texture->format.depth);
 		if (!sampler)
 			return false;
 		device->SetSampler(stage, slot, sampler);
-		device->SetTexture(stage, slot, texture ? &texture->image : nullptr, texture ? texture->image.textureView : VK_NULL_HANDLE);
+		// D3DSAMP_SRGBTEXTURE: the view, in Vulkan. It does nothing to a format without an sRGB form.
+		GfxVkImage *image = texture ? &texture->image : nullptr;
+		const bool srgb = from->decoded >> 26 & 1 && image && image->srgbTextureView;
+		device->SetTexture(stage, slot, image, !image ? VK_NULL_HANDLE : srgb ? image->srgbTextureView : image->textureView);
 	}
 	return true;
 }

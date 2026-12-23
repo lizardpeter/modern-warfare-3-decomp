@@ -310,6 +310,8 @@ static void DestroyRetired(GfxVkRetired *retired, u32 count)
 		GfxVkRetired *item = &retired[i];
 		if (item->view)
 			vk.DestroyImageView(gfxVk.device, item->view, nullptr);
+		if (item->srgbTextureView)
+			vk.DestroyImageView(gfxVk.device, item->srgbTextureView, nullptr);
 		if (item->textureView)
 			vk.DestroyImageView(gfxVk.device, item->textureView, nullptr);
 		if (item->srgbTargetView)
@@ -341,6 +343,7 @@ void GfxVkImage_Destroy(GfxVkImage *image)
 	item.view = image->view;
 	if (image->textureView != image->view)
 		item.textureView = image->textureView;
+	item.srgbTextureView = image->srgbTextureView;
 	item.srgbTargetView = image->srgbTargetView;
 	if (image->ownsImage)
 	{
