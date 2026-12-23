@@ -394,6 +394,11 @@ static void TestCost()
 	ExpectCost(before, 0, 0, false, "a texture no shader reads");
 	before = Now();
 	Vk_R_SetSampler(context, 0, 1, &images[1]);
+	Vk_R_SetSampler(context, 0, 1, &images[0]);
+	draw();
+	ExpectCost(before, 0, 0, false, "a texture taken away and put back");
+	before = Now();
+	Vk_R_SetSampler(context, 0, 1, &images[1]);
 	draw();
 	ExpectCost(before, 0, 1, false, "another texture");
 	EndFrame();
@@ -516,7 +521,7 @@ static void TestTextures()
 	images[1].texture = (IDirect3DBaseTexture9 *)&cube;
 	images[2].texture = (IDirect3DBaseTexture9 *)&shadow;
 	const GfxCmdBufContext context = {nullptr, s_state};
-	float expected[16][4];
+	float expected[17][4];
 	States(PLAIN, NO_DEPTH);
 	Use(&s_plainVs, &sample);
 	// 0-3: each texel, point filtered
@@ -567,17 +572,36 @@ static void TestTextures()
 	const float second[4] = {0.75f, 0.25f, 0, 0};
 	DrawCell(12, second);
 	memcpy(expected[12], colors[1], 16);
+	// 13-14: two samplers changed at once, read by two shaders one after the other
+	const MaterialPixelShader other = PixelShader("ps_3_0\ndcl_texcoord0 v0\ndcl_2d s5\ntexld r0, v0, s5\nmov oC0, r0\n");
+	Vk_R_SetSampler(context, 2, 0x21, &images[0]);
+	Vk_R_SetSampler(context, 5, 1, &images[0]);
+	Use(&s_plainVs, &sample);
+	DrawCell(13, past);
+	memcpy(expected[13], colors[1], 16);
+	Use(&s_plainVs, &other);
+	DrawCell(14, past);
+	memcpy(expected[14], colors[0], 16);
+	// 15-16: another vertex shader, with other bindings, under a pixel shader that stays with its constants
+	VkConstants_Set(GFXVK_PS, 0, colors[3], 1);
+	Use(&s_plainVs, &s_constantPs);
+	DrawCell(15, past);
+	Use(&fetch, &s_constantPs);
+	DrawCell(16, second);
+	memcpy(expected[15], colors[3], 16);
+	memcpy(expected[16], colors[3], 16);
 	EndFrame();
-	for (u32 n = 0; n < 13; n++)
+	for (u32 n = 0; n < 17; n++)
 		ExpectCell(n, expected[n], "textures");
-	CHECK(plain.references == 3 && cube.references == 1 && shadow.references == 1, "references %d %d %d", plain.references,
+	CHECK(plain.references == 4 && cube.references == 1 && shadow.references == 1, "references %d %d %d", plain.references,
 		cube.references, shadow.references);
 	Vk_R_DisableSampler(s_state, 2);
+	Vk_R_DisableSampler(s_state, 5);
 	Vk_R_DisableSampler(s_state, 17);
 	CHECK(plain.references == 1, "references %d", plain.references);
 	for (VkTexture *texture : {&plain, &cube, &shadow})
 		GfxVkImage_Destroy(&texture->image);
-	printf("textures: 13 cells\n");
+	printf("textures: 17 cells\n");
 }
 
 // ---- vertices ------------------------------------------------------------------------------------------------------------
@@ -601,13 +625,14 @@ static void TestStreams()
 			memcpy(&bytes[1][q / 4 * 2048 + offsets[1] + (q % 4 * 4 + i) * strides[1] + 8], colors[(q + q / 4) % 2], 16);
 		}
 	}
-	std::vector<u16> indices(100, 0);  // the draws' start at 7, 13, ...
+	std::vector<u16> indices(356, 0);  // the draws' start at 7, 13, ...; from 256 on, the third is of the second cell
 	for (u32 q = 0; q < 4; q++)
 		for (u32 i = 0; i < 6; i++)
-			indices[7 + q * 6 + i] = (u16)(q * 4 + s_quadIndices[i]);
+			for (u32 half = 0; half < 2; half++)
+				indices[half * 256 + 7 + q * 6 + i] = (u16)((half && q == 2 ? 1 : q) * 4 + s_quadIndices[i]);
 	VkGeometryBuffer vb[2] = {MakeBuffer(bytes[0].data(), 4096), MakeBuffer(bytes[1].data(), 4096)};
 	VkGeometryBuffer ib = MakeBuffer(indices.data(), (u32)indices.size() * 2);
-	for (u32 moved = 0; moved < 3; moved++)
+	for (u32 moved = 0; moved < 4; moved++)
 	{
 		Clear();
 		States(PLAIN, NO_DEPTH);
@@ -625,6 +650,7 @@ static void TestStreams()
 		for (u32 q = 0; q < 4; q++)
 		{
 			vb[0].currentOffset = vb[1].currentOffset = moved == 1 && q >= 2 ? 2048 : 0;  // within the frame
+			ib.currentOffset = moved == 3 && q >= 2 ? 512 : 0;
 			const GfxDrawPrimArgs args = {4, 2, (int)(7 + q * 6)};
 			if (q != 1)
 				Vk_R_DrawIndexedPrimitive(&s_state->prim, &args);
@@ -633,14 +659,14 @@ static void TestStreams()
 		Vk_R_DrawIndexedPrimitive(&s_state->prim, &none);
 		EndFrame();
 		for (u32 q = 0; q < 4; q++)
-			ExpectCell(q, q == 1 || moved == 2 ? zero : colors[(q + (moved == 1 && q >= 2)) % 2], "streams");
+			ExpectCell(q, q == (moved == 3 ? 2 : 1) || moved == 2 ? zero : colors[(q + (moved == 1 && q >= 2)) % 2], "streams");
 	}
 	s_state->prim.vertexDecl = (IDirect3DVertexDeclaration9 *)s_layout;
 	Vk_R_SetStreamSource(&s_state->prim, nullptr, 0, 0);
 	s_state->prim.indexBuffer = nullptr;
 	for (VkGeometryBuffer *buffer : {&vb[0], &vb[1], &ib})
 		GfxVkBuffer_Destroy(&buffer->buffer);
-	printf("streams: 9 draws\n");
+	printf("streams: 12 draws\n");
 }
 
 // Each primitive type of DrawPrimitiveUP: which pixels are covered.
@@ -837,12 +863,16 @@ static void TestErrors()
 enum { THREADS = 4, PROGRAMS = 40 };
 static VkEngineShader *s_made[THREADS][PROGRAMS];
 static std::vector<u32> s_programs[PROGRAMS];
+static pthread_barrier_t s_together;
 
 static void *Load(void *argument)
 {
 	const u32 thread = (u32)(size_t)argument;
 	for (u32 i = 0; i < PROGRAMS; i++)
+	{
+		pthread_barrier_wait(&s_together);  // so that all of them find it isn't there yet
 		s_made[thread][i] = VkShader_Create(GFXVK_PS, s_programs[i].data(), (u32)s_programs[i].size(), "a thread's shader");
+	}
 	return nullptr;
 }
 
@@ -852,6 +882,7 @@ static void TestThreads()
 	for (u32 i = 0; i < PROGRAMS; i++)
 		s_programs[i] = Sm3_Assemble("ps_3_0\ndef c1, 0.25, 0." + std::to_string(100 + i) + ", 0, 1\nmov oC0, c1\n", &error);
 	pthread_t threads[THREADS];
+	pthread_barrier_init(&s_together, nullptr, THREADS);
 	for (size_t i = 0; i < THREADS; i++)
 		pthread_create(&threads[i], nullptr, Load, (void *)i);
 	const float grey[4] = {0.25f, 0.5f, 0.125f, 0.75f};
