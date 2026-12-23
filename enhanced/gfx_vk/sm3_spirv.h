@@ -67,6 +67,9 @@ struct GfxVkSm3Options
 	// (a normalize of the zero vector). true drops that and uses the plain product, which costs less where the driver
 	// doesn't know the pattern.
 	bool plainMultiply;
+	// Arithmetic exactly as written (NoContraction). Without it a driver may fuse, regroup and cancel (x - x is 0 even
+	// where x is infinite), as Direct3D 9 drivers did: faster, and off by rounding. The tests compare with it on.
+	bool precise;
 	// Asks the driver to keep infinities, NaN and the sign of zero (SignedZeroInfNanPreserve). Only where
 	// shaderSignedZeroInfNanPreserveFloat32 is set: gfxVk.preserveInfNan.
 	bool preserveInfNan;

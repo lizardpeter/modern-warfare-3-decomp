@@ -44,6 +44,10 @@ original bytecode written from the instructions' documentation, sharing no code 
 - **How close:** programs of exact operations must match to the bit. In others a result may differ by what the rounding
   Vulkan allows amounts to for that program and those inputs, measured by running the interpreter with random rounding
   errors. A result outside that is looked at again with 200 such runs before it counts.
+- **Two modes:** a driver may fuse, regroup and cancel arithmetic unless a shader forbids it (a recent Mesa turns
+  `x - x` into 0 even where x is infinite). The comparison above is with `options.precise`, which forbids it. The game's
+  shaders are then drawn again without it, the way the game will use them (Direct3D 9 drivers had the same freedom), and
+  finite results must be within 1/1024, a quarter of an 8-bit colour's step.
 - **What isn't compared:** a pixel whose program does what neither API defines: a texture read at NaN (or a cube map
   direction past 2^126), or a gradient in a branch the whole 2x2 quad isn't in. They are counted: 114 in the generated
   programs, 7 of the game's.
@@ -57,10 +61,13 @@ original bytecode written from the instructions' documentation, sharing no code 
 | Generated | 600 | 910,024 | 0 |
 | The game's, default zones | 2,644 | 832,832 | 0 |
 | The game's, every multiplayer zone | 5,168 | 1,211,428 | 0 |
+| The same, arithmetic left to the driver (within 1/1024) | 5,168 | 1,211,388 | 0 |
 
 A check of the tests themselves: 20 deliberate mistakes put into the converter one at a time (the zero rule, a clamp, a
 swizzle, a loop limit, a derivative's sign and so on) were all caught. The hand-written and generated programs also pass
 with 12 other random seeds.
+
+These hold on two versions of the software driver (Mesa 25.2 with LLVM 20 and 26.2 with LLVM 22).
 
 What this doesn't show: how the shaders run on a real GPU (NVIDIA, AMD, Intel), or what they cost there. The inputs are
 random, not the game's, and the textures small. Many of the values compared are zero or not finite, where a match says

@@ -140,7 +140,7 @@ enum
 
 	SpvDecorationSpecId = 1, SpvDecorationBlock = 2, SpvDecorationArrayStride = 6, SpvDecorationBuiltIn = 11,
 	SpvDecorationCentroid = 16, SpvDecorationInvariant = 18, SpvDecorationNonWritable = 24, SpvDecorationLocation = 30,
-	SpvDecorationBinding = 33, SpvDecorationDescriptorSet = 34, SpvDecorationOffset = 35,
+	SpvDecorationBinding = 33, SpvDecorationDescriptorSet = 34, SpvDecorationOffset = 35, SpvDecorationNoContraction = 42,
 
 	SpvBuiltInPosition = 0, SpvBuiltInPointSize = 1, SpvBuiltInFragCoord = 15, SpvBuiltInFrontFacing = 17,
 	SpvBuiltInFragDepth = 22,
@@ -1125,6 +1125,10 @@ Id Converter::Value(u32 opcode, Id type, W... operands)
 {
 	const Id id = NewId();
 	Emit(&code, opcode, type, id, operands...);
+	const bool arithmetic = opcode == SpvFNegate || opcode == SpvFAdd || opcode == SpvFSub || opcode == SpvFMul
+		|| opcode == SpvFDiv || opcode == SpvVectorTimesScalar || opcode == SpvDot;
+	if (options.precise && arithmetic)
+		Emit(&decorations, SpvDecorate, id, SpvDecorationNoContraction);
 	return id;
 }
 

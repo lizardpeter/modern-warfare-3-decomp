@@ -377,6 +377,7 @@ static bool StartDevice()
 		printf("FAIL init: %s\n", gfxVk.error);
 		return false;
 	}
+	s_options.precise = true;
 	s_options.preserveInfNan = gfxVk.preserveInfNan;
 	s_options.flushDenormals = gfxVk.flushDenormals;
 	GfxVkImageParms parms = {};
@@ -490,6 +491,7 @@ struct Totals
 };
 static Totals s_totals;
 static u32 s_seeds = SEEDS;
+static bool s_fast;              // the converter's output as the game will use it: options.precise off
 static bool s_lookAgain;         // the case differs with SEEDS runs
 
 // What the interpreter gave, exactly and with each seed's errors, against what the GPU gave.
@@ -505,6 +507,8 @@ static bool Matches(const float *runs, float got, bool exact)
 {
 	const float base = runs[0];
 	s_totals.values++;
+	if (s_fast && !isfinite(base))
+		return true;
 	s_totals.plain += base == 0 || !isfinite(base);
 	if (exact)
 		return isnan(base) ? isnan(got) : base == got || (fabsf(base) < FLT_MIN && fabsf(got) < FLT_MIN);
@@ -525,7 +529,10 @@ static bool Matches(const float *runs, float got, bool exact)
 	if (!isfinite(base))
 		return isnan(base) ? isnan(got) : base == got;
 	const double spread = (double)high - low;
-	const double allowed = 4 * spread + 2.4e-7 * fabs((double)base) + FLT_MIN;
+	double allowed = 4 * spread + 2.4e-7 * fabs((double)base) + FLT_MIN;
+	// A driver may then regroup and cancel, which no error model bounds: a quarter of an 8-bit colour's step instead.
+	if (s_fast)
+		allowed += fmax(1, fabs((double)base)) / 1024;
 	if (spread > 0.01 * fmax(fabs((double)base), 0.01))
 		s_totals.loose++;
 	if (!isfinite(got))
@@ -1646,6 +1653,11 @@ static void Zone(const char *path)
 	printf("%u read a shadow map\n", shadows);
 	RunPrograms(&programs, 8);
 	PrintTotals("the game's shaders");
+	s_totals = {};
+	s_fast = true;
+	s_options.precise = false;
+	RunPrograms(&programs, 8);
+	PrintTotals("the game's shaders, arithmetic left to the driver");
 }
 
 // ---- malformed programs ------------------------------------------------------------------------------------
