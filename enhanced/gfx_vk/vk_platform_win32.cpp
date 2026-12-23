@@ -54,6 +54,20 @@ void GfxVkPlatform_Free(void *block)
 	free(block);
 }
 
+// Slim reader/writer locks (a pointer, zero when free), which the reconstruction's windows.h doesn't have.
+extern "C" __declspec(dllimport) void __stdcall AcquireSRWLockExclusive(void **lock);
+extern "C" __declspec(dllimport) void __stdcall ReleaseSRWLockExclusive(void **lock);
+
+void GfxVkPlatform_Lock(GfxVkMutex *mutex)
+{
+	AcquireSRWLockExclusive(mutex->state);
+}
+
+void GfxVkPlatform_Unlock(GfxVkMutex *mutex)
+{
+	ReleaseSRWLockExclusive(mutex->state);
+}
+
 const char *GfxVkPlatform_SurfaceExtension()
 {
 	return "VK_KHR_win32_surface";

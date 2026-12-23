@@ -221,7 +221,8 @@ static LayoutUse UseOf(VkImageLayout layout)
 
 void GfxVkImage_Transition(VkCommandBuffer cmd, GfxVkImage *image, VkImageLayout layout)
 {
-	if (image->layout == layout)
+	// Clears and copies into an image one after the other need an order too.
+	if (image->layout == layout && layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL)
 		return;
 	const LayoutUse from = UseOf(image->layout);
 	const LayoutUse to = UseOf(layout);

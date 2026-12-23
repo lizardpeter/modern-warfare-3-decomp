@@ -115,6 +115,11 @@ GfxDevice *VkRecording()
 		s_device.EndPass();
 		VkResources_Flush(s_commands);
 	}
+	if (VkResources_Waiting())
+	{
+		s_device.EndPass();
+		VkResources_Flush(s_commands);
+	}
 	return &s_device;
 }
 
@@ -254,7 +259,7 @@ void VkRenderer_WaitIdle()
 {
 	VkFrame_Submit();
 	if (gfxVk.device)
-		vk.DeviceWaitIdle(gfxVk.device);
+		GfxVk_WaitIdle();
 }
 
 void VkRenderer_Stop()
@@ -270,7 +275,7 @@ void VkRenderer_Stop()
 			s_commands = VK_NULL_HANDLE;
 			GfxVk_EndFrame();
 		}
-		vk.DeviceWaitIdle(gfxVk.device);
+		GfxVk_WaitIdle();
 		GfxVkImage_Destroy(&s_renderer.backBuffer.image);
 		GfxVkImage_Destroy(&s_renderer.rampImage);
 		GfxVkCopy_Shutdown();

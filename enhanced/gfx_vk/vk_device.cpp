@@ -8,20 +8,34 @@
 GfxVkContext gfxVk;
 
 // ---- small things ------------------------------------------------------------------------------------------
-struct GfxVkLock
+// The driver allocates memory or waits for the GPU under some of these, so a thread that finds one held sleeps.
+static void Lock(GfxVkMutex *lock)
 {
-	volatile char held;
-};
-
-static void Lock(GfxVkLock *lock)
-{
-	while (__atomic_test_and_set(&lock->held, __ATOMIC_ACQUIRE))
-		;
+	GfxVkPlatform_Lock(lock);
 }
 
-static void Unlock(GfxVkLock *lock)
+static void Unlock(GfxVkMutex *lock)
 {
-	__atomic_clear(&lock->held, __ATOMIC_RELEASE);
+	GfxVkPlatform_Unlock(lock);
+}
+
+// Vulkan takes one thread's work for the queue at a time (and waits for the whole device count): the render thread
+// submits frames, any thread that loads submits its uploads (engine/vk_resources_engine.cpp).
+static GfxVkMutex s_queueLock;
+
+VkResult GfxVk_Submit(const VkSubmitInfo2 *submit, VkFence fence)
+{
+	Lock(&s_queueLock);
+	VkResult result = vk.QueueSubmit2(gfxVk.queue, 1, submit, fence);
+	Unlock(&s_queueLock);
+	return result;
+}
+
+void GfxVk_WaitIdle()
+{
+	Lock(&s_queueLock);
+	vk.DeviceWaitIdle(gfxVk.device);
+	Unlock(&s_queueLock);
 }
 
 void GfxVk_SetError(const char *what, int result)
@@ -86,7 +100,7 @@ struct MemoryBlock
 };
 
 static MemoryBlock s_blocks[GFXVK_MAX_BLOCKS];
-static GfxVkLock s_memoryLock;
+static GfxVkMutex s_memoryLock;
 static u64 s_bytesInUse, s_bytesReserved;
 
 static VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
@@ -266,7 +280,7 @@ u64 GfxVkMemory_BytesReserved()
 // ---- retiring resources ------------------------------------------------------------------------------------
 // A buffer or image the engine frees may still be read by commands already recorded or queued. It is put on the
 // recording frame's list and destroyed when that frame slot comes round again, after its fence.
-static GfxVkLock s_retireLock;
+static GfxVkMutex s_retireLock;
 
 static void Retire(const GfxVkRetired *item)
 {
@@ -289,11 +303,11 @@ static void Retire(const GfxVkRetired *item)
 	Unlock(&s_retireLock);
 }
 
-static void DestroyRetired(GfxVkFrame *frame)
+static void DestroyRetired(GfxVkRetired *retired, u32 count)
 {
-	for (u32 i = 0; i < frame->retiredCount; i++)
+	for (u32 i = 0; i < count; i++)
 	{
-		GfxVkRetired *item = &frame->retired[i];
+		GfxVkRetired *item = &retired[i];
 		if (item->view)
 			vk.DestroyImageView(gfxVk.device, item->view, nullptr);
 		if (item->textureView)
@@ -306,7 +320,6 @@ static void DestroyRetired(GfxVkFrame *frame)
 			vk.DestroyImage(gfxVk.device, item->image, nullptr);
 		GfxVkMemory_Free(&item->allocation);
 	}
-	frame->retiredCount = 0;
 }
 
 void GfxVkBuffer_Destroy(GfxVkBuffer *buffer)
@@ -690,7 +703,7 @@ static bool RemakeSwapChain()
 	}
 	if (!extent.width || !extent.height || !caps.maxImageExtent.width || !caps.maxImageExtent.height)
 		return true;
-	vk.DeviceWaitIdle(gfxVk.device);
+	GfxVk_WaitIdle();
 	VkSurfaceFormatKHR formats[64];
 	u32 formatCount = 64;
 	vk.GetPhysicalDeviceSurfaceFormatsKHR(gfxVk.gpu, swap->surface, &formatCount, formats);
@@ -918,7 +931,9 @@ void GfxVk_Shutdown()
 	// also what a GfxVk_Init that failed half way made: the game tries other settings, on another window, after a failure
 	if (gfxVk.device)
 	{
-		vk.DeviceWaitIdle(gfxVk.device);
+		GfxVk_WaitIdle();
+		if (gfxVk.shuttingDown)
+			gfxVk.shuttingDown();
 		GfxVkImage_Destroy(&gfxVk.nullImage);
 		GfxVkImage_Destroy(&gfxVk.nullCube);
 		GfxVkImage_Destroy(&gfxVk.nullVolume);
@@ -934,7 +949,7 @@ void GfxVk_Shutdown()
 		for (u32 i = 0; i < GFXVK_FRAMES; i++)
 		{
 			GfxVkFrame *frame = &gfxVk.frames[i];
-			DestroyRetired(frame);
+			DestroyRetired(frame->retired, frame->retiredCount);
 			GfxVkPlatform_Free(frame->retired);
 			vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
 			vk.DestroyFence(gfxVk.device, frame->fence, nullptr);
@@ -991,9 +1006,8 @@ static bool Lost(const char *what, VkResult result)
 
 VkCommandBuffer GfxVk_BeginFrame()
 {
-	gfxVk.frame = (gfxVk.frame + 1) % GFXVK_FRAMES;
-	gfxVk.frameNumber++;
-	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	const u32 next = (gfxVk.frame + 1) % GFXVK_FRAMES;
+	GfxVkFrame *frame = &gfxVk.frames[next];
 	if (frame->submitted)
 	{
 		VkResult result = vk.WaitForFences(gfxVk.device, 1, &frame->fence, VK_TRUE, ~0ull);
@@ -1005,7 +1019,18 @@ VkCommandBuffer GfxVk_BeginFrame()
 		vk.ResetFences(gfxVk.device, 1, &frame->fence);
 		frame->submitted = false;
 	}
-	DestroyRetired(frame);
+	// Other threads retire resources at any time. What they retire from here on goes on this frame's list, so the list is
+	// emptied in the same step as the frame becomes the one being recorded: nothing put on it now is destroyed below.
+	Lock(&s_retireLock);
+	gfxVk.frame = next;
+	__atomic_store_n(&gfxVk.frameNumber, gfxVk.frameNumber + 1, __ATOMIC_SEQ_CST);
+	GfxVkRetired *retired = frame->retired;
+	const u32 retiredCount = frame->retiredCount;
+	frame->retired = nullptr;
+	frame->retiredCount = frame->retiredCapacity = 0;
+	Unlock(&s_retireLock);
+	DestroyRetired(retired, retiredCount);
+	GfxVkPlatform_Free(retired);
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
 	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);
 	frame->uploadUsed = 0;
@@ -1024,6 +1049,9 @@ static bool SubmitFrame(GfxVkFrame *frame, bool last)
 	VkResult result = vk.EndCommandBuffer(frame->cmd);
 	if (result != VK_SUCCESS)
 		return Fail("vkEndCommandBuffer", result);
+	// another thread may be setting it: for work this frame, which is recorded, can't depend on
+	if (void (*submitting)() = __atomic_load_n(&gfxVk.submitting, __ATOMIC_ACQUIRE))
+		submitting();
 	VkCommandBufferSubmitInfo cmd = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
 	cmd.commandBuffer = frame->cmd;
 	VkSemaphoreSubmitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
@@ -1043,7 +1071,7 @@ static bool SubmitFrame(GfxVkFrame *frame, bool last)
 	submit.pWaitSemaphoreInfos = &wait;
 	submit.signalSemaphoreInfoCount = presents ? 2 : 1;
 	submit.pSignalSemaphoreInfos = signals;
-	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, last ? frame->fence : VK_NULL_HANDLE);
+	result = GfxVk_Submit(&submit, last ? frame->fence : VK_NULL_HANDLE);
 	return result == VK_SUCCESS ? true : Lost("vkQueueSubmit2", result);
 }
 
@@ -1090,7 +1118,9 @@ bool GfxVk_EndFrame()
 	present.swapchainCount = 1;
 	present.pSwapchains = &swap->swapchain;
 	present.pImageIndices = &swap->current;
+	Lock(&s_queueLock);
 	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
+	Unlock(&s_queueLock);
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || (result == VK_SUBOPTIMAL_KHR && SurfaceResized()))
 		swap->stale = true;  // this frame wasn't shown, or not at the window's size; the next one will be
 	else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
