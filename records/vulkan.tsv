@@ -27,17 +27,18 @@ va	name	replacement	note
 1401BB220	R_TessTrianglesPreTessList		
 1401BB370	R_TessSparkSurfList		
 1401BC4A0	sub_1401BC4A0		
-1401C1EE0			
-1401C1F60	R_AllocDynamicVertexBuffer		
-1401C1FE0	sub_1401C1FE0		
-1401C2070	R_AllocStaticVertexBuffer		
-1401C2140	R_CreateDynamicBuffers		
-1401C22D0	R_CreateParticleCloudBuffer		
+1401C1EE0		Vk_sub_1401C1EE0	
+1401C1F60	R_AllocDynamicVertexBuffer	Vk_R_AllocDynamicVertexBuffer	
+1401C1FE0	sub_1401C1FE0	Vk_sub_1401C1FE0	
+1401C2070	R_AllocStaticVertexBuffer	Vk_R_AllocStaticVertexBuffer	
+1401C2140	R_CreateDynamicBuffers	Vk_R_CreateDynamicBuffers	
+1401C22D0	R_CreateParticleCloudBuffer	Vk_R_CreateParticleCloudBuffer	
 1401C2890			
 1401C2990			
-1401C2A40	R_UnlockIndexBuffer		
+1401C2A40	R_UnlockIndexBuffer	Vk_R_UnlockIndexBuffer	
 1401C2A50			
-1401C2B50	R_LockIndexBuffer		
+1401C2AA0	R_InitDynamicVertexBufferState	Vk_R_InitDynamicVertexBufferState	
+1401C2B50	R_LockIndexBuffer	Vk_R_LockIndexBuffer	
 1401C3980			
 1401D3780	R_DrawTrianglesLit		
 1401D3B00	R_SetStreamsForBspSurface		
@@ -47,18 +48,19 @@ va	name	replacement	note
 1401D6120	R_DrawSunShadowMapCallback		
 1401D6FE0	sub_1401D6FE0		
 1401DADC0			
-1401DAE20	Image_Create1DTexture_PC		
-1401DAF50	Image_Create2DTexture_PC		
-1401DB1E0	Image_CreateCubeTexture_PC		
-1401DB2C0	Image_GetSurface		
+1401DAE20	Image_Create1DTexture_PC	Vk_Image_Create1DTexture_PC	
+1401DAF50	Image_Create2DTexture_PC	Vk_Image_Create2DTexture_PC	
+1401DB090	Image_Create3DTexture_PC	Vk_Image_Create3DTexture_PC	
+1401DB1E0	Image_CreateCubeTexture_PC	Vk_Image_CreateCubeTexture_PC	
+1401DB2C0	Image_GetSurface	Vk_Image_GetSurface	
 1401DB3A0			
 1401DB440			
-1401DB500	Load_Texture		
+1401DB500	Load_Texture	Vk_Load_Texture	
 1401DB890			
 1401DB920			
 1401DB950			
-1401DC600	Image_Upload3D_CopyData_PC		
-1401DC7F0	Image_UploadData		
+1401DC600	Image_Upload3D_CopyData_PC	Vk_Image_Upload3D_CopyData_PC	
+1401DC7F0	Image_UploadData	Vk_Image_UploadData	
 1401DDE10			
 1401DDFB0			
 1401DE2A0	R_CheckLostDevice		
@@ -82,14 +84,14 @@ va	name	replacement	note
 1401E6A10			
 1401E6AC0	sub_1401E6AC0		
 1401E6BE0	sub_1401E6BE0		
-1401E8E20	RB_PatchModelLighting		
+1401E8E20	RB_PatchModelLighting	Vk_RB_PatchModelLighting	
 1401F52B0			
 1401F5BC0			
-1401F5C50	R_InitFullscreenRenderTargetImage		
+1401F5C50	R_InitFullscreenRenderTargetImage	Vk_R_InitFullscreenRenderTargetImage	
 1401F5E40	R_InitRenderTargets		
 1401F6360			
 1401FBB40	sub_1401FBB40		
-1401FBBE0	R_SetIndexData		
+1401FBBE0	R_SetIndexData	Vk_R_SetIndexData	
 1401FBD00	R_SetPassPixelShaderStableArguments		
 1401FBEA0	R_SetPassShaderObjectArguments		
 1401FC080	R_SetPassShaderStableArguments		

@@ -183,6 +183,10 @@ struct GfxVkContext
 	GfxVkBuffer nullBuffer;
 	VkSampler nullSampler;
 	VkDescriptorSetLayout emptySetLayout;
+	// Called by GfxVk_EndFrame when the frame is recorded and before it is submitted, for work the frame depends on; and by
+	// GfxVk_Shutdown when the GPU has finished, before anything is destroyed. Null: nothing to do.
+	void (*submitting)();
+	void (*shuttingDown)();
 	char error[256];              // why the last call that failed did
 };
 
@@ -195,6 +199,9 @@ void GfxVk_Shutdown();
 VkCommandBuffer GfxVk_BeginFrame();
 // Submits the frame; with a swap chain, presents it.
 bool GfxVk_EndFrame();
+// Work for the queue from any thread, in the order of the calls.
+VkResult GfxVk_Submit(const VkSubmitInfo2 *submit, VkFence fence);
+void GfxVk_WaitIdle();  // until the GPU has finished everything submitted
 bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync);
 GfxVkImage *GfxVk_BackBuffer();
 void GfxVk_SetError(const char *what, int result);

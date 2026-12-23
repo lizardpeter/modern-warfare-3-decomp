@@ -1,6 +1,7 @@
 // The renderer's operating-system side for its own tests on Linux (enhanced/gfx_vk/vk_platform.h): the system's
 // Vulkan loader, and a headless surface (VK_EXT_headless_surface) where a test wants a swap chain without a window.
 #include <dlfcn.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -34,6 +35,18 @@ void *GfxVkPlatform_Realloc(void *block, unsigned long long size)
 void GfxVkPlatform_Free(void *block)
 {
 	free(block);
+}
+
+static_assert(sizeof(pthread_mutex_t) <= sizeof(GfxVkMutex), "GfxVkMutex");  // zeros are PTHREAD_MUTEX_INITIALIZER
+
+void GfxVkPlatform_Lock(GfxVkMutex *mutex)
+{
+	pthread_mutex_lock((pthread_mutex_t *)mutex);
+}
+
+void GfxVkPlatform_Unlock(GfxVkMutex *mutex)
+{
+	pthread_mutex_unlock((pthread_mutex_t *)mutex);
 }
 
 const char *GfxVkPlatform_SurfaceExtension()

@@ -14,3 +14,5 @@ SetWaitableTimer
 GetTickCount
 VirtualProtect
 FlushInstructionCache
+AcquireSRWLockExclusive
+ReleaseSRWLockExclusive
