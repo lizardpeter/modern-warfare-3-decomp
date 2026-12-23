@@ -14,6 +14,7 @@ void R_Set3D(GfxCmdBufSourceState *source)
 	source->viewMode = 1;
 	s_set3d++;
 }
+GfxCmdBufState gfxCmdBufState;  // the exe's
 extern "C" void Vk_R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport);
 void sub_1401FF360(GfxCmdBufContext context)
 {

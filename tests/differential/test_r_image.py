@@ -292,7 +292,7 @@ def with_loader(kind, setup):
     return run
 
 
-LOAD_FAKES = {"Image_GetPicmip": fake_picmip, "sub_1401DD370": fake_loader("sub_1401DD370"),
+RELOAD_FAKES = {"Image_GetPicmip": fake_picmip, "sub_1401DD370": fake_loader("sub_1401DD370"),
               "Image_LoadFromFile": fake_loader("Image_LoadFromFile"),
               "DB_LoadedExternalData": D.logged("DB_LoadedExternalData", "i"),
               "Com_Error": lambda mu: D.log_printf(mu, "Com_Error", 1)}
@@ -340,11 +340,11 @@ CASES += [
     {"name": "Image_AssignDefaultTexture", "ret": "bool", "builds": ["iw5mp_ship"],
      "inputs": [{"args": [IMAGE], "setup": release_world(0, m, s, defaults=d)}
                 for m in (1, 3, 4, 5) for s in (0, 2, 5, 8, 11) for d in (0, 1, 2)]},
-    {"name": "Image_UpdatePicmip", "ret": "void", "builds": ["iw5mp_ship"], "fakes": LOAD_FAKES,
+    {"name": "Image_UpdatePicmip", "ret": "void", "builds": ["iw5mp_ship"], "fakes": RELOAD_FAKES,
      "inputs": [{"args": [IMAGE], "setup": with_loader(k, release_world(t, m, 5, c, f, p, d))}
                 for k in (0, 1, 2) for t in (0, 1) for m, d in ((3, 2), (3, 0), (4, 2)) for c in (2, 3)
                 for f in (0, 1, 2) for p in (0, 2)]},
-    {"name": "R_DelayLoadImage", "ret": "void", "builds": ["iw5mp_ship"], "fakes": LOAD_FAKES,
+    {"name": "R_DelayLoadImage", "ret": "void", "builds": ["iw5mp_ship"], "fakes": RELOAD_FAKES,
      "inputs": [{"args": [IMAGE], "setup": with_loader(k, release_world(0, 3, 8, 3, 0, 0, d, load, lost, hr))}
                 for k in (0, 1, 2) for d in (0, 2) for load in (0, 1) for lost in (0, 1)
                 for hr in (0, 0x88760868, 0x88760869, 0x88760870, 0x88760867)]},

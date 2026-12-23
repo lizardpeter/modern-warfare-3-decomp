@@ -11,7 +11,7 @@ talks to D3D9, to talk to Vulkan, which needs that code reconstructed first. Thi
   D3D9; it stays as it is. The Xbox 360 reference's `gfx_d3d/` has 2,185 functions in 115 files, but its back end is
   Xenos-specific, so only the front end matches by name (120 Store functions matched so far, docs/matching.md).
 - **The D3D9 device boundary** (`tools/renderer/d3d9_calls.py` → `analysis/iw5mp_ship/renderer/d3d9_calls.tsv`):
-  213 device call sites in 84 functions (30,735 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
+  221 device call sites in 89 functions (32,941 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
   is rebuilt and verified, as the Black Ops 3 repo's tool reports; kept current by CI). It is narrow:
   - **Draws:** one `DrawIndexedPrimitive` site (1401FF320) for everything indexed, plus five `DrawPrimitiveUP` and one
     `DrawPrimitive`.
@@ -76,9 +76,9 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
 How the Vulkan versions of the functions sit beside the Direct3D ones. The enhanced build's other replacements are always
 in force: the loader points the exe's function at the DLL's. The renderer's are a set of their own:
 
-- **`records/vulkan.tsv`** lists every exe function that calls or holds Direct3D objects (150), with the function that
+- **`records/vulkan.tsv`** lists every exe function that calls or holds Direct3D objects (153; the voice chat's DirectSound is in it too, marked), with the function that
   takes its place, `Vk_<name>` in `enhanced/gfx_vk/engine/`. `-` with a reason marks one Vulkan never reaches. The build
-  prints how many are still to be written.
+  prints how many are still to be written: none.
 - **The setting** is `+set r_vulkan 1` on the command line, read once before `Com_Init` starts anything
   (`engine/install.cpp`). Then the DLL points all the listed functions at their replacements together. Without it the exe's
   Direct3D code runs untouched. It can't change while the game runs: every texture and buffer belongs to one renderer.
@@ -105,7 +105,7 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    shader constant setters, the registers' contents; for DrawPrimitiveUP, the vertices; for viewports and rectangles,
    their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed).
 
-   **All 84 device-calling functions are rebuilt and match**: 213 of the 213 call sites
+   **All 89 device-calling functions are rebuilt and match**: 221 of the 221 call sites
    (`tools/renderer/d3d9_calls.py --progress`; `records/functions.tsv` has each one). By file, under `src/gfx_d3d/`:
 
    | File | What it holds |
@@ -121,13 +121,11 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    | `rb_query.cpp`, `rb_sky.cpp` | Occlusion queries and the sun's sample count |
    | `r_video_convert.cpp` | The back buffer converted to YUV on the GPU and read back |
 
-   Left in this stage: the functions that only hold D3D9 objects or call their methods (`RB_SwapBuffers`,
-   `R_CheckLostDevice`, `R_InitRenderTargets`, `R_InitRenderBuffers`, the draw list walk `R_DrawSurfs_Unsorted`, the
-   view drawing under `RB_Draw3DInternal`), which the tests above replace with logging fakes. A match here means the
-   same device calls with the same values; none of it has run on a real GPU yet.
+   The functions that only hold Direct3D objects or call their methods are rebuilt too (the device's life in `r_init.cpp`,
+   the swap, releases, fences, the view's order of passes in `rb_draw3d.cpp`).
 2. **The shader converter** (done, docs/shaders.md), tested on a software driver; not yet on a real GPU.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above. Switched in as a whole behind a setting, with D3D9
-   kept until Vulkan matches it ("The seam" above).
+   kept until Vulkan matches it ("The seam" above). Done; to be tried on real graphics cards.
 
    **The state** (done): `enhanced/gfx_vk/d3d9_state.cpp` turns what the engine keeps into what `GfxDevice` takes: the two
    state words into blend, depth-stencil and rasterizer objects, the sampler words into samplers, Direct3D's format
@@ -145,7 +143,30 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    `tests/enhanced/test_vulkan_state.py` runs 500 state changes through the original's code on a fake device and compares
    what the device then holds.
 
-   **Next:** textures and buffers made from the engine's (`GfxImage`, the zones' buffers), the constants and shaders per
-   draw, render targets and clears, then queries, MSAA resolves, the video and screenshot paths.
+   **The rest** (done), under `enhanced/gfx_vk/engine/`:
+
+   | File | What it holds |
+   | --- | --- |
+   | `engine.h` | What stands behind each Direct3D pointer, and the layer the replacements call |
+   | `vk_resources_engine.cpp` | Textures and buffers: loading from any thread in batches of its own, rewriting between draws, dynamic buffers |
+   | `vk_draw.cpp` | What is in force brought together at each draw; shaders (one per program, kept across maps) and vertex layouts |
+   | `vk_frame.cpp`, `vk_copies.cpp`, `vk_queries.cpp` | The frame, the window, targets, clears, copies and resolves, read back, queries |
+   | `window.cpp` | Full screen: the monitor's mode, and what happens on switching to another window |
+   | `r_*.cpp`, `rb_*.cpp`, `vk_state.cpp`, `vk_shade.cpp`, `vk_surfaces.cpp`, `vk_material.cpp` | The replacements themselves |
+
+   **The game runs on it.** A private match on Seatown, from the menu to the map, under Wine with Mesa's software driver
+   (`startup-smoke.yml` does the same on every push, for both renderers), without a message from the validation layer but
+   one about a query of Wine's own. The same view drawn by both renderers differs by 1.3 of 255 on average, all of it
+   where something moves (bunting, dust, litter); two Direct3D frames a few seconds apart differ by 2.3. Found by running
+   it, and not by the tests before: the post effects switch a render target's sRGB reads on and off between passes
+   (1401DB3D0), so each texture has a view for both and the sampler's state picks one.
+
+   Not done or not known yet:
+
+   - It hasn't run on a graphics card or on Windows. Speed isn't measured: a software driver says nothing about it.
+   - The shader warm-up at map load draws with whatever state is in force, so most pipelines are still made when a
+     material is first seen, which can stutter. A recorded list of pipelines, and a cache on disk, are to replace it.
+   - Multisampling, ambient occlusion, the high resolution screenshot and the video capture have only run in tests; a
+     player's own view with a weapon, and effects, haven't been compared.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
    flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).
