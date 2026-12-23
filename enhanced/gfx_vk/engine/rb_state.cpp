@@ -65,18 +65,6 @@ extern "C" void Vk_R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewp
 	SetViewportAndScissor(state);
 }
 
-// For sub_1401FF360: back to 3D drawing, with the viewport brought up to date when it is out of date.
-extern "C" void Vk_sub_1401FF360(GfxCmdBufContext context)
-{
-	R_Set3D(context.source);
-	if (!context.source->viewportIsDirty)
-		return;
-	GfxViewport viewport;
-	R_GetViewport(context.source, &viewport);
-	Vk_R_SetViewport(context.state, &viewport);
-	R_UpdateViewport(context.source, &viewport);
-}
-
 // For R_SetRenderTarget (Store 1402008D0).
 extern "C" void Vk_R_SetRenderTarget(GfxCmdBufContext context, int newTargetId)
 {

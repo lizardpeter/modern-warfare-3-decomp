@@ -12,7 +12,6 @@ import struct
 import fake_d3d9 as D
 import run as differential
 import test_r_create as create
-import test_r_image as image
 import test_r_state as state
 import test_r_video_convert as video
 import test_rb_backend as backend
@@ -232,7 +231,7 @@ def with_addresses(check):
 @with_addresses
 def check_vulkan_viewport_and_scissor(ctx):
     for name in ("R_HW_SetScissor", "R_HW_DisableScissor", "R_HW_EnableScissor2D", "R_HW_EnableScissor", "R_ChangeDepthRange",
-                 "R_SetViewport", "sub_1401FF360"):
+                 "R_SetViewport"):
         compare(ctx, state, name)
 
 
@@ -312,23 +311,6 @@ def check_vulkan_sun_samples(ctx):
 def check_vulkan_create_for_init(ctx):
     compare(ctx, state, "sub_1401B7110")
     compare(ctx, create, "R_CreateForInitOrReset")
-
-
-@with_addresses
-def check_vulkan_shared_depth(ctx):
-    failed = []
-
-    def failure(index, want, got, logs, layer):
-        want_log, got_log, want_writes, got_writes = logs
-        if not any(l.startswith("Com_Error") for l in want_log):
-            return False
-        # fatal in both; the reason is Vulkan's, where the original asks for the HRESULT's name
-        keep = lambda log: [l.split("surface:")[0] for l in log if "R_ErrorDescription" not in l]
-        assert keep(want_log) == keep(got_log), f"input {index}: {want_log} / {got_log}"
-        failed.append(index)
-        return want_writes == got_writes or False
-    compare(ctx, image, "R_InitFullscreenRenderTargetImage", special=failure)
-    assert failed
 
 
 @with_addresses
@@ -413,4 +395,4 @@ def shadow_offset(ctx):
 
 CHECKS = [check_vulkan_viewport_and_scissor, check_vulkan_render_target, check_vulkan_frame, check_vulkan_render_command_frame,
           check_vulkan_copies, check_vulkan_stretch_raw, check_vulkan_sun_samples, check_vulkan_create_for_init,
-          check_vulkan_shared_depth, check_vulkan_video]
+          check_vulkan_video]

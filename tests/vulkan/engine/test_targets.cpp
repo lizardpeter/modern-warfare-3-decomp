@@ -14,16 +14,18 @@ void R_Set3D(GfxCmdBufSourceState *source)
 	source->viewMode = 1;
 	s_set3d++;
 }
-void R_GetViewport(const GfxCmdBufSourceState *source, GfxViewport *viewport) { *viewport = source->sceneViewport; }
-void R_UpdateViewport(GfxCmdBufSourceState *source, const GfxViewport *) { source->viewportIsDirty = false; }
-extern "C" void Vk_sub_1401FF360(GfxCmdBufContext context);
-void sub_1401FF360(GfxCmdBufContext context) { Vk_sub_1401FF360(context); }
+extern "C" void Vk_R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport);
+void sub_1401FF360(GfxCmdBufContext context)
+{
+	R_Set3D(context.source);
+	Vk_R_SetViewport(context.state, &context.source->sceneViewport);
+	context.source->viewportIsDirty = false;
+}
 extern "C" void Vk_R_HW_SetScissor(GfxCmdBufState *state, const GfxViewport *scissor);
 extern "C" void Vk_R_HW_DisableScissor(GfxCmdBufState *state);
 extern "C" void Vk_R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor);
 extern "C" void Vk_R_HW_EnableScissor(GfxCmdBufContext context, const GfxViewport *scissor);
 extern "C" void Vk_R_ChangeDepthRange(GfxCmdBufState *state, int depthRangeType);
-extern "C" void Vk_R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport);
 extern "C" void Vk_R_SetRenderTarget(GfxCmdBufContext context, int newTargetId);
 
 static u32 s_seed = 9;

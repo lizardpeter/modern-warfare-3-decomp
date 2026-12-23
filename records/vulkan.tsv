@@ -85,7 +85,7 @@ va	name	replacement	note
 1401E8E20	RB_PatchModelLighting		
 1401F52B0			
 1401F5BC0			
-1401F5C50	R_InitFullscreenRenderTargetImage	Vk_R_InitFullscreenRenderTargetImage	
+1401F5C50	R_InitFullscreenRenderTargetImage		
 1401F5E40	R_InitRenderTargets		
 1401F6360			
 1401FBB40	sub_1401FBB40		
@@ -107,7 +107,7 @@ va	name	replacement	note
 1401FEE70	R_ClearScreen		
 1401FF230	R_DisableSampler		
 1401FF320	R_DrawIndexedPrimitive		
-1401FF360	sub_1401FF360	Vk_sub_1401FF360	
+1401FF360	sub_1401FF360		
 1401FF6E0	R_ForceSetPolygonOffset		
 1401FFDD0	R_HW_DisableScissor	Vk_R_HW_DisableScissor	
 1401FFE20	R_HW_EnableScissor2D	Vk_R_HW_EnableScissor2D	
