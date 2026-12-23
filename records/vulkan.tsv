@@ -70,7 +70,7 @@ va	name	replacement	note
 1401DE9B0	R_EnumDisplayModes	-	Replaced for both renderers by P0031 (enhanced/gfx_d3d/r_init.cpp), which reads the modes from Windows when there is no IDirect3D9
 1401DEDC0	R_ErrorDescription	-	an error's text (comutil's _com_error); its COM pointer is never set, and no Direct3D object is involved
 1401DF000	R_InitGraphicsApi	Vk_R_InitGraphicsApi	
-1401DF650	sub_1401DF650	-	no Direct3D call is in it: it waits with Sleep for the frames sub_1401E04D0 (replaced) counts
+1401DF650	sub_1401DF650	Vk_sub_1401DF650	
 1401DF730	R_ReleaseForShutdownOrReset	Vk_R_ReleaseForShutdownOrReset	
 1401DF920	R_SetD3DPresentParameters	Vk_R_SetD3DPresentParameters	
 1401DFCC0	R_Shutdown	Vk_R_Shutdown	

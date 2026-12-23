@@ -329,6 +329,21 @@ extern "C" void Vk_sub_1401E04D0()
 	}
 }
 
+// For sub_1401DF650, into which the compiler put sub_1401E04D0.
+extern "C" void Vk_sub_1401DF650()
+{
+	for (;;)
+	{
+		sub_1401E04D0();
+		if (g_frontEndSwapFrame - g_gpuSwapFrame <= 2)
+			break;
+		Sleep(1);
+	}
+	_InterlockedIncrement((volatile long *)&g_frontEndSwapFrame);
+	if (data_144440B80)
+		((GfxBackEndData *)data_144440B80)->endSwapFrame = g_frontEndSwapFrame;
+}
+
 // For sub_1401B00F0.
 extern "C" void Vk_sub_1401B00F0()
 {
