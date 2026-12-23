@@ -10,6 +10,7 @@ set, and
 DrawPrimitiveUP logs its vertices' bytes instead of their address, as the methods in POINTED do with the structure
 they're given (viewports, rectangles). Every method returns S_OK unless the test gives a model for it.
 """
+import re
 import struct
 
 from unicorn import x86_const as X
@@ -133,6 +134,28 @@ def log_line(mu, text):
     assert used + len(line) < LOG_SIZE, "fake device log full"
     m.program_write(LOG + 4 + used, line)
     m.program_write(LOG, struct.pack("<I", used + len(line)))
+
+
+def log_printf(mu, name, format_index):
+    """Logs a variadic call by its format: the integer arguments before the format, the format, then each argument as
+    its conversion reads it (%s as the string, the others as 32 bits). All of them are in the integer registers and
+    on the stack, as Windows passes them; no caller here formats floats."""
+    regs = (X.UC_X86_REG_RCX,) + REGS
+    args = lambda i: (mu.reg_read(regs[i]) if i < 4 else
+                      struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 8 * (i + 1), 8)))[0])
+
+    def text(va):
+        out = b""
+        while not out.endswith(b"\0"):
+            out += bytes(mu.mem_read(va + len(out), 1))
+        return out[:-1].decode("latin1")
+
+    fmt = text(args(format_index))
+    shown = [f"{args(i) & 0xFFFFFFFF:#x}" for i in range(format_index)] + [repr(fmt)]
+    for i, conversion in enumerate(re.findall(r"%[-+ #0-9.]*([a-zA-Z])", fmt)):
+        value = args(format_index + 1 + i)
+        shown.append(repr(text(value)) if conversion == "s" else f"{value & 0xFFFFFFFF:#x}")
+    log_line(mu, f"{name} " + " ".join(shown))
 
 
 def log_pointed(name, size):

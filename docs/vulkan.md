@@ -11,7 +11,7 @@ talks to D3D9, to talk to Vulkan, which needs that code reconstructed first. Thi
   D3D9; it stays as it is. The Xbox 360 reference's `gfx_d3d/` has 2,185 functions in 115 files, but its back end is
   Xenos-specific, so only the front end matches by name (120 Store functions matched so far, docs/matching.md).
 - **The D3D9 device boundary** (`tools/renderer/d3d9_calls.py` → `analysis/iw5mp_ship/renderer/d3d9_calls.tsv`):
-  217 device call sites in 87 functions (31,575 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
+  214 device call sites in 84 functions (30,735 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
   is rebuilt and verified, as the Black Ops 3 repo's tool reports; kept current by CI). It is narrow:
   - **Draws:** one `DrawIndexedPrimitive` site (1401FF320) for everything indexed, plus five `DrawPrimitiveUP` and one
     `DrawPrimitive`.
@@ -87,7 +87,11 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    shader constant setters, the registers' contents; for DrawPrimitiveUP, the vertices; for viewports and rectangles,
    their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done
    so far: in `src/gfx_d3d/r_state.cpp`, the material state path (`sub_140200340`, `R_ChangeState_0`,
-   `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), the frame's begin and end
+   `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), creating the shaders
+   (`Load_CreateMaterialPixelShader`, `Load_CreateMaterialVertexShader` and their per-asset forms, in
+   `src/gfx_d3d/r_material.cpp`), textures (`Image_Create1DTexture_PC`, `Image_Create2DTexture_PC`,
+   `Image_CreateCubeTexture_PC`, in `src/gfx_d3d/r_image.cpp`) and fullscreen render targets
+   (`R_InitFullscreenRenderTargetImage`, in `src/gfx_d3d/r_rendertarget.cpp`), the frame's begin and end
    (`RB_BeginFrame`, `sub_1401DE540`, in `src/gfx_d3d/rb_backend.cpp`), the state reset (`R_InitCmdBufState`) and
    shader unbinding (`sub_1401B8160`, `sub_1401B8190`, `sub_1401B81C0`), buffer creation
    (`R_AllocDynamicVertexBuffer`, `R_AllocStaticVertexBuffer`, `sub_1401C1FE0`, `R_InitDynamicVertexBufferState` and
@@ -111,7 +115,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    (`R_SetupPass`, `R_UpdateVertexDecl`, `R_SetupPassPerObjectArgs`) and the 2D batch draw that runs all of it
    (`RB_EndTessSurface`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams (`R_SetStreamsForBspSurface`);
    in `src/gfx_d3d/r_draw_staticmodel.cpp`, a static model surface's buffers (`sub_1401D6FE0`, with the PC's per-zone
-   vertex and index buffers from `src/database/db_registry.cpp`): 51 functions, 135 of the 217 call sites
+   vertex and index buffers from `src/database/db_registry.cpp`): 59 functions, 143 of the 214 call sites
    (`tools/renderer/d3d9_calls.py --progress`).
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,

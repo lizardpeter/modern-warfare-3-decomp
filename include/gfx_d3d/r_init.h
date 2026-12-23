@@ -45,13 +45,17 @@ struct DxGlobals
 	bool adapterNativeIsValid;
 	int adapterNativeWidth;
 	int adapterNativeHeight;
-	char unknown20[0x2C - 0x20];  // adapterFullscreenWidth/Height, depthStencilFormat in IW4
+	char unknown20[0x28 - 0x20];  // adapterFullscreenWidth/Height in IW4
+	unsigned int depthStencilFormat;
 	unsigned int displayModeCount;
 	D3DDISPLAYMODE displayModes[256];
 	const char *resolutionNameTable[257];
 	const char *refreshRateNameTable[257];
 	char modeText[5120];
-	char unknown3440[0x3568 - 0x3440];
+	char unknown3440[0x3550 - 0x3440];
+	int multiSampleType;
+	char unknown3554[0x3560 - 0x3554];
+	struct IDirect3DSurface9 *singleSampleDepthStencilSurface;
 	bool stopUpdatingSamplers;  // 1: RB_BeginFrame leaves the texture filters as they are
 	bool inScene;               // between BeginScene and EndScene
 	char unknown356A[0x35C4 - 0x356A];
@@ -62,6 +66,8 @@ static_assert(__builtin_offsetof(DxGlobals, resolutionNameTable) == 0x1030, "DxG
 static_assert(__builtin_offsetof(DxGlobals, refreshRateNameTable) == 0x1838, "DxGlobals::refreshRateNameTable");
 static_assert(__builtin_offsetof(DxGlobals, modeText) == 0x2040, "DxGlobals::modeText (Store)");
 static_assert(__builtin_offsetof(DxGlobals, mipBias) == 0x35C4, "DxGlobals::mipBias (Store)");
+static_assert(__builtin_offsetof(DxGlobals, multiSampleType) == 0x3550, "DxGlobals::multiSampleType (Store)");
+static_assert(__builtin_offsetof(DxGlobals, singleSampleDepthStencilSurface) == 0x3560, "singleSampleDepthStencilSurface");
 static_assert(__builtin_offsetof(DxGlobals, inScene) == 0x3569, "DxGlobals::inScene (Store)");
 
 extern DxGlobals dx;

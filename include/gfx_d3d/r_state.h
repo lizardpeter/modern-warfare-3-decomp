@@ -220,19 +220,37 @@ struct GfxImage
 	unsigned char semantic;
 	unsigned char category;
 	bool useSrgbReads;
+	char unknownC[0x18 - 0xC];
+	unsigned short width;
+	unsigned short height;
+	unsigned short depth;
+	const char *name;
 };
+static_assert(__builtin_offsetof(GfxImage, width) == 0x18, "GfxImage::width (Store)");
+static_assert(__builtin_offsetof(GfxImage, name) == 0x20, "GfxImage::name (Store)");
 static_assert(__builtin_offsetof(GfxImage, useSrgbReads) == 0xB, "GfxImage::useSrgbReads (Store)");
+
+// A shader's bytecode in its zone (GfxVertexShaderLoadDef and GfxPixelShaderLoadDef are alike).
+struct GfxShaderLoadDef
+{
+	const unsigned int *program;
+	unsigned short programSize;
+	unsigned short loadForRenderer;  // the r_rendererInUse it's for
+};
+static_assert(__builtin_offsetof(GfxShaderLoadDef, loadForRenderer) == 0xA, "loadDef.loadForRenderer (Store)");
 
 struct MaterialVertexShader
 {
 	const char *name;
 	IDirect3DVertexShader9 *vs;  // prog.vs
+	GfxShaderLoadDef loadDef;    // prog.loadDef
 };
 
 struct MaterialPixelShader
 {
 	const char *name;
 	IDirect3DPixelShader9 *ps;  // prog.ps
+	GfxShaderLoadDef loadDef;   // prog.loadDef
 };
 
 

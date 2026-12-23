@@ -256,6 +256,13 @@ def _crt_strncmp(mu):
     mu.reg_write(X.UC_X86_REG_RAX, result & MASK64)
 
 
+def _crt_strstr(mu):
+    """strstr: the first occurrence of the second string in the first, or null."""
+    text, wanted = _crt_args(mu, 2)
+    at = _crt_cstr(mu, text).find(_crt_cstr(mu, wanted))
+    mu.reg_write(X.UC_X86_REG_RAX, text + at if at >= 0 else 0)
+
+
 def _xmm_double(mu, reg):
     return struct.unpack("<d", struct.pack("<Q", mu.reg_read(reg) & MASK64))[0]
 
@@ -301,6 +308,7 @@ CRT_MODELS_X64 = {"vcruntime140.dll!memset": _crt_memset, "vcruntime140.dll!memc
                   "api-ms-win-crt-string-l1-1-0.dll!toupper": _crt_toupper,
                   "api-ms-win-crt-string-l1-1-0.dll!strncpy": _crt_strncpy,
                   "api-ms-win-crt-string-l1-1-0.dll!strncmp": _crt_strncmp,
+                  "vcruntime140.dll!strstr": _crt_strstr,
                   "api-ms-win-crt-math-l1-1-0.dll!atan2": _crt_atan2,
                   "api-ms-win-crt-math-l1-1-0.dll!tan": _crt_tan,
                   "api-ms-win-crt-math-l1-1-0.dll!atan": _crt_atan,

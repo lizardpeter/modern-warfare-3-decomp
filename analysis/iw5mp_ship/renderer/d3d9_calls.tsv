@@ -187,9 +187,6 @@ function	site	method	this_from	evidence
 140201DD0	140201E69	SetRenderState	RDI + 0x110	device
 1402023E0	140202545	CreateVertexDeclaration	0x1444326c0	device
 140202610	140202787	CreateVertexDeclaration	0x1444326c0	device
-140208960	1402089E7	CreateTexture	RSP + 0x58	renderer argument
-140208AF0	140208BF4	CreateTexture	RSP + 0x60	renderer argument
-140208C30	140208C8C	CreateTexture	RSP + 0x20	renderer argument
 14021BF30	14021BF80	StretchRect	0x1444326c0	device
 14021BF30	14021BFA4	SetTexture	0x1444326c0	device
 14021BF30	14021BFBB	SetVertexShader	0x1444326c0	device

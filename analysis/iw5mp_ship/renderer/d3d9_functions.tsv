@@ -81,8 +81,5 @@ function	size	sites	methods
 140201DD0	343	1	SetRenderState:1
 1402023E0	550	1	CreateVertexDeclaration:1
 140202610	567	1	CreateVertexDeclaration:1
-140208960	391	1	CreateTexture:1
-140208AF0	316	1	CreateTexture:1
-140208C30	133	1	CreateTexture:1
 14021BF30	1110	19	BeginScene:1 DrawPrimitive:1 EndScene:1 GetRenderTargetData:1 SetPixelShader:1 SetRenderState:6 SetRenderTarget:1 SetSamplerState:2 SetStreamSource:1 SetTexture:1 SetVertexDeclaration:1 SetVertexShader:1 StretchRect:1
 14021C3D0	760	7	CreatePixelShader:1 CreateTexture:3 CreateVertexBuffer:1 CreateVertexDeclaration:1 CreateVertexShader:1
