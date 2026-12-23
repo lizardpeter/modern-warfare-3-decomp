@@ -9,6 +9,7 @@ void GfxDevice::Begin(VkCommandBuffer commands)
 	memset(this, 0, sizeof(*this));
 	cmd = commands;
 	topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+	pixelVariant.alphaFunc = VK_COMPARE_OP_ALWAYS;
 	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = true;
 	vertexDirty = indexDirty = imagesDirty = true;
 	for (u32 i = 0; i < GFXVK_STAGES; i++)
@@ -138,13 +139,19 @@ void GfxDevice::ClearDepthStencil(GfxVkImage *image, bool clearDepth, float dept
 // down, so the viewport is flipped with a negative height: the same pixels, and triangles keep their winding.
 void GfxDevice::SetViewport(const int *rect, float minDepth, float maxDepth)
 {
-	viewport.x = (float)rect[0];
-	viewport.y = (float)rect[1] + (float)rect[3];
+	const float center = wholePixelCenters ? 0.5f : 0.0f;
+	viewport.x = (float)rect[0] + center;
+	viewport.y = (float)rect[1] + (float)rect[3] + center;
 	viewport.width = (float)rect[2];
 	viewport.height = -(float)rect[3];
 	viewport.minDepth = minDepth;
 	viewport.maxDepth = maxDepth;
 	viewportDirty = true;
+}
+
+void GfxDevice::SetPixelCenters(bool whole)
+{
+	wholePixelCenters = whole;
 }
 
 void GfxDevice::SetScissor(const int *rect)
@@ -171,6 +178,14 @@ void GfxDevice::SetRenderStates(const GfxVkBlendState *newBlend, const GfxVkDept
 		stencilRef = newStencilRef;
 		stencilDirty = true;
 	}
+}
+
+void GfxDevice::SetPixelVariant(const GfxVkPixelVariant *variant)
+{
+	if (!memcmp(&pixelVariant, variant, sizeof(pixelVariant)))
+		return;
+	pixelVariant = *variant;
+	pipelineDirty = true;
 }
 
 void GfxDevice::SetShader(GfxVkStage stage, const GfxVkShader *shader)
@@ -248,6 +263,16 @@ void GfxDevice::SetConstants(GfxVkStage stage, u32 slot, VkBuffer buffer, VkDevi
 	b->dirty = true;
 }
 
+bool GfxDevice::UploadStageConstants(GfxVkStage stage, u32 slot, const void *data, u32 size)
+{
+	GfxVkUpload upload;
+	if (!GfxVkUpload_Alloc(size, gfxVk.properties.limits.minUniformBufferOffsetAlignment, &upload))
+		return false;
+	memcpy(upload.data, data, size);
+	SetConstants(stage, slot, upload.buffer, upload.offset, size);
+	return true;
+}
+
 bool GfxDevice::UploadConstants(u32 slot, const void *data, u32 size)
 {
 	GfxVkUpload upload;
@@ -277,11 +302,23 @@ static void SetView(GfxVkView *view, GfxVkImage *image, VkImageView imageView, G
 	view->range = range;
 }
 
+static bool HoldsDepth(const GfxVkImage *image)
+{
+	return image && image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT;
+}
+
 void GfxDevice::SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view)
 {
 	SetView(&bindings[stage].resources[slot], image, view, nullptr, 0, 0);
 	bindings[stage].dirty = true;
 	imagesDirty = true;
+	if (stage == GFXVK_PS && slot < GFXVK_SAMPLER_SLOTS)
+	{
+		const u32 bit = 1u << slot;
+		const u32 depths = HoldsDepth(image) ? depthTextures | bit : depthTextures & ~bit;
+		pipelineDirty |= depths != depthTextures && shaders[GFXVK_PS] && shaders[GFXVK_PS]->depthSamplers & bit;
+		depthTextures = depths;
+	}
 }
 
 void GfxDevice::SetBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize range)
@@ -314,6 +351,20 @@ static bool IsTarget(const GfxVkImage *image, GfxVkImage *const *color, u32 colo
 	return false;
 }
 
+// What a shader's sampled image binding reads. A pixel shader converted from Direct3D 9 has two for a sampler that may
+// have a depth texture, one to read and one to compare with: the texture is at the one for its format, and the other,
+// which the shader then doesn't use, gets nothing.
+static const GfxVkView *SampledView(const GfxVkShader *shader, const GfxVkStageBindings *bindings, u32 binding)
+{
+	static const GfxVkView nothing = {};
+	const u32 slot = binding - GFXVK_BINDING_RESOURCE;
+	const u32 sampler = slot % GFXVK_SAMPLER_SLOTS;
+	if (slot >= 2 * GFXVK_SAMPLER_SLOTS || !(shader->depthSamplers >> sampler & 1))
+		return &bindings->resources[slot];
+	const GfxVkView *view = &bindings->resources[sampler];
+	return HoldsDepth(view->image) == (binding >= GFXVK_BINDING_DEPTH) ? view : &nothing;
+}
+
 static VkImageLayout ReadLayout(const GfxVkImage *image)
 {
 	return image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
@@ -339,7 +390,7 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 			VkImageLayout layout = VK_IMAGE_LAYOUT_GENERAL;
 			if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
 			{
-				image = bindings[stage].resources[binding - GFXVK_BINDING_RESOURCE].image;
+				image = SampledView(shader, &bindings[stage], binding)->image;
 				if (image)
 					layout = ReadLayout(image);
 			}
@@ -420,7 +471,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			else if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
 			{
 				const bool sampled = type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-				const GfxVkView *view = sampled ? &b->resources[binding - GFXVK_BINDING_RESOURCE]
+				const GfxVkView *view = sampled ? SampledView(shader, b, binding)
 					: &b->unordered[binding - GFXVK_BINDING_UNORDERED];
 				const GfxVkImage *image = view->image;
 				if (image && graphics && IsTarget(image, color, colorCount, depth))
@@ -432,7 +483,12 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 				}
 				else
 				{
-					images[i].imageView = gfxVk.nullImage.view;
+					const VkImageViewType viewType = shader->bindings[i].viewType;
+					const bool depthSlot = binding >= GFXVK_BINDING_DEPTH
+						&& shader->depthSamplers >> (binding - GFXVK_BINDING_DEPTH) & 1;
+					images[i].imageView = depthSlot ? gfxVk.nullDepth.view
+						: viewType == VK_IMAGE_VIEW_TYPE_CUBE ? gfxVk.nullCube.view
+						: viewType == VK_IMAGE_VIEW_TYPE_3D ? gfxVk.nullVolume.view : gfxVk.nullImage.view;
 					images[i].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 				}
 			}
@@ -487,6 +543,19 @@ bool GfxDevice::FlushDraw()
 			key.colorFormats[i] = color[i]->format;
 		key.depthFormat = depth ? depth->format : VK_FORMAT_UNDEFINED;
 		key.samples = colorCount ? color[0]->samples : depth ? depth->samples : VK_SAMPLE_COUNT_1_BIT;
+		// only what this pixel shader can tell apart: states it ignores must not build another pipeline
+		const GfxVkShader *ps = shaders[GFXVK_PS];
+		if (ps && ps->pixelVariants)
+		{
+			key.pixelVariant = pixelVariant;
+			key.pixelVariant.depthTextures = depthTextures & ps->depthSamplers;
+		}
+		if (!ps || !ps->pixelVariants || pixelVariant.alphaFunc == VK_COMPARE_OP_ALWAYS)
+		{
+			key.pixelVariant.alphaFunc = VK_COMPARE_OP_ALWAYS;
+			key.pixelVariant.alphaRef = 0;
+			key.pixelVariant.alphaMax = 255;
+		}
 		pipeline = GfxVkPipeline_Get(&key, shaders, vertexLayout, blend, depthStencil, rasterizer);
 		if (!pipeline)
 			return false;

@@ -462,8 +462,15 @@ static bool CreateDevice(bool withSwapChain)
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
-	if (!has13.dynamicRendering || !has13.synchronization2)
-		return Fail("the GPU lacks dynamic rendering or synchronization2");
+	// all three are required of a Vulkan 1.3 driver; the last is Direct3D's texkill (sm3_spirv.cpp)
+	if (!has13.dynamicRendering || !has13.synchronization2 || !has13.shaderDemoteToHelperInvocation)
+		return Fail("the GPU lacks dynamic rendering, synchronization2 or demotion to helper invocations");
+	VkPhysicalDeviceVulkan12Properties properties12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES};
+	VkPhysicalDeviceProperties2 properties = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+	properties.pNext = &properties12;
+	vk.GetPhysicalDeviceProperties2(gfxVk.gpu, &properties);
+	gfxVk.preserveInfNan = properties12.shaderSignedZeroInfNanPreserveFloat32;
+	gfxVk.flushDenormals = properties12.shaderDenormFlushToZeroFloat32;
 
 	// What the game's shaders and passes use (analysis/<build>/renderer): each is enabled where the GPU has it.
 	// Tessellation and geometry shaders, compute with storage images and buffers, independent and dual-source blend.
@@ -489,10 +496,13 @@ static bool CreateDevice(bool withSwapChain)
 	e->shaderCullDistance = h->shaderCullDistance;
 	e->sampleRateShading = h->sampleRateShading;
 	e->occlusionQueryPrecise = h->occlusionQueryPrecise;
+	e->largePoints = h->largePoints;  // Direct3D 9's point sizes
+	e->shaderTessellationAndGeometryPointSize = h->shaderTessellationAndGeometryPointSize;
 
 	VkPhysicalDeviceVulkan13Features want13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
 	want13.dynamicRendering = VK_TRUE;
 	want13.synchronization2 = VK_TRUE;
+	want13.shaderDemoteToHelperInvocation = VK_TRUE;
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	want.features = gfxVk.enabled;
@@ -713,6 +723,21 @@ static bool CreateNullResources()
 	parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 	if (!GfxVkImage_Create(&gfxVk.nullImage, &parms))
 		return false;
+	// a cube and a volume too: a shader's image is of one kind, and the view bound to it must be of that kind
+	parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	parms.arrayLayers = 6;
+	parms.cube = true;
+	if (!GfxVkImage_Create(&gfxVk.nullCube, &parms))
+		return false;
+	parms.arrayLayers = 1;
+	parms.cube = false;
+	parms.volume = true;
+	if (!GfxVkImage_Create(&gfxVk.nullVolume, &parms))
+		return false;
+	parms.volume = false;
+	parms.format = VK_FORMAT_D32_SFLOAT;
+	if (!GfxVkImage_Create(&gfxVk.nullDepth, &parms))
+		return false;
 	const VkBufferUsageFlags usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
 		| VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 	if (!GfxVkBuffer_Create(&gfxVk.nullBuffer, 65536, usage, true))
@@ -727,11 +752,20 @@ static bool CreateNullResources()
 		return Fail("vkCreateDescriptorSetLayout", result);
 	// clear the texel in the first frame's commands
 	VkCommandBuffer cmd = GfxVk_BeginFrame();
-	GfxVkImage_Transition(cmd, &gfxVk.nullImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 	VkClearColorValue zero = {};
-	VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-	vk.CmdClearColorImage(cmd, gfxVk.nullImage.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &zero, 1, &range);
-	GfxVkImage_Transition(cmd, &gfxVk.nullImage, VK_IMAGE_LAYOUT_GENERAL);
+	VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, VK_REMAINING_ARRAY_LAYERS};
+	GfxVkImage *const images[] = {&gfxVk.nullImage, &gfxVk.nullCube, &gfxVk.nullVolume};
+	for (GfxVkImage *image : images)
+	{
+		GfxVkImage_Transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		vk.CmdClearColorImage(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &zero, 1, &range);
+		GfxVkImage_Transition(cmd, image, VK_IMAGE_LAYOUT_GENERAL);
+	}
+	const VkClearDepthStencilValue far = {1.0f, 0};
+	const VkImageSubresourceRange depthRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+	GfxVkImage_Transition(cmd, &gfxVk.nullDepth, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+	vk.CmdClearDepthStencilImage(cmd, gfxVk.nullDepth.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &far, 1, &depthRange);
+	GfxVkImage_Transition(cmd, &gfxVk.nullDepth, VK_IMAGE_LAYOUT_GENERAL);
 	return GfxVk_EndFrame();
 }
 
@@ -764,6 +798,9 @@ void GfxVk_Shutdown()
 		return;
 	vk.DeviceWaitIdle(gfxVk.device);
 	GfxVkImage_Destroy(&gfxVk.nullImage);
+	GfxVkImage_Destroy(&gfxVk.nullCube);
+	GfxVkImage_Destroy(&gfxVk.nullVolume);
+	GfxVkImage_Destroy(&gfxVk.nullDepth);
 	GfxVkBuffer_Destroy(&gfxVk.nullBuffer);
 	if (gfxVk.nullSampler)
 		vk.DestroySampler(gfxVk.device, gfxVk.nullSampler, nullptr);

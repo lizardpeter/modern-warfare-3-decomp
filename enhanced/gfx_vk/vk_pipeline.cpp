@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "gfx_device.h"
+#include "sm3_spirv.h"
 #include "vk_platform.h"
 
 enum
@@ -106,6 +107,16 @@ GfxVkShader *GfxVkShader_Create(GfxVkStage stage, const u32 *spirv, u32 wordCoun
 	return shader;
 }
 
+GfxVkShader *GfxVkShader_CreateSm3(const GfxVkSm3Shader *sm3)
+{
+	GfxVkShader *shader = GfxVkShader_Create(sm3->stage, sm3->spirv, sm3->wordCount, sm3->bindings, sm3->bindingCount, 0);
+	if (!shader)
+		return nullptr;
+	shader->pixelVariants = sm3->stage == GFXVK_PS;
+	shader->depthSamplers = sm3->depthSamplers;
+	return shader;
+}
+
 void GfxVkShader_Destroy(GfxVkShader *shader)
 {
 	if (shader->computePipeline)
@@ -175,6 +186,13 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	VkDescriptorSetLayout sets[GFXVK_GRAPHICS_STAGES];
 	VkPipelineShaderStageCreateInfo stages[GFXVK_GRAPHICS_STAGES];
 	u32 stageCount = 0;
+	// Direct3D 9's fixed pixel steps (GfxVkPixelVariant), by the constant ids sm3_spirv.h gives them
+	static_assert(sizeof(GfxVkPixelVariant) == GFXVK_SM3_SPEC_COUNT * 4, "one constant per member, in order");
+	VkSpecializationMapEntry constants[GFXVK_SM3_SPEC_COUNT];
+	for (u32 i = 0; i < GFXVK_SM3_SPEC_COUNT; i++)
+		constants[i] = {i, i * 4, 4};
+	const VkSpecializationInfo variant = {GFXVK_SM3_SPEC_COUNT, constants, sizeof(key->pixelVariant),
+		&key->pixelVariant};
 	for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
 	{
 		sets[i] = shaders[i] ? shaders[i]->setLayout : gfxVk.emptySetLayout;
@@ -186,6 +204,7 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 		stage->stage = StageBit((GfxVkStage)i);
 		stage->module = shaders[i]->module;
 		stage->pName = "main";
+		stage->pSpecializationInfo = shaders[i]->pixelVariants ? &variant : nullptr;
 	}
 	VkPipelineLayoutCreateInfo layoutInfo = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
 	layoutInfo.setLayoutCount = GFXVK_GRAPHICS_STAGES;
