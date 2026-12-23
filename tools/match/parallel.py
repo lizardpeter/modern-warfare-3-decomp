@@ -131,7 +131,7 @@ def walk(a, b, seeds, stop=(), within=None):
                     if k == 'import' and a.iat[p] != b.iat[q]:
                         reason = f'differs: import {a.iat[p]} | {b.iat[q]}'
                     elif k == 'table':
-                        if bound is None:
+                        if bound is None or not 0 <= bound < 0x1000:  # the last comparison wasn't the switch's
                             reason = f'differs: table at {p:X} without a bound'
                             continue
                         for i in range(bound + 1):

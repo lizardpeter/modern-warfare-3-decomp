@@ -138,6 +138,16 @@ def table(build: str) -> dict:
     for r in read_tsv(ROOT / "records" / "names.tsv"):
         if r["build"] == build:
             out[r["symbol"] or r["name"]] = (int(r["va"], 16), r["kind"])
+    # an open-source library's function (records/library.tsv) as lib_<library>_<name>, so that names like `add` can't be
+    # taken for the game's; the exe's second copy of one, by address, as lib_<library>_<name>_2
+    for r in read_tsv(ROOT / "records" / "library.tsv"):
+        if r["build"] == build:
+            base = name = f"lib_{r['library']}_{r['name']}"
+            n = 1
+            while name in out:
+                n += 1
+                name = f"{base}_{n}"
+            out[name] = (int(r["va"], 16), "function")
     return out
 
 
