@@ -170,8 +170,8 @@ def compare(name, index, want, got):
         extra = [k for k in g if k not in w and k[0] in ("constant", "texture", "bias")
                  and k != ("bias", SLOPE_BIAS)]  # with no slope scaled bias on the device, Direct3D isn't told: it is 0
         assert not extra, f"{at}: Direct3D wasn't told {extra[:4]}"
-        if ("bias", DEPTH_BIAS) in g and ("bias", SLOPE_BIAS) not in w:
-            assert g["bias", SLOPE_BIAS] == 0, f"{at}: a slope scaled bias of {g['bias', SLOPE_BIAS]:#x}"
+        if ("bias", SLOPE_BIAS) not in w:
+            assert not g.get(("bias", SLOPE_BIAS)), f"{at}: a slope scaled bias of {g['bias', SLOPE_BIAS]:#x}"
 
 
 def run_one(ctx, va, case, inp, fakes, observe):
