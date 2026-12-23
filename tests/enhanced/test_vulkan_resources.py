@@ -179,9 +179,10 @@ def check_uploads(ctx):
     """The original locks a level and copies; the replacement writes a box. Both leave the same bytes at the test's pitches."""
     done = 0
     for name in ("Image_UploadData", "Image_Upload3D_CopyData_PC"):
-        # every format in every kind of texture, with two of the twelve sizes, levels and paddings of each
+        # every format in every kind of texture, with two of the twelve sizes, levels and paddings of each; of the volumes'
+        # own function, the levels with more than one slice
         uploads = [(t, s, f, mip, pad, 1) for i, (t, s, f, mip, pad) in enumerate(I.UPLOADS)
-                   if (name == "Image_UploadData" or t == 4) and (i % 12 - i // 12) % 6 == 0]
+                   if ((i % 12 - i // 12) % 6 == 0 if name == "Image_UploadData" else t == 4 and mip < 2 and pad)]
         uploads += [(t, (8, 8, 1), 0x15, mip, 0, 0) for t in (3, 5) for mip in (0, 1, 32, 33) if name == "Image_UploadData"]
         for map_type, size, fmt, mip, pad, cubes in uploads:
             wrote = []
@@ -220,7 +221,7 @@ def check_uploads(ctx):
             assert result == "ok"
             assert not (unknown and wrote), f"{name}: format {fmt:#x} written"
             done += 1
-    assert done == 15 * 4 * 2 + 8 + 15 * 2, done
+    assert done == 15 * 4 * 2 + 8 + 15 * 4, done
 
 
 def check_surface(ctx):
