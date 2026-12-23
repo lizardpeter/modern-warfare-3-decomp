@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "check.h"
-#include "sm3_asm.h"
 #include "sm3_spirv.h"
+#include "../sm3_asm.cpp"
 
 static int s_texturesAlive;
 

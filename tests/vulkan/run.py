@@ -55,15 +55,12 @@ def build():
     # exe's globals and functions they use
     engine_flags = ["-DIW5_REPLAY", "-fms-extensions", "-Wno-ignored-attributes", f"-I{HERE / 'engine'}",
                     f"-I{ROOT / 'enhanced' / 'gfx_vk' / 'engine'}", f"-I{ROOT / 'enhanced' / 'include'}"]
-    asm = OUT / "sm3_asm.o"
-    subprocess.run(["clang++", *flags, "-c", HERE / "sm3_asm.cpp", "-o", asm], check=True)
-    engine_flags += [f"-I{HERE}"]
     for test in ENGINE_TESTS:
         first = test.read_text().split("\n", 1)[0]
         if not first.startswith("// sources:"):
             sys.exit(f"{test}: the first line must be `// sources: <files of enhanced/gfx_vk/engine>`")
         sources = [ROOT / "enhanced" / "gfx_vk" / "engine" / s for s in first.split(":")[1].split()]
-        subprocess.run(["clang++", *flags, *engine_flags, *common, asm, test, *sources, "-ldl", "-o", OUT / f"engine_{test.stem}"],
+        subprocess.run(["clang++", *flags, *engine_flags, *common, test, *sources, "-ldl", "-o", OUT / f"engine_{test.stem}"],
                        check=True)
 
 
