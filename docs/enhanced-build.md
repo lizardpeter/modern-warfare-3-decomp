@@ -75,6 +75,10 @@ the local DemonWare. The engine's own UDP networking remains available.
 discovery are served on loopback inside the DLL; the local networking interface reports the network present. That is
 what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 
+**P0041 and P0042, current libraries** (docs/external-libraries.md). Decompression and compression run on zlib 1.4 instead of 1.1.4
+from 2002, and the key exchange between players on LibTomCrypt 1.18.2 instead of 1.17, with stricter checks of a key another player
+sends. Files, network messages and keys keep their form, so players with and without the enhanced build still meet.
+
 **P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
 `/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
 

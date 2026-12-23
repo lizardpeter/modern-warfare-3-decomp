@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/startup-smoke.yml
       - enhanced/**
+      - external/**
       - src/**
       - include/**
       - tools/gdk/**
