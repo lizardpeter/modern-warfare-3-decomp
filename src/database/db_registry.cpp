@@ -1,5 +1,6 @@
 // database/db_registry.cpp: the Store build's code, as far as it is reconstructed.
 #include "database/db_registry.h"
+#include "gfx_d3d/r_state.h"  // Material
 
 // Store 14010C4C0  database/db_registry.cpp (PC only)
 // The first index of a zone's indices at `indices` (as a 32-bit address), in the zone's index buffer.
@@ -19,6 +20,12 @@ void DB_GetIndexBufferAndBase(unsigned char zoneHandle, const void *indices, IDi
 {
 	*ib = g_zones[zoneHandle].indexBuffer;
 	*baseIndex = (int)((unsigned long long)((const char *)indices - (const char *)g_zones[zoneHandle].indexBase) >> 1);
+}
+
+// Store 14010C540  database/db_registry.cpp:6853
+Material *DB_GetMaterialAtIndex(unsigned int index)
+{
+	return &data_1414D5308[index];
 }
 
 // Store 14010C6D0  database/db_registry.cpp (PC only)

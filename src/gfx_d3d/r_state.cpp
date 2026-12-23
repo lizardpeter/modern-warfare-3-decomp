@@ -760,6 +760,44 @@ int R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int
 	return baseIndex;
 }
 
+// Store 1401FBCE0  gfx_d3d/r_state.cpp (PC only)
+// Whether this many triangles' indices don't fit in what is left of the dynamic index buffer (R_SetIndexData would
+// start it over, so a batch gathered in it must be drawn first).
+bool sub_1401FBCE0(int triCount)
+{
+	return data_14419D150->used + triCount * 3 > data_14419D150->total;
+}
+
+// Store 1401FE780  gfx_d3d/r_state.cpp:324
+// Changes the depth hack (the view model's near clip plane): every matrix made with the projection is out of date,
+// and code constant 0x51's w changes sign.
+void R_ChangeDepthHackNearClip(GfxCmdBufSourceState *source, unsigned int depthHackFlags)
+{
+	if (depthHackFlags == source->depthHackFlags)
+		return;
+	++source->matrixVersions[1];
+	++source->matrixVersions[2];
+	++source->matrixVersions[7];
+	++source->matrixVersions[10];
+	++source->matrixVersions[13];
+	source->consts[0x51][3] = -source->consts[0x51][3];
+	++source->constVersions[0x51];
+	source->depthHackFlags = depthHackFlags;
+}
+
+// Store 1401FE8D0  gfx_d3d/r_state.cpp:383
+void R_ChangeObjectPlacementAlternate(GfxCmdBufSourceState *source, const GfxScaledPlacement *placement,
+	int worldMatrixAlternateIndex)
+{
+	R_ChangeObjectPlacement_Core(source, &placement->base, placement->scale, worldMatrixAlternateIndex);
+}
+
+// Store 1401FE990  gfx_d3d/r_state.cpp:361
+void R_ChangeObjectScaledPlacementRemote(GfxCmdBufSourceState *source, const GfxScaledPlacement *placement)
+{
+	R_ChangeObjectPlacement_Core(source, &placement->base, placement->scale, 0);
+}
+
 // Store 1401FC640  gfx_d3d/r_state.cpp (PC: R_SetVertexData)
 // Appends vertices to the dynamic vertex buffer (the caller has made room) and returns their byte offset.
 int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, int stride)

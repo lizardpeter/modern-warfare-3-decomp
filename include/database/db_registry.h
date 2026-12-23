@@ -23,6 +23,10 @@ static_assert(sizeof(XZone) == 0x108, "XZone (Store)");
 
 extern XZone g_zones[];
 
+struct Material;
+extern Material data_1414D5308[];  // the material pool's entries
+Material *DB_GetMaterialAtIndex(unsigned int index);
+
 unsigned long long sub_14010C4C0(unsigned char zoneHandle, int indices);
 IDirect3DIndexBuffer9 *DB_GetIndexBuffer(unsigned char zoneHandle);
 void DB_GetIndexBufferAndBase(unsigned char zoneHandle, const void *indices, IDirect3DIndexBuffer9 **ib, int *baseIndex);
