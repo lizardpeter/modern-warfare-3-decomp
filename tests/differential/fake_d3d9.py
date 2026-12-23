@@ -56,10 +56,11 @@ REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
 STATE = {}
 # Methods' out-parameters: (argument indexes after `this`).
 OUT_ARGS = {"Lock": (2,), "CreateVertexBuffer": (4, 5), "CreateIndexBuffer": (4, 5), "GetBackBuffer": (3,), "GetSurfaceLevel": (1,), "LockRect": (0,),
-            "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,)}
-# Methods taking a structure by pointer: (argument index after `this`, size).
+            "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,), "LockBox": (1,)}
+# Methods taking structures by pointer: (argument index after `this`, size), then more pairs when there are more.
 POINTED = {"SetViewport": (0, 24), "SetScissorRect": (0, 16), "SetTransform": (1, 64), "SetMaterial": (0, 68),
-           "SetLight": (1, 104), "SetClipPlane": (1, 16), "SetGammaRamp": (2, 1536)}
+           "SetLight": (1, 104), "SetClipPlane": (1, 16), "SetGammaRamp": (2, 1536),
+           "StretchRect": (1, 16, 3, 16), "AddDirtyBox": (0, 24)}
 # Shader constant setters: dwords per register (Direct3D 9's bool registers are one BOOL each).
 CONSTANT_SETTERS = {"SetVertexShaderConstantF": 4, "SetVertexShaderConstantI": 4, "SetVertexShaderConstantB": 1,
                     "SetPixelShaderConstantF": 4, "SetPixelShaderConstantI": 4, "SetPixelShaderConstantB": 1}
@@ -88,10 +89,10 @@ def _logger(m, name, arity, model):
                 parts[index] = "&out" if _arg(mu, index) else "null"
             args = " ".join(parts)
         if name in POINTED:  # a structure passed by pointer (often on the stack): log its bytes, not its address
-            index, size = POINTED[name]
             parts = args.split(" ")
-            where = _arg(mu, index)
-            parts[index] = "[" + (bytes(mu.mem_read(where, size)).hex() if where else "null") + "]"
+            for index, size in zip(POINTED[name][::2], POINTED[name][1::2]):
+                where = _arg(mu, index)
+                parts[index] = "[" + (bytes(mu.mem_read(where, size)).hex() if where else "null") + "]"
             args = " ".join(parts)
         if name == "CreateVertexDeclaration":  # the elements up to D3DDECL_END, not where they were (the stack)
             elements, where = [], _arg(mu, 0)
@@ -182,9 +183,9 @@ BUFFER_MEMORY = OBJECTS + 0x150000  # their contents, in compared memory (0x8000
 BUFFER_SIZE = 0x8000
 
 
-def make_buffers(w, count, lock_result=0, create_result=0):
+def make_buffers(w, count, lock_result=0, create_result=0, memory=BUFFER_MEMORY, size_each=BUFFER_SIZE):
     """`count` fake vertex/index buffers; buffer i is at BUFFERS + 0x40 * i with its contents at
-    BUFFER_MEMORY + BUFFER_SIZE * i. Lock(offset, size, &data, flags) is logged and gives the contents at offset
+    memory + size_each * i. Lock(offset, size, &data, flags) is logged and gives the contents at offset
     (checked against the size), or fails with lock_result; Unlock is logged. Returns the buffers' addresses."""
     m = w.m
     stubs = m.com_stubs("IDirect3DBuffer9", len(BUFFER_METHODS))
@@ -199,10 +200,10 @@ def make_buffers(w, count, lock_result=0, create_result=0):
         this = mu.reg_read(X.UC_X86_REG_RCX)
         index = struct.unpack("<I", bytes(mu.mem_read(this + 8, 4)))[0]
         offset, size, where = _arg(mu, 0) & 0xFFFFFFFF, _arg(mu, 1) & 0xFFFFFFFF, _arg(mu, 2)
-        assert offset + size <= BUFFER_SIZE, f"Lock past the fake buffer: {offset:#x}+{size:#x}"
+        assert offset + size <= size_each, f"Lock past the fake buffer: {offset:#x}+{size:#x}"
         if lock_result:
             return lock_result
-        m.program_write(where, struct.pack("<Q", BUFFER_MEMORY + BUFFER_SIZE * index + offset))
+        m.program_write(where, struct.pack("<Q", memory + size_each * index + offset))
         return 0
 
     for slot, (name, arity) in enumerate(BUFFER_METHODS):
@@ -236,9 +237,11 @@ CREATORS = {"CreateQuery": 1, "CreateTexture": 6, "CreateVolumeTexture": 7, "Cre
             "CreateVertexShader": 1, "CreatePixelShader": 1, "CreateVertexDeclaration": 1}
 
 
-def make_objects(w, count, create_result=0):
+def make_objects(w, count, create_result=0, locks=None):
     """`count` fake objects at OBJECTS_AT + 0x40 * i, handed out in order by the device's Create* methods (the
-    out-parameter's index after `this` is in CREATORS), or every creation fails with create_result. Returns them."""
+    out-parameter's index after `this` is in CREATORS), or every creation fails with create_result (a dictionary:
+    only the creations it numbers, from 0). locks: {object index: (address, row pitch, slice pitch)}, what a surface's
+    LockRect and a volume texture's LockBox give for that object. Returns the objects."""
     m = w.m
     stubs = m.com_stubs("IDirect3DObject9", OBJECT_SLOTS)
     vtable = OBJECTS_AT - 0x100
@@ -247,8 +250,27 @@ def make_objects(w, count, create_result=0):
     for i, o in enumerate(out):
         w.write(o, struct.pack("<QI", vtable, i) + bytes(0x34))
     names = {0: ("QueryInterface", 2), 1: ("AddRef", 0), 2: ("Release", 0),
-             18: ("GetSurfaceLevel", 2)}  # IDirect3DTexture9's: the out-parameter gets the next object
-    handed = [0]
+             18: ("GetSurfaceLevel", 2),  # IDirect3DTexture9's: the out-parameter gets the next object
+             13: ("LockRect", 3), 14: ("UnlockRect", 0),  # IDirect3DSurface9's
+             19: ("LockBox", 4), 20: ("UnlockBox", 1), 21: ("AddDirtyBox", 1)}  # IDirect3DVolumeTexture9's
+    handed, made = [0], [0]
+
+    def locked(mu):
+        this = mu.reg_read(X.UC_X86_REG_RCX)
+        return (locks or {}).get(struct.unpack("<I", bytes(mu.mem_read(this + 8, 4)))[0])
+
+    def lock_rect(mu):
+        if locked(mu):
+            address, row_pitch, _ = locked(mu)
+            m.program_write(_arg(mu, 0), struct.pack("<i", row_pitch))
+            m.program_write(_arg(mu, 0) + 8, struct.pack("<Q", address))
+        return 0
+
+    def lock_box(mu):
+        if locked(mu):
+            address, row_pitch, slice_pitch = locked(mu)
+            m.program_write(_arg(mu, 1), struct.pack("<iiQ", row_pitch, slice_pitch, address))
+        return 0
 
     def surface_level(mu):
         assert handed[0] < count, "the fake device ran out of objects"
@@ -258,12 +280,15 @@ def make_objects(w, count, create_result=0):
 
     for slot in range(OBJECT_SLOTS):
         name, arity = names.get(slot, (f"method{slot}", 4))
-        m.on_import(f"IDirect3DObject9#{slot}", _logger(m, name, arity, surface_level if slot == 18 else None))
+        m.on_import(f"IDirect3DObject9#{slot}", _logger(m, name, arity,
+                                                             {18: surface_level, 13: lock_rect, 19: lock_box}.get(slot)))
 
     def create_at(index):
         def create(mu):
-            if create_result:
-                return create_result
+            made[0] += 1
+            result = create_result.get(made[0] - 1, 0) if isinstance(create_result, dict) else create_result
+            if result:
+                return result
             assert handed[0] < count, "the fake device ran out of objects"
             m.program_write(_arg(mu, index), struct.pack("<Q", out[handed[0]]))
             handed[0] += 1

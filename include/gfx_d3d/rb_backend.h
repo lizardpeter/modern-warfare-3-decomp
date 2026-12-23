@@ -60,6 +60,22 @@ struct GfxRenderCommandExecState
 	const GfxCmdHeader *cmd;
 };
 
+// A picture's rows of RGBA pixels, stretched over a rectangle of the screen.
+struct GfxCmdStretchRaw
+{
+	GfxCmdHeader header;
+	int x;
+	int y;
+	int w;
+	int h;
+	int cols;
+	int rows;
+	const unsigned char *data;
+};
+static_assert(__builtin_offsetof(GfxCmdStretchRaw, cols) == 0x14, "GfxCmdStretchRaw::cols (Store)");
+static_assert(__builtin_offsetof(GfxCmdStretchRaw, data) == 0x20, "GfxCmdStretchRaw::data (Store)");
+void RB_StretchRawCmd(GfxRenderCommandExecState *execState);
+
 extern int data_144431D48[];  // rg.savedScreenTimes: the scene time each saved screen was last taken at
 void RB_SaveScreenCmd(GfxRenderCommandExecState *execState);
 void RB_SetGammaRamp(const unsigned short *ramp);

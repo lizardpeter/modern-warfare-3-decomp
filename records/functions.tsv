@@ -149,3 +149,18 @@ iw5mp_ship	1401D5E90	matches	src/gfx_d3d/r_draw_staticmodel.cpp	sub_1401D5E90 (c
 iw5mp_ship	1401BA1F0	matches	src/gfx_d3d/r_draw_xmodel.cpp	R_DrawXModelSkinnedModelSurf
 iw5mp_ship	1401ACC60	matches	src/gfx_d3d/rb_backend.cpp	RB_SaveScreenCmd
 iw5mp_ship	1401ACFA0	matches	src/gfx_d3d/rb_backend.cpp	RB_SetGammaRamp
+iw5mp_ship	1401DE770	matches	src/gfx_d3d/r_init.cpp	R_CreateForInitOrReset
+iw5mp_ship	1401B9600	matches	src/gfx_d3d/r_init.cpp	sub_1401B9600 (random rotations image)
+iw5mp_ship	1401ADBA0	matches	src/gfx_d3d/rb_backend.cpp	RB_StretchRawCmd
+iw5mp_ship	14021C3D0	matches	src/gfx_d3d/r_video_convert.cpp	sub_14021C3D0 (video conversion resources)
+iw5mp_ship	14021BF30	matches	src/gfx_d3d/r_video_convert.cpp	sub_14021BF30 (video conversion)
+iw5mp_ship	1401E8E20	matches	src/gfx_d3d/r_model_lighting.cpp	RB_PatchModelLighting
+iw5mp_ship	1401B54D0	matches	src/gfx_d3d/r_model_lighting.cpp	sub_1401B54D0 (lighting pitches)
+iw5mp_ship	1401E9E40	matches	src/gfx_d3d/r_model_lighting.cpp	R_InitModelLightingImage
+iw5mp_ship	1401C22D0	matches	src/gfx_d3d/r_buffers.cpp	R_CreateParticleCloudBuffer
+iw5mp_ship	1401C2BA0	matches	src/gfx_d3d/r_buffers.cpp	sub_1401C2BA0 (particle comparison)
+iw5mp_ship	140202C50	matches	src/gfx_d3d/r_buffers.cpp	sub_140202C50 (static model cache vertices)
+iw5mp_ship	1401DAD90	matches	src/gfx_d3d/r_image.cpp	Image_AllocProg
+iw5mp_ship	1401B7720	matches	src/gfx_d3d/rb_query.cpp	RB_InitOcclusionQueries
+iw5mp_ship	1401B71C0	matches	src/gfx_d3d/rb_query.cpp	RB_AllocOcclusionQuery
+iw5mp_ship	1401B84E0	matches	src/gfx_d3d/rb_query.cpp	RB_AllocSunSpriteQueries

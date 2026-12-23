@@ -801,7 +801,7 @@ void sub_1401B0120(GfxCmdBufContext context, const GfxImage *image)
 void sub_1401B7110()
 {
 	Sys_EnterCriticalSection(0x26);
-	for (GfxOcclusionQueries *pair = data_1441905C0; pair != data_1441905C0 + 16; ++pair)
+	for (OcclusionQuery *pair = occlusionQueryArray; pair != occlusionQueryArray + 16; ++pair)
 	{
 		for (int i = 0; i < 2; ++i)
 		{

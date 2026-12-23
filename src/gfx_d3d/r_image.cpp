@@ -116,6 +116,16 @@ void Image_CreateCubeTexture_PC(GfxImage *image, unsigned short edgeLen, int mip
 	Image_CreateCubeTexture(image, edgeLen, mipmapCount, format);
 }
 
+// Store 1401DAD90  gfx_d3d/r_image.cpp (IW4 PC's Image_AllocProg)
+GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic)
+{
+	GfxImage *image = &g_imageProgs[imageProgType];
+	image->name = g_imageProgNames[imageProgType];
+	image->category = category;
+	image->semantic = semantic;
+	return image;
+}
+
 static inline unsigned int R_AtLeast(unsigned int value, unsigned int least)
 {
 	return value > least ? value : least;

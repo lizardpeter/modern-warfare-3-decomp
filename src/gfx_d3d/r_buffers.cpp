@@ -4,6 +4,8 @@
 #include "gfx_d3d/r_state.h"
 #include "qcommon/dvar.h"
 
+#include <stdlib.h>
+
 static inline IDirect3DDevice9 *R_Device()
 {
 	return (IDirect3DDevice9 *)dx.device;
@@ -114,4 +116,95 @@ void R_CreateDynamicBuffers()
 	}
 	data_14419D128 = data_14419D0F8;
 	data_14419D130 = 0;
+}
+
+struct GfxParticleCloudVertex
+{
+	float xyz[3];
+	float texCoord[2];
+};
+static_assert(sizeof(GfxParticleCloudVertex) == 0x14, "particle cloud vertex (Store)");
+
+// Store 1401C2BA0  gfx_d3d/r_buffers.cpp (PC only)
+// qsort's comparison for a cloud's particles: the nearer to the centre first.
+int sub_1401C2BA0(const void *a, const void *b)
+{
+	const float *p = (const float *)a;
+	const float *q = (const float *)b;
+	float lengthSqP = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+	float lengthSqQ = q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
+	if (lengthSqQ > lengthSqP)
+		return -1;
+	return lengthSqP == lengthSqQ ? 0 : 1;
+}
+
+// Store 1401C22D0  gfx_d3d/r_buffers.cpp:641 (the PC version)
+// The particle clouds' geometry: 1024 particles spread over a -1..1 cube, one at a random place in each cell of an
+// 8 x 8 x 16 grid; as quads (4 vertices, 6 indices each) and as sparks (three quads in a row: 8 vertices, 18 indices).
+// The PC sorts both vertex buffers' particles by their distance from the centre. An index buffer that can't be made
+// isn't checked for: the first index is then written to address 0.
+void R_CreateParticleCloudBuffer()
+{
+	static const float cloudTexCoords[4][2] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}};
+	static const float sparkTexCoords[8][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 0.3333f}, {1.0f, 0.3333f},
+		{0.0f, 0.6667f}, {1.0f, 0.6667f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
+	static const unsigned short cloudIndices[6] = {0, 1, 2, 2, 1, 3};
+	static const unsigned short sparkIndices[18] = {0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5, 4, 6, 5, 5, 6, 7};
+
+	GfxParticleCloudVertex *cloudVerts =
+		(GfxParticleCloudVertex *)R_AllocStaticVertexBuffer(&particleCloudVertexBuffer, 0x14000);
+	unsigned short *cloudIndex = (unsigned short *)sub_1401C1FE0(&particleCloudIndexBuffer, 0x3000);
+	unsigned short *sparkIndex = (unsigned short *)sub_1401C1FE0(&particleCloudSparkIndexBuffer, 0x9000);
+	GfxParticleCloudVertex *sparkVerts =
+		(GfxParticleCloudVertex *)R_AllocStaticVertexBuffer(&particleCloudSparkVertexBuffer, 0x28000);
+	GfxParticleCloudVertex *cloudVert = cloudVerts;
+	GfxParticleCloudVertex *sparkVert = sparkVerts;
+	for (int x = 0; x < 8; ++x)
+	{
+		for (int y = 0; y < 8; ++y)
+		{
+			for (int z = 0; z < 16; ++z)
+			{
+				float xyz[3];
+				xyz[0] = ((float)rand() / 32767.0f + (float)x) * 0.25f - 1.0f;
+				xyz[1] = ((float)rand() / 32767.0f + (float)y) * 0.25f - 1.0f;
+				xyz[2] = ((float)rand() / 32767.0f + (float)z) * 0.125f - 1.0f;
+				int particle = x * 128 + y * 16 + z;
+				for (int i = 0; i < 4; ++i, ++cloudVert)
+				{
+					cloudVert->xyz[0] = xyz[0];
+					cloudVert->xyz[1] = xyz[1];
+					cloudVert->xyz[2] = xyz[2];
+					cloudVert->texCoord[0] = cloudTexCoords[i][0];
+					cloudVert->texCoord[1] = cloudTexCoords[i][1];
+				}
+				for (int i = 0; i < 6; ++i)
+					*cloudIndex++ = (unsigned short)(cloudIndices[i] + particle * 4);
+				for (int i = 0; i < 8; ++i, ++sparkVert)
+				{
+					sparkVert->xyz[0] = xyz[0];
+					sparkVert->xyz[1] = xyz[1];
+					sparkVert->xyz[2] = xyz[2];
+					sparkVert->texCoord[0] = sparkTexCoords[i][0];
+					sparkVert->texCoord[1] = sparkTexCoords[i][1];
+				}
+				for (int i = 0; i < 18; ++i)
+					*sparkIndex++ = (unsigned short)(sparkIndices[i] + particle * 8);
+			}
+		}
+	}
+	qsort(cloudVerts, 1024, 4 * sizeof(GfxParticleCloudVertex), sub_1401C2BA0);
+	qsort(sparkVerts, 1024, 8 * sizeof(GfxParticleCloudVertex), sub_1401C2BA0);
+	R_UnlockIndexBuffer(particleCloudIndexBuffer);
+	R_UnlockIndexBuffer(particleCloudVertexBuffer);
+	R_UnlockIndexBuffer(particleCloudSparkIndexBuffer);
+	R_UnlockIndexBuffer(particleCloudSparkVertexBuffer);
+}
+
+// Store 140202C50  gfx_d3d (PC only)
+// The static model cache's 12 MB of vertices, with the cache emptied.
+void sub_140202C50()
+{
+	R_AllocDynamicVertexBuffer(&data_14419D0F0, 0xC00000);
+	sub_140203630(0);
 }

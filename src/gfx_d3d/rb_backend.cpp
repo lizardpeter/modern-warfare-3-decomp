@@ -106,3 +106,42 @@ void RB_SetGammaRamp(const unsigned short *ramp)
 	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
 	device->lpVtbl->SetGammaRamp(device, dx.targetWindowIndex, 0, &gamma);  // D3DSGR_NO_CALIBRATION
 }
+
+// Store 1401ADBA0  gfx_d3d/rb_backend.cpp:1389 (the PC version, RB_StretchRaw inlined)
+// Copies the command's picture (RGBA bytes) into a temporary X8R8G8B8 surface and stretches that over the back
+// buffer's rectangle. Nothing is drawn when the surface can't be made.
+void RB_StretchRawCmd(GfxRenderCommandExecState *execState)
+{
+	const GfxCmdStretchRaw *cmd = (const GfxCmdStretchRaw *)execState->cmd;
+	int cols = cmd->cols;
+	int rows = cmd->rows;
+	const unsigned char *source = cmd->data;
+	RECT destRect;
+	destRect.left = cmd->x;
+	destRect.top = cmd->y;
+	destRect.right = cmd->x + cmd->w;
+	destRect.bottom = cmd->y + cmd->h;
+	IDirect3DSurface9 *surface;
+	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+	if (device->lpVtbl->CreateOffscreenPlainSurface(device, cols, rows, 0x16, 0, &surface, nullptr) >= 0)  // X8R8G8B8, DEFAULT
+	{
+		D3DLOCKED_RECT locked;
+		(*(IDirect3DSurface9Vtbl **)surface)->LockRect(surface, &locked, nullptr, 0x2000);  // D3DLOCK_DISCARD
+		unsigned int *dest = (unsigned int *)locked.pBits;
+		int skip = locked.Pitch - cols * 4;
+		for (int row = 0; row < rows; ++row)
+		{
+			for (int col = 0; col < cols; ++col)
+			{
+				*dest++ = source[3] << 24 | source[0] << 16 | source[1] << 8 | source[2];
+				source += 4;
+			}
+			dest = (unsigned int *)((char *)dest + skip);
+		}
+		(*(IDirect3DSurface9Vtbl **)surface)->UnlockRect(surface);
+		device = (IDirect3DDevice9 *)dx.device;
+		device->lpVtbl->StretchRect(device, surface, nullptr, gfxRenderTargets[1].color, &destRect, 2);  // D3DTEXF_LINEAR
+		(*(IUnknownVtbl **)surface)->Release(surface);
+	}
+	execState->cmd = (const GfxCmdHeader *)((const char *)execState->cmd + execState->cmd->byteCount);
+}

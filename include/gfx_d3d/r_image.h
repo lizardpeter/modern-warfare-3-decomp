@@ -31,3 +31,9 @@ void Image_UploadData(const GfxImage *image, int format, int face, unsigned int 
 bool Image_LoadFromFile(GfxImage *image);
 void DB_LoadedExternalData(int size);
 void Load_Texture(GfxImageLoadDef **loadDef, GfxImage *image);
+
+extern GfxImage g_imageProgs[16];                     // the images the renderer makes itself
+extern const char *const g_imageProgNames[16];
+GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic);
+void Image_Setup(GfxImage *image, int width, int height, int depth, unsigned int imageFlags, int format,
+	const char *debugName);

@@ -4,6 +4,7 @@ The five r_texFilter dvars changed or not in every combination (the first change
 runs once), dx's stopUpdatingSamplers on and off, hi-res shots, and a command-only frame. R_SetTexFilter,
 sub_1401BC8F0 and sub_1401C2DB0 are logging fakes; the dvars, dx and the back end's globals are compared.
 """
+import random
 import struct
 
 from unicorn import x86_const as X
@@ -112,4 +113,33 @@ CASES += [
     {"name": "RB_SetGammaRamp", "ret": "void", "builds": ["iw5mp_ship"],
      "inputs": [{"args": [struct.pack("<256H", *((i * step + 7) & 0xFFFF for i in range(256)))], "setup": gamma_world}
                 for step in (0, 1, 257)]},
+]
+
+
+# RB_StretchRawCmd (1401ADBA0): the picture's rows into the locked surface (whose pitch is the row or longer), then the
+# stretch over the command's rectangle; empty pictures, negative places, and a surface that can't be made.
+RAW_PIXELS, RAW_SURFACE = D.OBJECTS + 0x4000, D.OBJECTS + 0x6000
+
+
+def raw_world(cols, rows, padding, rect, result, seed):
+    pixels = random.Random(seed).randbytes(max(cols, 0) * max(rows, 0) * 4 + 16)
+
+    def run(w):
+        D.make_device(w)
+        D.make_objects(w, 1, result, locks={0: (RAW_SURFACE, cols * 4 + padding, 0)})
+        w.write(0x1444326C0, struct.pack("<Q", D.DEVICE))
+        w.write(0x144760E00, b"".join(struct.pack("<QQQII", 0, 0xC0100000 + i, 0, 64, 64) for i in range(3)))
+        w.write(RAW_PIXELS, pixels)
+        w.write(RAW_SURFACE, b"\xA5" * 0x1000)
+        w.write(COMMAND, struct.pack("<HH6iiQ", 11, 0x28, *rect, cols, rows, 0, RAW_PIXELS))
+        w.write(COMMAND + 0x100, struct.pack("<Q", COMMAND))
+    return run
+
+
+CASES += [
+    {"name": "RB_StretchRawCmd", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [COMMAND + 0x100], "setup": raw_world(cols, rows, padding, rect, result, cols * 100 + rows)}
+                for cols, rows in ((1, 1), (16, 9), (7, 12), (0, 4), (4, 0), (-3, 2), (3, -2))
+                for padding in (0, 4, 36) for rect in ((0, 0, 1280, 720), (-20, 35, 100, -7))
+                for result in (0, 0x8876017C) if not result or padding == 0]},
 ]

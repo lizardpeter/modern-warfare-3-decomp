@@ -79,12 +79,12 @@ struct IDirect3DDevice9Vtbl
 	void *CreateRenderTarget;  // 28
 	long(__stdcall *CreateDepthStencilSurface)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int format, unsigned int multiSample, unsigned int multisampleQuality, int discard, IDirect3DSurface9 **surface, void *sharedHandle);  // 29
 	void *UpdateSurface;  // 30
-	void *UpdateTexture;  // 31
-	void *GetRenderTargetData;  // 32
+	long(__stdcall *UpdateTexture)(IDirect3DDevice9 *device, IDirect3DBaseTexture9 *source, IDirect3DBaseTexture9 *dest);  // 31
+	long(__stdcall *GetRenderTargetData)(IDirect3DDevice9 *device, IDirect3DSurface9 *renderTarget, IDirect3DSurface9 *dest);  // 32
 	void *GetFrontBufferData;  // 33
 	long(__stdcall *StretchRect)(IDirect3DDevice9 *device, IDirect3DSurface9 *source, const RECT *sourceRect, IDirect3DSurface9 *dest, const RECT *destRect, unsigned int filter);  // 34
 	void *ColorFill;  // 35
-	void *CreateOffscreenPlainSurface;  // 36
+	long(__stdcall *CreateOffscreenPlainSurface)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int format, unsigned int pool, IDirect3DSurface9 **surface, void *sharedHandle);  // 36
 	long(__stdcall *SetRenderTarget)(IDirect3DDevice9 *device, unsigned int index, IDirect3DSurface9 *surface);  // 37
 	void *GetRenderTarget;  // 38
 	long(__stdcall *SetDepthStencilSurface)(IDirect3DDevice9 *device, IDirect3DSurface9 *surface);  // 39
@@ -129,7 +129,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetSoftwareVertexProcessing;  // 78
 	void *SetNPatchMode;  // 79
 	void *GetNPatchMode;  // 80
-	void *DrawPrimitive;  // 81
+	long(__stdcall *DrawPrimitive)(IDirect3DDevice9 *device, unsigned int primitiveType, unsigned int startVertex, unsigned int primitiveCount);  // 81
 	long(__stdcall *DrawIndexedPrimitive)(IDirect3DDevice9 *device, unsigned int primitiveType, int baseVertexIndex, unsigned int minVertexIndex, unsigned int numVertices, unsigned int startIndex, unsigned int primCount);  // 82
 	long(__stdcall *DrawPrimitiveUP)(IDirect3DDevice9 *device, unsigned int primitiveType, unsigned int primitiveCount, const void *vertexData, unsigned int vertexStride);  // 83
 	void *DrawIndexedPrimitiveUP;  // 84
@@ -204,6 +204,10 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetVertexShaderConstantF)
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetPixelShaderConstantF) == 0x368, "IDirect3DDevice9::SetPixelShaderConstantF");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetSamplerState) == 0x228, "IDirect3DDevice9::SetSamplerState");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetRenderState) == 0x1C8, "IDirect3DDevice9::SetRenderState");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, UpdateTexture) == 0xF8, "IDirect3DDevice9::UpdateTexture");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, GetRenderTargetData) == 0x100, "IDirect3DDevice9::GetRenderTargetData");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateOffscreenPlainSurface) == 0x120, "IDirect3DDevice9::CreateOffscreenPlainSurface");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawPrimitive) == 0x288, "IDirect3DDevice9::DrawPrimitive");
 static_assert(sizeof(IDirect3DDevice9Vtbl) == 119 * 8, "IDirect3DDevice9's vtable");
 
 // The render states the reconstruction sets (D3DRENDERSTATETYPE).
@@ -269,3 +273,46 @@ struct IDirect3DTexture9Vtbl
 	void *methods[18];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
 	long(__stdcall *GetSurfaceLevel)(void *texture, unsigned int level, IDirect3DSurface9 **surface);
 };
+
+struct D3DLOCKED_RECT
+{
+	int Pitch;
+	void *pBits;
+};
+static_assert(sizeof(D3DLOCKED_RECT) == 0x10, "D3DLOCKED_RECT");
+
+struct IDirect3DSurface9Vtbl
+{
+	void *methods[13];  // IUnknown, IDirect3DResource9, GetContainer, GetDesc
+	long(__stdcall *LockRect)(void *surface, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
+	long(__stdcall *UnlockRect)(void *surface);
+};
+static_assert(__builtin_offsetof(IDirect3DSurface9Vtbl, LockRect) == 0x68, "IDirect3DSurface9::LockRect");
+
+struct D3DLOCKED_BOX
+{
+	int RowPitch;
+	int SlicePitch;
+	void *pBits;
+};
+static_assert(sizeof(D3DLOCKED_BOX) == 0x10, "D3DLOCKED_BOX");
+
+struct D3DBOX
+{
+	unsigned int Left;
+	unsigned int Top;
+	unsigned int Right;
+	unsigned int Bottom;
+	unsigned int Front;
+	unsigned int Back;
+};
+
+struct IDirect3DVolumeTexture9Vtbl
+{
+	void *methods[19];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9, GetLevelDesc, GetVolumeLevel
+	long(__stdcall *LockBox)(void *texture, unsigned int level, D3DLOCKED_BOX *lockedVolume, const D3DBOX *box, unsigned int flags);
+	long(__stdcall *UnlockBox)(void *texture, unsigned int level);
+	long(__stdcall *AddDirtyBox)(void *texture, const D3DBOX *dirtyBox);
+};
+static_assert(__builtin_offsetof(IDirect3DVolumeTexture9Vtbl, LockBox) == 0x98, "IDirect3DVolumeTexture9::LockBox");
+static_assert(__builtin_offsetof(IDirect3DVolumeTexture9Vtbl, AddDirtyBox) == 0xA8, "IDirect3DVolumeTexture9::AddDirtyBox");
