@@ -6,8 +6,6 @@
 #include "gfx_copy.h"
 #include "vk_platform.h"
 
-volatile bool vkResourcesWaiting;
-
 static GfxDevice s_device;
 static VkCommandBuffer s_commands;  // null between a present and the next use
 static volatile u32 s_thread;       // that started the frame
@@ -111,9 +109,8 @@ GfxDevice *VkRecording()
 			ApplyViewport();
 			ApplyScissor();
 		}
-		vkResourcesWaiting = true;
 	}
-	if (vkResourcesWaiting && __atomic_exchange_n(&vkResourcesWaiting, false, __ATOMIC_ACQ_REL))
+	if (VkResources_Waiting())
 	{
 		s_device.EndPass();
 		VkResources_Flush(s_commands);
@@ -251,6 +248,13 @@ bool VkRenderer_Reset(const VkRendererParms *parms, const char **error)
 		return Failed(error);
 	s_renderer.parms = *parms;
 	return true;
+}
+
+void VkRenderer_WaitIdle()
+{
+	VkFrame_Submit();
+	if (gfxVk.device)
+		vk.DeviceWaitIdle(gfxVk.device);
 }
 
 void VkRenderer_Stop()

@@ -54,7 +54,7 @@ static IDirect3DSurface9 *SingleSampleDepthStencil()
 		dx.singleSampleDepthStencilSurface = gfxRenderTargets[1].depthStencil;
 	if (dx.singleSampleDepthStencilSurface)
 	{
-		VkTexture_AddRef(VkTextureOf(dx.singleSampleDepthStencilSurface));
+		VkTexture_AddReference(VkTextureOf(dx.singleSampleDepthStencilSurface));
 		return dx.singleSampleDepthStencilSurface;
 	}
 	const int width = data_144432668, height = data_14443266C;

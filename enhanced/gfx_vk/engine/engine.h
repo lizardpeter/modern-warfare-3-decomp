@@ -23,7 +23,7 @@ struct VkTexture
 	u32 d3dFormat;
 	u32 usage;                     // D3DUSAGE: 1 render target, 2 depth-stencil, 0x200 dynamic
 	u32 pool;                      // D3DPOOL: 0 default, 1 managed, 2 system memory
-	volatile int references;       // AddRef and Release: 0 frees it (deferred until the GPU is done)
+	int references;                // AddRef and Release: 0 frees it (deferred until the GPU is done)
 	u8 *shadow;                    // the texels on the CPU, for a texture that is locked or in system memory; or null
 };
 
@@ -63,9 +63,6 @@ inline const GfxVkVertexLayout *VkLayoutOf(IDirect3DVertexDeclaration9 *decl) { 
 GfxDevice *VkRecording();
 // The command buffer of the frame being recorded, outside any render pass: for copies and barriers.
 VkCommandBuffer VkCommands();
-// Set, from any thread, when writes wait for VkResources_Flush: the next VkRecording records them. It is set after what it
-// announces is in place.
-extern volatile bool vkResourcesWaiting;
 // Gives the GPU what the frame has recorded so far; the frame goes on. For the CPU to wait on results within a frame.
 void VkFrame_Flush();
 // Whether a point in the GPU's work (GfxVk_Position) lies in the frame this thread is recording, not yet given to the GPU.
@@ -93,7 +90,10 @@ bool VkRenderer_Start(const VkRendererParms *parms, const char **error);
 // In place of IDirect3DDevice9::Reset: another size, format, sample count, mode or V-Sync on the same window. Nothing made
 // is lost but the back buffer, its content and the targets set.
 bool VkRenderer_Reset(const VkRendererParms *parms, const char **error);
+// The engine's own textures, buffers, queries and shaders must have been released, after VkRenderer_WaitIdle.
 void VkRenderer_Stop();
+// Submits what is recorded and waits until the GPU has finished everything.
+void VkRenderer_WaitIdle();
 // For dx.device and GfxCmdBufPrimState::device, which the engine compares with null: not null while the renderer runs, and
 // never to be called.
 IDirect3DDevice9 *VkRenderer_Device();
@@ -126,7 +126,6 @@ bool VkTargets_Clear(u32 flags, const RECT *rects, u32 count, u32 color, float z
 void VkTargets_Forget(const VkTexture *texture);
 
 // ---- copies (vk_copies.cpp) ------------------------------------------------------------------------------------
-inline void VkTexture_AddRef(VkTexture *texture) { __atomic_add_fetch(&texture->references, 1, __ATOMIC_RELAXED); }
 // StretchRect between level 0 of two textures; null rectangles are whole. `d3dFilter`: 0 none, 1 point, 2 linear. Resolves,
 // scales and converts; depth only whole and unscaled. False, and nothing copied, where Direct3D 9 fails (a rectangle outside
 // its surface, the same surface twice) or the GPU can't. Render targets are made with VK_IMAGE_USAGE_TRANSFER_SRC,
@@ -163,6 +162,7 @@ VkTexture *VkTexture_Create(const VkTextureParms *parms);  // null: GfxVk's erro
 // reach the GPU before anything recorded afterwards by the render thread reads the texture.
 bool VkTexture_Write(VkTexture *texture, u32 face, u32 level, u32 x, u32 y, u32 z, u32 width, u32 height, u32 depth,
 	const void *texels, u32 rowPitch, u32 slicePitch);
+void VkTexture_AddReference(VkTexture *texture);
 void VkTexture_Release(VkTexture *texture);
 VkGeometryBuffer *VkGeometryBuffer_Create(u32 size, bool index, bool dynamic);
 void *VkGeometryBuffer_Lock(VkGeometryBuffer *buffer, u32 offset, u32 size, u32 d3dLockFlags);
@@ -171,12 +171,17 @@ void VkGeometryBuffer_Release(VkGeometryBuffer *buffer);
 // Records the writes waiting (any thread's): VkRecording calls it when a frame starts and before the first draw after new
 // ones came.
 void VkResources_Flush(VkCommandBuffer cmd);
+extern u32 vkResourcesWaiting;  // textures with writes for VkResources_Flush
+inline bool VkResources_Waiting() { return __atomic_load_n(&vkResourcesWaiting, __ATOMIC_ACQUIRE) != 0; }
 
 // ---- drawing (vk_draw.cpp) -------------------------------------------------------------------------------------
 // Direct3D 9's float registers of each stage, as SetVertexShaderConstantF and SetPixelShaderConstantF leave them.
 void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count);
 // What the engine sets on the device apart from the state words (d3d9_state.h).
 void VkState_SetDepthBias(float bias, float slopeScaledBias);
+// Samplers by Direct3D's numbers: 0-15 the pixel shader's, 0x101-0x104 the vertex shader's (D3DVERTEXTEXTURESAMPLER0 on).
+// SetTexture: null for none. A bound texture is kept (references) until something else is bound, as Direct3D does.
+void VkState_SetTexture(u32 sampler, IDirect3DBaseTexture9 *texture);
 // Gives the device everything the engine's caches say is in force (states, shaders, constants, streams), then draws.
 void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles);
 void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primitives, const void *vertices, u32 stride);

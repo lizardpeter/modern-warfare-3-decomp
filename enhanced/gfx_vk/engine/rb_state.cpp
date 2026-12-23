@@ -1,6 +1,6 @@
 // Vulkan's versions of gfx_d3d/r_state.cpp's functions (engine.h): the scissor, the viewport and the render targets.
 //
-// Which image a sampler has, and that sRGB writes are off, stand in GfxCmdBufState: each draw gives the device what it says.
+// That sRGB writes are off stands in GfxCmdBufState: each draw gives the device what it says.
 
 #include "engine.h"
 
@@ -91,8 +91,12 @@ extern "C" void Vk_R_SetRenderTarget(GfxCmdBufContext context, int newTargetId)
 	}
 	const GfxRenderTarget *target = &gfxRenderTargets[newTargetId];
 	for (unsigned int samplerIndex = 0; target->image && samplerIndex < 20; ++samplerIndex)
-		if (state->samplerImage[samplerIndex] == target->image)
-			state->samplerImage[samplerIndex] = nullptr;
+	{
+		if (state->samplerImage[samplerIndex] != target->image)
+			continue;
+		VkState_SetTexture(samplerIndex < 16 ? samplerIndex : samplerIndex + 0xF1, nullptr);
+		state->samplerImage[samplerIndex] = nullptr;
+	}
 	if (oldTargetId == 16 || gfxRenderTargets[oldTargetId].color != target->color)
 	{
 		VkTargets_SetColor(0, VkTextureOf(target->color), target->width, target->height);

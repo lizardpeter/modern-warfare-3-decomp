@@ -5,5 +5,6 @@
 
 void VkConstants_Set(GfxVkStage, u32, const float *, u32) {}
 void VkState_SetDepthBias(float, float) {}
+void VkState_SetTexture(u32, IDirect3DBaseTexture9 *) {}
 void VkDraw_Indexed(const GfxCmdBufPrimState *, u32, u32) {}
 void VkDraw_Up(const GfxCmdBufPrimState *, u32, u32, const void *, u32) {}
