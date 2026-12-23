@@ -921,7 +921,7 @@ int main()
 {
 	setvbuf(stdout, nullptr, _IOLBF, 0);
 	if (s_synchronization)
-		setenv("VK_LAYER_ENABLES", "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT", 1);
+		setenv("VK_LAYER_VALIDATE_SYNC", "1", 1);
 	if (!StartVulkan())
 		return 1;
 	StartDrawing();
