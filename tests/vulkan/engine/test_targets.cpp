@@ -155,6 +155,10 @@ static void TestClears()
 			for (int x = 0; x < 3; x++)
 				want[y * W + x] = 0x40102080;
 		Compare(Pixels(color), want, W, view ? "sRGB with the sRGB view" : "sRGB");
+		// and what the draws had set is still set after the clears
+		DrawRect(W, H, 5, 5, 9, 9, 0, 0xFF102080);
+		const u32 drawn = view ? 0xFF000000u | srgb(0x10) << 16 | srgb(0x20) << 8 | srgb(0x80) : 0xFF102080;
+		CHECK(Pixels(color)[6 * W + 6] == drawn, "a draw after a clear stored %08X, not %08X", Pixels(color)[6 * W + 6], drawn);
 	}
 	VkRecording()->SetSrgbWrite(false);
 

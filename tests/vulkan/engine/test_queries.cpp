@@ -103,6 +103,16 @@ static void TestCounts()
 	Square(0, 0, 7);
 	VkQuery_Issue(a, 1);
 	Expect(a, 100 + 81 + 64 + 49, "across passes");
+	// a clear inside a pass ends the stretch being counted, as some drivers clear by drawing (this one doesn't)
+	const u32 used = gfxVk.frames[gfxVk.frame].occlusionUsed, passes = VkRecording()->renderPasses;
+	VkQuery_Issue(a, 2);
+	Square(0, 0, 4);
+	VkTargets_Clear(1, &part, 1, 0, 0, 0, false);
+	Square(0, 0, 4);
+	VkQuery_Issue(a, 1);
+	CHECK(gfxVk.frames[gfxVk.frame].occlusionUsed == used + 2 && VkRecording()->renderPasses <= passes + 1,
+		"%u stretches in %u passes", gfxVk.frames[gfxVk.frame].occlusionUsed - used, VkRecording()->renderPasses - passes);
+	Expect(a, 32, "around a clear");
 	// each sample counts
 	Targets(many, nullptr);
 	VkQuery_Issue(b, 2);
