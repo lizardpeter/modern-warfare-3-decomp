@@ -264,8 +264,34 @@ struct IUnknownVtbl
 	unsigned long(__stdcall *Release)(void *object);
 };
 
+struct D3DLOCKED_RECT
+{
+	int Pitch;
+	void *pBits;
+};
+struct D3DLOCKED_BOX
+{
+	int RowPitch;
+	int SlicePitch;
+	void *pBits;
+};
+
 struct IDirect3DTexture9Vtbl
 {
 	void *methods[18];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
 	long(__stdcall *GetSurfaceLevel)(void *texture, unsigned int level, IDirect3DSurface9 **surface);
+	long(__stdcall *LockRect)(void *texture, unsigned int level, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
+	long(__stdcall *UnlockRect)(void *texture, unsigned int level);
+};
+struct IDirect3DVolumeTexture9Vtbl
+{
+	void *methods[19];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9, GetLevelDesc, GetVolumeLevel
+	long(__stdcall *LockBox)(void *texture, unsigned int level, D3DLOCKED_BOX *lockedBox, const void *box, unsigned int flags);
+	long(__stdcall *UnlockBox)(void *texture, unsigned int level);
+};
+struct IDirect3DCubeTexture9Vtbl
+{
+	void *methods[19];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9, GetLevelDesc, GetCubeMapSurface
+	long(__stdcall *LockRect)(void *texture, unsigned int face, unsigned int level, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
+	long(__stdcall *UnlockRect)(void *texture, unsigned int face, unsigned int level);
 };

@@ -23,3 +23,8 @@ float AngleDelta(float angle1, float angle2);
 void AddPointToBounds2D(const vec2_t v, vec2_t mins, vec2_t maxs);
 void AxisClear(vec3_t axis[3]);
 void AxisCopy(const vec3_t in[3], vec3_t out[3]);
+void MatrixMultiply44(const float in1[4][4], const float in2[4][4], float out[4][4]);
+void MatrixTransformVector44(const float vec[4], const float mat[4][4], float out[4]);
+void MatrixTranspose44(const float in[4][4], float out[4][4]);
+void MatrixInverse44(const float in[4][4], float out[4][4]);
+void MatrixSet44(float out[4][4], const vec3_t origin, const vec3_t axis[3], float scale);

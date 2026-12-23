@@ -92,3 +92,40 @@ CASES = [
                [[struct.pack("<9I", *[0x7F800001, 0xFFBFFFFF, 0x80000000, 1, 0x7FC12345, 0, 0, 0, 0]),
                  b"\xcc" * 36]]},
 ]
+
+
+# The 4 x 4 matrix functions (Store 1403093D0 to 140309980, 140308600): matrices of ordinary sizes, of widely mixed
+# exponents, singular ones (infinities and NaNs from the zero determinant) and the identity.
+def matrix(kind):
+    if kind == "identity":
+        return [1.0 if r == c else 0.0 for r in range(4) for c in range(4)]
+    if kind == "singular":
+        row = [f32(rng.uniform(-9, 9)) for _ in range(4)]
+        return row + row + [0.0] * 4 + row
+    if kind == "zero":
+        return [0.0] * 16
+    if kind == "wide":
+        return [f32(rng.choice((-1, 1)) * rng.uniform(1, 2) * 2.0 ** rng.randrange(-40, 40)) for _ in range(16)]
+    return [f32(rng.uniform(-1, 1) if i % 4 != 3 else 0.0) for i in range(12)] + [f32(rng.uniform(-9000, 9000)) for _ in range(3)] + [1.0]
+
+
+def floats(values):
+    return struct.pack(f"<{len(values)}f", *values)
+
+
+KINDS = ["placement"] * 30 + ["wide"] * 40 + ["identity", "zero", "singular", "singular"]
+OUT = b"\xCC" * 0x40
+CASES += [
+    {"name": "MatrixMultiply44", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [floats(matrix(a)), floats(matrix(rng.choice(KINDS))), OUT]} for a in KINDS]},
+    {"name": "MatrixTransformVector44", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [floats([f32(rng.uniform(-9000, 9000)) for _ in range(3)] + [w]), floats(matrix(k)), OUT[:16]]}
+                for k in KINDS for w in (0.0, 1.0)]},
+    {"name": "MatrixTranspose44", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [rng.randbytes(0x40), OUT]} for _ in range(20)]},
+    {"name": "MatrixInverse44", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [floats(matrix(k)), OUT]} for k in KINDS]},
+    {"name": "MatrixSet44", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [OUT, floats(matrix("wide")[:3]), floats(matrix(k)[:9]), ("f", scale)]}
+                for k in KINDS for scale in (1.0, f32(rng.uniform(0.01, 20)))]},
+]

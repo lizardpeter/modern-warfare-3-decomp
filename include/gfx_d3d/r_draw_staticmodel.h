@@ -1,6 +1,7 @@
 // gfx_d3d/r_draw_staticmodel.h: drawing static models, as far as reconstructed.
 #pragma once
 
+#include "gfx_d3d/r_model_lighting.h"
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/r_xsurface.h"
 
@@ -9,7 +10,10 @@ void sub_1401D6FE0(GfxCmdBufState *state, const XSurface *surf);
 // A static model as the world places it (GfxStaticModelDrawInst, as far as read).
 struct GfxStaticModelDrawInst
 {
-	char unknown0[0x42];
+	float origin[3];                // placement: GfxPackedPlacement
+	float axis[3][3];
+	float scale;
+	char unknown34[0x42 - 0x34];
 	unsigned short lightingHandle;  // 1: lit by its ground lighting alone
 	char unknown44[0x48 - 0x44];
 	unsigned int groundLighting;    // GfxColor
@@ -64,8 +68,6 @@ extern const GfxWorld *data_144431BB0;               // rgp.world
 extern IDirect3DVertexBuffer9 *data_14419D0F0;       // gfxBuf.smodelCacheVb
 
 void R_DrawStaticModel_SetPlacement(const GfxStaticModelDrawInst *drawInst, GfxCmdBufSourceState *source);
-void R_SetModelLightingCoordsForSource(unsigned int lightingHandle, GfxCmdBufSourceState *source);
-void R_SetModelGroundLighting(const unsigned int *groundLighting, GfxCmdBufSourceState *source);
 void sub_1401D5190(GfxStaticModelDrawStream *drawStream, const GfxCmdBufContext *prepassContext);
 void sub_1401D5BC0(GfxSModelSurfIter *iter, const GfxCmdBufContext *context);
 void sub_1401D5E90(GfxSModelSurfIter *iter, unsigned int header, const GfxCmdBufContext *context);

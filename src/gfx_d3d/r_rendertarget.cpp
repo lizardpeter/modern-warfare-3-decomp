@@ -1,5 +1,6 @@
 // gfx_d3d/r_rendertarget.cpp: the Store build's code, as far as it is reconstructed.
 #include "gfx_d3d/r_rendertarget.h"
+#include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_buffers.h"
 #include "universal/q_shared.h"
@@ -43,4 +44,21 @@ void R_InitFullscreenRenderTargetImage(int imageProgType, FullscreenType screenT
 	R_InitRenderTargetImage(imageProgType, width > 1 ? width : 1, height > 1 ? height : 1, format, usage, renderTarget);
 	if (usage == 1)
 		renderTarget->depthStencil = R_AssignSingleSampleDepthStencilSurface();
+}
+
+// Store 1401F5D90  gfx_d3d/r_rendertarget.cpp:836 (the PC version)
+// A render target's image and its surface, as the depth-stencil surface for usage 0 and the colour surface otherwise.
+void R_InitRenderTargetImage(int imageProgType, unsigned short width, unsigned short height, int format, int usage,
+	GfxRenderTarget *renderTarget)
+{
+	GfxImage *image = Image_AllocProg(imageProgType, 6, 0);
+	renderTarget->image = image;
+	Image_SetupRenderTarget(image, width, height, format, data_14055FBA0[(int)(renderTarget - gfxRenderTargets)]);
+	IDirect3DSurface9 *surface = Image_GetSurface(renderTarget->image);
+	if (usage)
+		renderTarget->color = surface;
+	else
+		renderTarget->depthStencil = surface;
+	renderTarget->width = width;
+	renderTarget->height = height;
 }

@@ -16,6 +16,8 @@ extern int data_144432664;  // vidConfig.sceneHeight
 extern int data_144432668;  // vidConfig.displayWidth
 extern int data_14443266C;  // vidConfig.displayHeight
 
+extern const char *const data_14055FBA0[15];  // the render targets' names ("R_RENDERTARGET_SAVED_SCREEN" ...)
+
 void R_InitRenderTargetImage(int imageProgType, unsigned short width, unsigned short height, int format, int usage,
 	GfxRenderTarget *renderTarget);
 void R_InitFullscreenRenderTargetImage(int imageProgType, FullscreenType screenType, unsigned char picmip, int format,

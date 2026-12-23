@@ -2,6 +2,7 @@
 #include "gfx_d3d/r_draw_staticmodel.h"
 #include "database/db_registry.h"
 #include "gfx_d3d/rb_backend.h"
+#include "universal/com_math.h"
 
 // Store 1401D6FE0  gfx_d3d/r_draw_staticmodel.cpp (PC: R_SetStaticModelVertexBuffer, r_draw_staticmodel.cpp:255,
 // without its vertex declaration update, and with the index buffer R_SetupStaticModelPrim sets)
@@ -71,7 +72,7 @@ void sub_1401D5190(GfxStaticModelDrawStream *drawStream, const GfxCmdBufContext 
 			R_DrawStaticModel_SetPlacement(drawInst, source);
 			if (drawInst->lightingHandle != 1)
 				R_SetModelLightingCoordsForSource(drawInst->lightingHandle, source);
-			R_SetModelGroundLighting(&drawInst->groundLighting, source);
+			sub_1401EA350(&drawInst->groundLighting, source);
 			R_SetupPassPerPrimArgs(*context);
 			R_DrawIndexedPrimitive(&state->prim, &args);
 		} while (++i < smodelCount);
@@ -129,4 +130,19 @@ void sub_1401D5E90(GfxSModelSurfIter *iter, unsigned int header, const GfxCmdBuf
 		R_SetStreamSourceInline(&state->prim, data_14419D0F0, offset, 0x20);
 		R_DrawIndexedPrimitive(&state->prim, &args);
 	} while (--surfCount);
+}
+
+// Store 1401D5DF0  gfx_d3d/r_draw_staticmodel.cpp:2058
+// The world matrix of a static model, relative to the eye.
+void R_DrawStaticModel_SetPlacement(const GfxStaticModelDrawInst *drawInst, GfxCmdBufSourceState *source)
+{
+	float scale = drawInst->scale;
+	float axis[3][3];
+	__builtin_memcpy(axis, drawInst->axis, sizeof(axis));
+	float(*world)[4] = R_GetActiveWorldMatrix(source);
+	float origin[3];
+	origin[0] = drawInst->origin[0] - source->eyeOffset[0];
+	origin[1] = drawInst->origin[1] - source->eyeOffset[1];
+	origin[2] = drawInst->origin[2] - source->eyeOffset[2];
+	MatrixSet44(world, origin, axis, scale);
 }

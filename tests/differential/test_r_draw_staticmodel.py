@@ -48,6 +48,10 @@ CASES = [
     {"name": "sub_1401D6FE0", "ret": "void", "builds": ["iw5mp_ship"], "inputs": inputs()},
     {"name": "XSurfaceGetVert0Size", "ret": "uint", "builds": ["iw5mp_ship"],
      "inputs": [{"args": [0]}, {"args": [D.OBJECTS]}]},
+    {"name": "XSurfaceGetNumTris", "ret": "uint", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [rng.randbytes(0x58)]} for _ in range(8)]},
+    {"name": "XSurfaceGetNumVerts", "ret": "uint", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [rng.randbytes(0x58)]} for _ in range(8)]},
 ]
 
 
@@ -68,7 +72,7 @@ def logged(name, *regs):
 RCX64, RCX32, RDX64 = (UX.UC_X86_REG_RCX, (1 << 64) - 1), (UX.UC_X86_REG_RCX, 0xFFFFFFFF), (UX.UC_X86_REG_RDX, (1 << 64) - 1)
 FAKES = {"R_DrawStaticModel_SetPlacement": logged("placement", RCX64, RDX64),
          "R_SetModelLightingCoordsForSource": logged("lighting coords", RCX32, RDX64),
-         "R_SetModelGroundLighting": logged("ground lighting", RCX64, RDX64),
+         "sub_1401EA350": logged("ground lighting", RCX64, RDX64),
          "R_SetupPassPerPrimArgs": D.log_pointed("per-prim args", 16)}
 
 

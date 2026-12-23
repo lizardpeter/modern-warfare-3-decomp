@@ -121,23 +121,52 @@ struct GfxViewport
 };
 
 // The code constants, matrices' versions and code images, as far as read (GfxCmdBufSourceState). The PC has 0x54
-// code constants (the Xbox 360 0x52): code matrices are numbered from 0x54.
+// code constants (the Xbox 360 0x52): code matrices are numbered from 0x54, 14 matrices (matrixVersions' order: view,
+// projection, view projection, shadow lookup, world outdoor lookup, then world, world view and world view projection
+// for each of the three object placements) in four forms each: itself, its inverse, its transpose, its inverse's
+// transpose. A form is current when its version (constVersions[0x54 + form]) is its matrix's.
+struct GfxCamera
+{
+	float origin[3];
+	float axis[3][3];
+	float subWindowMins[2];
+	float subWindowMaxs[2];
+	float tanHalfFovX;
+	float tanHalfFovY;
+	float zNear;
+	float depthHackNearClip;
+};
+struct GfxViewParms
+{
+	float viewMatrix[4][4];
+	float projectionMatrix[4][4];
+	float viewProjectionMatrix[4][4];
+	float inverseViewProjectionMatrix[4][4];
+	GfxCamera camera;
+};
+static_assert(sizeof(GfxViewParms) == 0x150, "GfxViewParms");
 struct GfxImage;
 struct GfxBackEndData;
 struct GfxCmdBufSourceState
 {
-	char unknown0[0xE00];
+	float matrices[56][4][4];                   // matrices.matrix
 	float consts[0x54][4];                      // input.consts
 	const GfxImage *codeImages[30];             // input.codeImages
 	unsigned char codeImageSamplerStates[30];   // input.codeImageSamplerStates
 	char unknown144E[0x1480 - 0x144E];
 	const GfxBackEndData *data;                 // input.data
-	char unknown1488[0x163C - 0x1488];
-	unsigned short constVersions[0x54];
-	char unknown16E4[0x1754 - 0x16E4];
-	unsigned short matrixVersions[16];
-	char unknown1774[0x17C0 - 0x1774];
-	int viewMode;                                // GfxViewMode: 2 is 2D
+	char unknown1488[0x1490 - 0x1488];
+	GfxViewParms viewParms;
+	float eyeOffset[4];
+	float shadowLookupMatrix[4][4];
+	float shadowLookupOrigin[3];                 // PC only: what shadowLookupMatrix is relative to
+	unsigned short constVersions[0x54 + 56];
+	unsigned short matrixVersions[14];
+	char unknown1770[0x1790 - 0x1770];
+	const GfxViewParms *viewParms3D;
+	int depthHackFlags;
+	char unknown179C[0x17C0 - 0x179C];
+	int viewMode;                                // GfxViewMode: 1 is 3D, 2 is 2D
 	char unknown17C4[0x17C8 - 0x17C4];
 	int sceneTime;                               // sceneDef.time
 	float sceneFloatTime;                        // sceneDef.floatTime
@@ -155,6 +184,8 @@ struct GfxCmdBufSourceState
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImages) == 0x1340, "GfxCmdBufSourceState::codeImages");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImageSamplerStates) == 0x1430, "codeImageSamplerStates");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, data) == 0x1480, "GfxCmdBufSourceState::input.data (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, eyeOffset) == 0x15E0, "GfxCmdBufSourceState::eyeOffset (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, depthHackFlags) == 0x1798, "depthHackFlags (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, matrixVersions) == 0x1754, "GfxCmdBufSourceState::matrixVersions");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, sceneFloatTime) == 0x17CC, "GfxCmdBufSourceState::sceneDef.floatTime");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, useTextureOverrides) == 0x181E, "useTextureOverrides (Store)");
@@ -249,7 +280,8 @@ struct GfxImage
 	unsigned char semantic;
 	unsigned char category;
 	unsigned char flags;  // 1: useSrgbReads, 4: delayLoadPixels
-	char unknownC[0x10 - 0xC];
+	unsigned char picmip[2];         // picmip.platform: for cardMemory and cardMemory2
+	char unknownE[0x10 - 0xE];
 	int cardMemory;
 	int cardMemory2;
 	unsigned short width;
@@ -437,6 +469,13 @@ void R_HW_DisableScissor(GfxCmdBufState *state);
 void R_HW_EnableScissor2D(GfxCmdBufState *state, const GfxViewport *scissor);
 extern float data_14418F160;  // r_scaleViewport's value, cached
 void R_Set3D(GfxCmdBufSourceState *source);
+float (*R_GetActiveWorldMatrix(GfxCmdBufSourceState *source))[4];
+void sub_1401FF010(GfxCmdBufSourceState *source);
+void R_DeriveViewProjectionMatrix(GfxCmdBufSourceState *source);
+void R_DeriveWorldViewMatrix(GfxCmdBufSourceState *source, unsigned int worldMatrixIndex);
+void R_DeriveWorldViewProjectionMatrix(GfxCmdBufSourceState *source, unsigned int worldMatrixIndex);
+void R_GenerateWorldOutdoorLookupMatrix(GfxCmdBufSourceState *source, float outMatrix[4][4]);
+extern float data_14418F100[4][4];  // the world to outdoor lookup texture matrix
 void R_SetViewport(GfxCmdBufState *state, const GfxViewport *viewport);
 void R_GetViewport(const GfxCmdBufSourceState *source, GfxViewport *viewport);
 void R_UpdateViewport(GfxCmdBufSourceState *source, const GfxViewport *viewport);
@@ -452,6 +491,8 @@ extern const dvar_t *r_specularMap;
 extern int data_144432504;             // rg.colorMap
 extern bool data_14443249C;            // rg.hasAnyImageOverrides
 extern float data_144432618;           // rg.waterFloatTime
+extern const GfxImage *data_144431A88; // the built-in image R_OverrideGrayscaleImage gives for 2
+extern const GfxImage *data_144431A90; // and for 0
 extern const GfxImage *data_144431AA8; // rgp.grayImage
 extern const GfxImage *data_144431AB0; // rgp.identityNormalMapImage
 

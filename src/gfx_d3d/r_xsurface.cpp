@@ -8,3 +8,15 @@ unsigned int XSurfaceGetVert0Size(const XSurface *surf)
 	(void)surf;
 	return 0x20;
 }
+
+// Store 14020B240  gfx_d3d/r_xsurface.cpp
+unsigned int XSurfaceGetNumTris(const XSurface *surf)
+{
+	return surf->triCount;
+}
+
+// Store 14020B250  gfx_d3d/r_xsurface.cpp
+unsigned int XSurfaceGetNumVerts(const XSurface *surf)
+{
+	return surf->vertCount;
+}

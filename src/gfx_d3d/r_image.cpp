@@ -1,4 +1,6 @@
 // gfx_d3d/r_image.cpp: the Store build's code, as far as it is reconstructed.
+#include <string.h>
+
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_buffers.h"
@@ -72,23 +74,31 @@ void Image_Create2DTexture_PC(GfxImage *image, unsigned short width, unsigned sh
 			image->height, 0, format, hr, R_ErrorDescription(hr));
 }
 
-// Always in the managed pool.
+// The flags only pick the pool: a volume texture has no usage.
 static inline void Image_Create3DTexture(GfxImage *image, unsigned short width, unsigned short height,
-	unsigned short depth, int mipmapCount, int format)
+	unsigned short depth, int mipmapCount, unsigned int imageFlags, int format)
 {
 	image->width = width;
 	image->height = height;
 	image->depth = depth;
 	image->mapType = 4;  // MAPTYPE_3D
+	unsigned int pool = Image_GetMemPool(imageFlags, Image_GetUsage(imageFlags, format));
 	Sys_TempPriority priority;
 	Sys_TempPriorityAtLeastNormalBegin(&priority);
 	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
-	long hr = device->lpVtbl->CreateVolumeTexture(device, width, height, depth, mipmapCount, 0, format, 1, &image->texture,
-		nullptr);
+	long hr = device->lpVtbl->CreateVolumeTexture(device, width, height, depth, mipmapCount, 0, format, pool,
+		&image->texture, nullptr);
 	Sys_TempPriorityAtLeastNormalEnd(&priority);
 	if (hr < 0)
 		Com_Error(ERR_DROP, "Create3DTexture( %s, %i, %i, %i, %i, %i ) failed: %08x = %s", image->name, image->width,
 			image->height, image->depth, 0, format, hr, R_ErrorDescription(hr));
+}
+
+// Store 1401DB090  gfx_d3d/r_image.cpp (PC only)
+void Image_Create3DTexture_PC(GfxImage *image, unsigned short width, unsigned short height, unsigned short depth,
+	int mipmapCount, unsigned int imageFlags, int format)
+{
+	Image_Create3DTexture(image, width, height, depth, mipmapCount, imageFlags, format);
 }
 
 // One level only when the device can't mipmap cubes; always in the managed pool.
@@ -203,7 +213,7 @@ void Load_Texture(GfxImageLoadDef **loadDef, GfxImage *image)
 		Image_Create2DTexture_PC(image, image->width, image->height, load->levelCount, 0, format);
 		break;
 	case 4:  // MAPTYPE_3D
-		Image_Create3DTexture(image, image->width, image->height, image->depth, load->levelCount, format);
+		Image_Create3DTexture(image, image->width, image->height, image->depth, load->levelCount, 0, format);
 		break;
 	default:
 		Image_CreateCubeTexture(image, image->width, load->levelCount, format);
@@ -223,4 +233,230 @@ void Load_Texture(GfxImageLoadDef **loadDef, GfxImage *image)
 				R_AtLeast(image->height >> shift, 1), R_AtLeast(image->depth >> shift, 1));
 		}
 	}
+}
+
+// Store 1401DC4E0  gfx_d3d/r_image_load_common.cpp (IW4 PC: Image_Upload2D_CopyDataBlock_PC)
+// One slice's rows (of 4 x 4 blocks for DXT) to where the rows are dstPitch apart. A format it doesn't know is left out.
+void Image_Upload2D_CopyDataBlock_PC(int width, int height, const unsigned char *src, int format, int dstPitch,
+	unsigned char *dst)
+{
+	int srcStride;
+	int rowsPerBlock = 1;
+	switch (format)
+	{
+	case 0x15:  // D3DFMT_A8R8G8B8
+	case 0x16:  // D3DFMT_X8R8G8B8
+	case 0x72:  // D3DFMT_R32F
+		srcStride = width * 4;
+		break;
+	case 0x1C:  // D3DFMT_A8
+	case 0x32:  // D3DFMT_L8
+		srcStride = width;
+		break;
+	case 0x33:  // D3DFMT_A8L8
+		srcStride = width * 2;
+		break;
+	case 0x74:  // D3DFMT_A32B32G32R32F
+		srcStride = width * 16;
+		break;
+	case 0x31545844:  // DXT1
+		srcStride = ((width + 3) >> 2) * 8;
+		rowsPerBlock = 4;
+		break;
+	case 0x33545844:  // DXT3
+	case 0x35545844:  // DXT5
+		srcStride = ((width + 3) >> 2) * 16;
+		rowsPerBlock = 4;
+		break;
+	default:
+		return;
+	}
+	if (dstPitch == srcStride)
+	{
+		memcpy(dst, src, ((height - 1) / rowsPerBlock + 1) * srcStride);
+		return;
+	}
+	for (int y = 0; y < height; y += rowsPerBlock)
+	{
+		memcpy(dst, src, srcStride);
+		dst += dstPitch;
+		src += srcStride;
+	}
+}
+
+// Store 1401DC600  gfx_d3d/r_image_load_common.cpp (IW4 PC: Image_Upload3D_CopyData_PC)
+// A volume's mip level, slice by slice. X8R8G8B8 slices are taken as 3 bytes a pixel though the rows copied are 4
+// (bugs.tsv B0035).
+void Image_Upload3D_CopyData_PC(const GfxImage *image, int format, unsigned int mipLevel, const unsigned char *src)
+{
+	unsigned int shift = mipLevel & 0x1F;
+	unsigned int width = R_AtLeast(image->width >> shift, 1);
+	unsigned int height = R_AtLeast(image->height >> shift, 1);
+	unsigned int depth = R_AtLeast(image->depth >> shift, 1);
+	int srcSlicePitch;
+	switch (format)
+	{
+	case 0x15:  // D3DFMT_A8R8G8B8
+	case 0x4B:  // D3DFMT_D24S8
+	case 0x72:  // D3DFMT_R32F
+		srcSlicePitch = height * width * 4;
+		break;
+	case 0x16:  // D3DFMT_X8R8G8B8
+		srcSlicePitch = height * width * 3;
+		break;
+	case 0x1C:  // D3DFMT_A8
+	case 0x32:  // D3DFMT_L8
+		srcSlicePitch = height * width;
+		break;
+	case 0x33:  // D3DFMT_A8L8
+	case 0x50:  // D3DFMT_D16
+		srcSlicePitch = height * width * 2;
+		break;
+	case 0x74:  // D3DFMT_A32B32G32R32F
+		srcSlicePitch = height * width * 16;
+		break;
+	case 0x31545844:  // DXT1
+		srcSlicePitch = ((height + 3) >> 2) * ((width + 3) >> 2) * 8;
+		break;
+	case 0x33545844:  // DXT3
+	case 0x35545844:  // DXT5
+		srcSlicePitch = ((height + 3) >> 2) * ((width + 3) >> 2) * 16;
+		break;
+	default:
+		srcSlicePitch = 0;
+		break;
+	}
+	D3DLOCKED_BOX lockedBox;
+	(*(IDirect3DVolumeTexture9Vtbl **)image->texture)->LockBox(image->texture, mipLevel, &lockedBox, nullptr, 0);
+	unsigned char *dst = (unsigned char *)lockedBox.pBits;
+	for (unsigned int slice = 0; slice < depth; ++slice)
+	{
+		Image_Upload2D_CopyDataBlock_PC(width, height, src, format, lockedBox.RowPitch, dst);
+		src += srcSlicePitch;
+		dst += lockedBox.SlicePitch;
+	}
+	(*(IDirect3DVolumeTexture9Vtbl **)image->texture)->UnlockBox(image->texture, mipLevel);
+}
+
+// Store 1401DC7F0  gfx_d3d/r_image_load_common.cpp:957 (the PC version)
+// A mip level's pixels into the image's texture (one face's for a cube; its smaller mips only if the device has them).
+void Image_UploadData(const GfxImage *image, int format, int face, unsigned int mipLevel, const unsigned char *src)
+{
+	if (image->mapType == 5 && mipLevel && !data_14442F436)  // MAPTYPE_CUBE
+		return;
+	if (image->mapType == 4)  // MAPTYPE_3D
+	{
+		Image_Upload3D_CopyData_PC(image, format, mipLevel, src);
+		return;
+	}
+	unsigned int shift = mipLevel & 0x1F;
+	unsigned int width = R_AtLeast(image->width >> shift, 1);
+	unsigned int height = R_AtLeast(image->height >> shift, 1);
+	D3DLOCKED_RECT lockedRect;
+	if (image->mapType == 3)  // MAPTYPE_2D
+	{
+		(*(IDirect3DTexture9Vtbl **)image->texture)->LockRect(image->texture, mipLevel, &lockedRect, nullptr, 0);
+		Image_Upload2D_CopyDataBlock_PC(width, height, src, format, lockedRect.Pitch, (unsigned char *)lockedRect.pBits);
+		(*(IDirect3DTexture9Vtbl **)image->texture)->UnlockRect(image->texture, mipLevel);
+	}
+	else
+	{
+		(*(IDirect3DCubeTexture9Vtbl **)image->texture)->LockRect(image->texture, face, mipLevel, &lockedRect, nullptr, 0);
+		Image_Upload2D_CopyDataBlock_PC(width, height, src, format, lockedRect.Pitch, (unsigned char *)lockedRect.pBits);
+		(*(IDirect3DCubeTexture9Vtbl **)image->texture)->UnlockRect(image->texture, face, mipLevel);
+	}
+}
+
+// Every mip level of an image that size, or its first alone.
+static inline int Image_GetCardMemoryAmount(unsigned int imageFlags, int format, unsigned int width, unsigned int height,
+	unsigned int depth)
+{
+	int memory = Image_SourceBytesPerSlice(format, width, height, depth);
+	if (!(imageFlags & 2))  // IMAGE_FLAG_NOMIPMAPS
+	{
+		while (width + height + depth > 3)
+		{
+			width = R_AtLeast(width >> 1, 1);
+			height = R_AtLeast(height >> 1, 1);
+			depth = R_AtLeast(depth >> 1, 1);
+			memory += Image_SourceBytesPerSlice(format, width, height, depth);
+		}
+	}
+	return (imageFlags & 0x30000) == 0x10000 ? memory * 6 : memory;  // a cube's faces
+}
+
+static inline int Image_PicmipSize(int size, int picmip)
+{
+	int scaled = size >> (picmip & 0x1F);
+	return scaled > 1 ? scaled : 1;
+}
+
+// Store 1401DC2F0  gfx_d3d/r_image.cpp (PC: Image_TrackTexture)
+// What the image takes on the card, for both of its picmip levels.
+void Image_TrackTexture(GfxImage *image, unsigned int imageFlags, int format, int width, int height, int depth)
+{
+	int *cardMemory[2] = { &image->cardMemory, &image->cardMemory2 };
+	for (int platform = 0; platform < 2; ++platform)
+	{
+		int scaledWidth = width, scaledHeight = height, scaledDepth = depth;
+		if (!(imageFlags & 1))  // IMAGE_FLAG_NOPICMIP
+		{
+			int picmip = image->picmip[platform];
+			scaledWidth = Image_PicmipSize(width, picmip);
+			scaledHeight = Image_PicmipSize(height, picmip);
+			scaledDepth = Image_PicmipSize(depth, picmip);
+		}
+		*cardMemory[platform] = Image_GetCardMemoryAmount(imageFlags, format, scaledWidth, scaledHeight, scaledDepth);
+	}
+}
+
+// Store 1401DC1E0  gfx_d3d/r_image.cpp (PC: Image_Setup)
+// Sizes an image and, with r_loadForRenderer, makes its (empty) texture. The name is unused.
+void Image_Setup(GfxImage *image, int width, int height, int depth, unsigned int imageFlags, int format,
+	const char *name)
+{
+	(void)name;
+	image->width = width;
+	image->height = height;
+	image->depth = depth;
+	int mipmapCount = imageFlags >> 1 & 1;  // one level with IMAGE_FLAG_NOMIPMAPS, else all of them
+	if (!r_loadForRenderer->current.enabled)
+		return;
+	switch (imageFlags & 0x30000)
+	{
+	case 0:
+		Image_Create2DTexture_PC(image, width, height, mipmapCount, imageFlags, format);
+		break;
+	case 0x10000:
+		Image_CreateCubeTexture_PC(image, width, mipmapCount, format);
+		break;
+	case 0x20000:
+		Image_Create3DTexture_PC(image, width, height, depth, mipmapCount, imageFlags, format);
+		break;
+	default:
+		Image_Create1DTexture_PC(image, width, mipmapCount, imageFlags, format);
+		break;
+	}
+	Image_TrackTexture(image, imageFlags, format, width, height, depth);
+	if (imageFlags & 0x10000000)
+		image->flags |= 8;
+	else
+		image->flags &= ~8;
+}
+
+// Store 1401DB400  gfx_d3d/r_image.cpp (PC: Image_SetupRenderTarget)
+void Image_SetupRenderTarget(GfxImage *image, unsigned short width, unsigned short height, int format, const char *name)
+{
+	Image_Setup(image, width, height, 1, 0x2000003, format, name);
+}
+
+// Store 1401DAD90  gfx_d3d/r_image.cpp (Image_AllocProg)
+// One of the images the renderer makes itself.
+GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic)
+{
+	GfxImage *image = &data_14442F130[imageProgType];
+	image->name = data_14055FB00[imageProgType];
+	image->category = category;
+	image->semantic = semantic;
+	return image;
 }

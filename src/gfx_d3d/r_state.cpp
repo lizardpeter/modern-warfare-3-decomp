@@ -4,6 +4,7 @@
 #include <string.h>
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
+#include "universal/com_math.h"
 #include "universal/q_shared.h"
 
 static inline void SetRenderState(IDirect3DDevice9 *device, unsigned int state, unsigned int value)
@@ -814,4 +815,226 @@ void sub_1401B7110()
 		}
 	}
 	Sys_LeaveCriticalSection(0x26);
+}
+
+// Every matrix made from the world matrix has to be derived again; the world matrix itself is what the caller sets.
+static inline void R_WorldMatrixChanged(GfxCmdBufSourceState *source)
+{
+	++source->matrixVersions[5];
+	source->constVersions[0x54 + 20] = source->matrixVersions[5];
+	++source->matrixVersions[6];
+	++source->matrixVersions[7];
+	++source->matrixVersions[4];
+}
+
+// Store 140202190  gfx_d3d/r_state_utils.cpp:299
+// Back to 3D drawing: the 3D view, and a world matrix that only takes the eye offset away (R_CmdBufSet3D inlined).
+void R_Set3D(GfxCmdBufSourceState *source)
+{
+	if (source->viewMode == 1)
+		return;
+	source->viewMode = 1;  // VIEW_MODE_3D
+	source->viewParms = *source->viewParms3D;
+	source->eyeOffset[0] = source->viewParms.camera.origin[0];
+	source->eyeOffset[1] = source->viewParms.camera.origin[1];
+	source->eyeOffset[2] = source->viewParms.camera.origin[2];
+	source->eyeOffset[3] = 1.0f;
+	++source->matrixVersions[0];
+	++source->matrixVersions[1];
+	++source->matrixVersions[2];
+	R_WorldMatrixChanged(source);
+	float(*world)[4] = source->matrices[20];
+	for (int row = 0; row < 4; ++row)
+	{
+		for (int column = 0; column < 4; ++column)
+			world[row][column] = row == column ? 1.0f : 0.0f;
+	}
+	world[3][0] -= source->eyeOffset[0];
+	world[3][1] -= source->eyeOffset[1];
+	world[3][2] -= source->eyeOffset[2];
+}
+
+// Store 140201840  gfx_d3d/r_state_utils.cpp
+// The world matrix, to be written by the caller.
+float (*R_GetActiveWorldMatrix(GfxCmdBufSourceState *source))[4]
+{
+	R_WorldMatrixChanged(source);
+	return source->matrices[20];
+}
+
+static inline void R_CopyMatrix(const float from[4][4], float to[4][4])
+{
+	__builtin_memcpy(to, from, 0x40);
+}
+
+// Store 1401FF010  gfx_d3d/r_state.cpp (R_DeriveCodeMatrix's projection case, as a function of its own)
+void sub_1401FF010(GfxCmdBufSourceState *source)
+{
+	R_CopyMatrix(source->viewParms.projectionMatrix, source->matrices[4]);
+	if (source->depthHackFlags == 2)
+		source->matrices[4][3][2] = source->viewParms.camera.depthHackNearClip;
+	source->constVersions[0x54 + 4] = source->matrixVersions[1];
+}
+
+// Store 1401FF070  gfx_d3d/r_state.cpp:466
+void R_DeriveViewProjectionMatrix(GfxCmdBufSourceState *source)
+{
+	if (source->depthHackFlags == 2)
+	{
+		if (source->constVersions[0x54 + 4] != source->matrixVersions[1])
+			sub_1401FF010(source);
+		MatrixMultiply44(source->viewParms.viewMatrix, source->matrices[4], source->matrices[8]);
+	}
+	else
+	{
+		R_CopyMatrix(source->viewParms.viewProjectionMatrix, source->matrices[8]);
+	}
+	source->constVersions[0x54 + 8] = source->matrixVersions[2];
+}
+
+// Store 1401FF110  gfx_d3d/r_state.cpp:424
+void R_DeriveWorldViewMatrix(GfxCmdBufSourceState *source, unsigned int worldMatrixIndex)
+{
+	unsigned int world = 20 + 12 * worldMatrixIndex;
+	MatrixMultiply44(source->matrices[world], source->viewParms.viewMatrix, source->matrices[world + 4]);
+	source->constVersions[0x54 + world + 4] = source->matrixVersions[(world + 4) >> 2];
+}
+
+// Store 1401FF180  gfx_d3d/r_state.cpp:494
+void R_DeriveWorldViewProjectionMatrix(GfxCmdBufSourceState *source, unsigned int worldMatrixIndex)
+{
+	unsigned int world = 20 + 12 * worldMatrixIndex;
+	const float(*viewProjection)[4] = source->viewParms.viewProjectionMatrix;
+	if (source->depthHackFlags == 2)
+	{
+		if (source->constVersions[0x54 + 8] != source->matrixVersions[2])
+			R_DeriveViewProjectionMatrix(source);
+		viewProjection = source->matrices[8];
+	}
+	MatrixMultiply44(source->matrices[world], viewProjection, source->matrices[world + 8]);
+	source->constVersions[0x54 + world + 8] = source->matrixVersions[(world + 8) >> 2];
+}
+
+// Store 1401FF790  gfx_d3d/r_state.cpp:552
+// World space to the outdoor lookup texture, for a point moved 32 units towards the eye.
+void R_GenerateWorldOutdoorLookupMatrix(GfxCmdBufSourceState *source, float outMatrix[4][4])
+{
+	const float(*inverseView)[4] = (const float(*)[4])R_GetCodeMatrix(source, 0x55, 0);
+	float viewOffset[4] = { 0.0f, 0.0f, -32.0f, 0.0f };
+	float worldOffset[4];
+	MatrixTransformVector44(viewOffset, inverseView, worldOffset);
+	worldOffset[2] += 0.0f;
+	float lookupOffset[4];
+	MatrixTransformVector44(worldOffset, data_14418F100, lookupOffset);
+	float world[4][4];
+	R_CopyMatrix(source->matrices[20], world);
+	world[3][0] += source->eyeOffset[0];
+	world[3][1] += source->eyeOffset[1];
+	world[3][2] += source->eyeOffset[2];
+	MatrixMultiply44(world, data_14418F100, outMatrix);
+	outMatrix[3][0] += lookupOffset[0];
+	outMatrix[3][1] += lookupOffset[1];
+	outMatrix[3][2] += lookupOffset[2];
+	outMatrix[3][3] += lookupOffset[3];
+	source->constVersions[0x54 + 16] = source->matrixVersions[4];
+}
+
+// The shadow lookup matrix, moved from the origin it was made for to the eye (R_DeriveShadowLookupMatrix,
+// r_state.cpp:528; the reference's is relative to the world's origin).
+static inline void R_DeriveShadowLookupMatrix(GfxCmdBufSourceState *source)
+{
+	float(*lookup)[4] = source->matrices[12];
+	R_CopyMatrix(source->shadowLookupMatrix, lookup);
+	float x = source->eyeOffset[0] - source->shadowLookupOrigin[0];
+	float y = source->eyeOffset[1] - source->shadowLookupOrigin[1];
+	float z = source->eyeOffset[2] - source->shadowLookupOrigin[2];
+	for (int column = 0; column < 4; ++column)
+		lookup[3][column] = x * lookup[0][column] + y * lookup[1][column] + z * lookup[2][column] + lookup[3][column];
+	source->constVersions[0x54 + 12] = source->matrixVersions[3];
+}
+
+// R_DeriveCodeMatrix (r_state.cpp:604): a matrix's first form from the view, the world matrices and the lookups. The
+// world matrices themselves (20, 32, 44) aren't derived: whoever sets them makes them current.
+static inline void R_DeriveCodeMatrix(GfxCmdBufSourceState *source, unsigned int baseIndex)
+{
+	switch (baseIndex)
+	{
+	case 0:
+		R_CopyMatrix(source->viewParms.viewMatrix, source->matrices[0]);
+		source->constVersions[0x54] = source->matrixVersions[0];
+		break;
+	case 4:
+		sub_1401FF010(source);
+		break;
+	case 8:
+		R_DeriveViewProjectionMatrix(source);
+		break;
+	case 12:
+		R_DeriveShadowLookupMatrix(source);
+		break;
+	case 16:
+		R_GenerateWorldOutdoorLookupMatrix(source, source->matrices[16]);
+		break;
+	case 24:
+		R_DeriveWorldViewMatrix(source, 0);
+		break;
+	case 28:
+		R_DeriveWorldViewProjectionMatrix(source, 0);
+		break;
+	case 36:
+		R_DeriveWorldViewMatrix(source, 1);
+		break;
+	case 40:
+		R_DeriveWorldViewProjectionMatrix(source, 1);
+		break;
+	case 48:
+		R_DeriveWorldViewMatrix(source, 2);
+		break;
+	case 52:
+		R_DeriveWorldViewProjectionMatrix(source, 2);
+		break;
+	}
+}
+
+// Store 1401FF8F0  gfx_d3d/r_state.cpp:659
+// A code matrix from one of its rows on, derived when it isn't current: first the matrix itself, then the form asked
+// for as the transpose of its partner when that's current, otherwise as an inverse.
+const float *R_GetCodeMatrix(GfxCmdBufSourceState *source, unsigned int sourceIndex, unsigned int firstRow)
+{
+	unsigned int matrixIndex = sourceIndex - 0x54;
+	unsigned short matrixVersion = source->matrixVersions[matrixIndex >> 2];
+	if (source->constVersions[sourceIndex] == matrixVersion)
+		return source->matrices[matrixIndex][firstRow];
+	unsigned int baseIndex = matrixIndex & ~3u;
+	if (source->constVersions[0x54 + baseIndex] != matrixVersion)
+	{
+		R_DeriveCodeMatrix(source, baseIndex);
+		if (matrixIndex == baseIndex)
+			return source->matrices[matrixIndex][firstRow];
+	}
+	source->constVersions[sourceIndex] = matrixVersion;
+	unsigned int transposeIndex = matrixIndex ^ 2;
+	if (source->constVersions[0x54 + transposeIndex] == matrixVersion)
+	{
+		MatrixTranspose44(source->matrices[transposeIndex], source->matrices[matrixIndex]);
+		return source->matrices[matrixIndex][firstRow];
+	}
+	unsigned int inverseIndex = matrixIndex ^ 1;
+	if (source->constVersions[0x54 + inverseIndex] != matrixVersion)
+	{
+		MatrixTranspose44(source->matrices[baseIndex], source->matrices[inverseIndex]);
+		source->constVersions[0x54 + inverseIndex] = matrixVersion;
+	}
+	MatrixInverse44(source->matrices[inverseIndex], source->matrices[matrixIndex]);
+	return source->matrices[matrixIndex][firstRow];
+}
+
+// Store 140200320  gfx_d3d/r_state.cpp:742
+// The image an r_colorMap or r_specularMap override stands for.
+const GfxImage *R_OverrideGrayscaleImage(int setting, const dvar_t *dvar)
+{
+	(void)dvar;
+	if (setting == 2)
+		return data_144431A88;
+	return setting == 0 ? data_144431A90 : data_144431AA8;
 }

@@ -31,3 +31,16 @@ void Image_UploadData(const GfxImage *image, int format, int face, unsigned int 
 bool Image_LoadFromFile(GfxImage *image);
 void DB_LoadedExternalData(int size);
 void Load_Texture(GfxImageLoadDef **loadDef, GfxImage *image);
+void Image_Create3DTexture_PC(GfxImage *image, unsigned short width, unsigned short height, unsigned short depth,
+	int mipmapCount, unsigned int imageFlags, int format);
+void Image_Upload2D_CopyDataBlock_PC(int width, int height, const unsigned char *src, int format, int dstPitch,
+	unsigned char *dst);
+void Image_Upload3D_CopyData_PC(const GfxImage *image, int format, unsigned int mipLevel, const unsigned char *src);
+void Image_TrackTexture(GfxImage *image, unsigned int imageFlags, int format, int width, int height, int depth);
+void Image_Setup(GfxImage *image, int width, int height, int depth, unsigned int imageFlags, int format,
+	const char *name);
+void Image_SetupRenderTarget(GfxImage *image, unsigned short width, unsigned short height, int format,
+	const char *name);
+extern GfxImage data_14442F130[16];         // the renderer's own images, by ImageProgType
+extern const char *const data_14055FB00[16];  // and their names ("$shadowmap_large" ...)
+GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic);

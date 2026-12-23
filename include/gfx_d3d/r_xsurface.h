@@ -23,3 +23,5 @@ static_assert(__builtin_offsetof(XSurface, zoneHandle) == 6, "XSurface::zoneHand
 static_assert(__builtin_offsetof(XSurface, verts0) == 0x28, "XSurface::verts0 (Store)");
 
 unsigned int XSurfaceGetVert0Size(const XSurface *surf);
+unsigned int XSurfaceGetNumTris(const XSurface *surf);
+unsigned int XSurfaceGetNumVerts(const XSurface *surf);
