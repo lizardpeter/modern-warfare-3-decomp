@@ -76,7 +76,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
 
 ## The work, in stages
 
-1. **Reconstruct the back end and verify it against the original**, still on D3D9: the 87 device-calling
+1. **Reconstruct the back end and verify it against the original**, still on D3D9: the 84 device-calling
    functions, the other ~75 that hold D3D9 objects, and the structures they share (the command buffer state with its
    device at +0x110, images, vertex declarations, techniques and their shaders, the state cache). Roughly 250-350
    functions with their callers' interfaces, tested differentially like everything else.
@@ -85,42 +85,28 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    harness stubs (`Machine.com_stubs`); every call is logged with its arguments into compared memory, so a
    reconstruction matches only when it makes the same device calls, in the same order, with the same values (for the
    shader constant setters, the registers' contents; for DrawPrimitiveUP, the vertices; for viewports and rectangles,
-   their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed). Done
-   so far: in `src/gfx_d3d/r_state.cpp`, the material state path (`sub_140200340`, `R_ChangeState_0`,
-   `R_ChangeState_1`, `R_HW_SetBlend`, `R_ForceSetPolygonOffset`, both stencil op setters), creating the shaders
-   (`Load_CreateMaterialPixelShader`, `Load_CreateMaterialVertexShader` and their per-asset forms, in
-   `src/gfx_d3d/r_material.cpp`), textures (`Image_Create1DTexture_PC`, `Image_Create2DTexture_PC`,
-   `Image_CreateCubeTexture_PC` and the zone loader's `Load_Texture`, in `src/gfx_d3d/r_image.cpp`), vertex
-   declarations (`Load_BuildVertexDecl`, `sub_140202610`, in `src/gfx_d3d/r_state_vertex.cpp`; the exe's
-   `s_streamSourceInfo` has every vertex layout, for Vulkan's vertex input state) and fullscreen render targets
-   (`R_InitFullscreenRenderTargetImage`, in `src/gfx_d3d/r_rendertarget.cpp`), the frame's begin and end
-   (`RB_BeginFrame`, `sub_1401DE540`), the saved screen copy and the gamma ramp (`RB_SaveScreenCmd`,
-   `RB_SetGammaRamp`), in `src/gfx_d3d/rb_backend.cpp`, the skinned model draw (`R_DrawXModelSkinnedModelSurf`, in
-   `src/gfx_d3d/r_draw_xmodel.cpp`), the state reset (`R_InitCmdBufState`) and shader unbinding (`sub_1401B8160`,
-   `sub_1401B8190`, `sub_1401B81C0`), buffer creation (`R_AllocDynamicVertexBuffer`, `R_AllocStaticVertexBuffer`,
-   `sub_1401C1FE0`, `R_InitDynamicVertexBufferState` and the per-frame buffers' `R_CreateDynamicBuffers`, in
-   `src/gfx_d3d/r_buffers.cpp`), the dynamic index and vertex buffers (`R_SetIndexData`, `R_SetVertexData`,
-   `R_LockIndexBuffer` and `R_UnlockIndexBuffer`, against fake buffers whose locked memory is compared; other device
-   objects, such as queries, textures and surfaces, are generic fakes whose method calls are logged), render target
-   switching and copying (`R_SetRenderTarget`, `sub_1401B0120`, `Image_GetSurface`), the occlusion queries' creation
-   (`sub_1401B7110`), the viewport (`R_SetViewport`, `R_GetViewport`, `R_UpdateViewport`, and `sub_1401FF360`, the
-   viewport update with the PC's `r_scaleViewport`), the depth range, scissor, stream and draw helpers
-   (`R_SetStreamSource`, `sub_140200760` for dynamic meshes, `R_ChangeDepthRange`, `R_HW_SetScissor`,
-   `R_HW_EnableScissor`, `R_HW_EnableScissor2D`, `R_HW_DisableScissor`, `R_DrawIndexedPrimitive`,
-   `R_ClearAllStreamSources`, `R_DisableSampler`, the PC's fixed render states `sub_140200660`) and the samplers
-   (`R_SetSampler`, `R_SetSamplerState`, `R_HW_SetSamplerState`, `R_HW_ForceSamplerState`); in
-   `src/gfx_d3d/r_shade.cpp`, `R_SetPixelShader`, `R_SetVertexShader`, the PC's shader warm-up (`sub_1401BC4A0`,
-   which draws a dummy triangle per pass and vertex declaration so the driver builds everything up front: Vulkan's
-   pipeline cache will warm from the same list) the shader arguments (`R_SetPassPixelShaderStableArguments`,
-   `R_SetupPassCriticalPixelShaderArgs`, `R_SetPassVertexShaderStableArguments`, `R_SetupPassPerPrimArgs`,
-   `R_SetPassShaderObjectArguments`, `R_SetVertexShaderConstantFromCode`, `R_SetPassShaderStableArguments`,
-   `R_SetSamplerFromMaterial`; `R_GetCodeMatrix`, `R_UploadWaterTexture` and `R_OverrideGrayscaleImage` are still
-   fakes) the pass setup (`R_SetupPass`, `R_UpdateVertexDecl`, `R_SetupPassPerObjectArgs`) and the 2D batch draw that
-   runs all of it (`RB_EndTessSurface`); in `src/gfx_d3d/r_draw_bsp.cpp`, the world's vertex streams
-   (`R_SetStreamsForBspSurface`); in `src/gfx_d3d/r_draw_staticmodel.cpp`, the static model draws (`sub_1401D5190`,
-   `sub_1401D5BC0`, and `sub_1401D5E90` from the static model cache) and a static model surface's buffers
-   (`sub_1401D6FE0`, with the PC's per-zone vertex and index buffers from `src/database/db_registry.cpp`): 68
-   functions, 155 of the 214 call sites (`tools/renderer/d3d9_calls.py --progress`).
+   their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed).
+
+   **All 84 device-calling functions are rebuilt and match**: 214 of the 214 call sites
+   (`tools/renderer/d3d9_calls.py --progress`; `records/functions.tsv` has each one). By file, under `src/gfx_d3d/`:
+
+   | File | What it holds |
+   | --- | --- |
+   | `r_state.cpp` | Material state, samplers, viewport, scissor, render targets, streams, the dynamic buffers, the code matrices |
+   | `r_shade.cpp` | Shaders, their arguments and constants, pass setup, the 2D batch draw, the shader warm-up (a list Vulkan's pipeline cache can warm from) |
+   | `r_draw_bsp.cpp`, `rb_tess.cpp` | World surfaces, spark and particle cloud draws |
+   | `r_draw_staticmodel.cpp`, `r_draw_xmodel.cpp` | Static and skinned model draws |
+   | `r_draw_sunshadow.cpp`, `rb_spotshadow.cpp` | The shadow map passes |
+   | `rb_backend.cpp` | The render thread's frame, 2D commands, saved screens, raw pictures, gamma |
+   | `r_init.cpp`, `r_buffers.cpp`, `r_rendertarget.cpp` | What a new or reset device needs: buffers, queries, render targets |
+   | `r_image.cpp`, `r_model_lighting.cpp`, `r_material.cpp`, `r_state_vertex.cpp` | Textures and their uploads, the model lighting volume, shader creation, vertex layouts |
+   | `rb_query.cpp`, `rb_sky.cpp` | Occlusion queries and the sun's sample count |
+   | `r_video_convert.cpp` | The back buffer converted to YUV on the GPU and read back |
+
+   Left in this stage: the functions that only hold D3D9 objects or call their methods (`RB_SwapBuffers`,
+   `R_CheckLostDevice`, `R_InitRenderTargets`, `R_InitRenderBuffers`, the draw list walk `R_DrawSurfs_Unsorted`, the
+   view drawing under `RB_Draw3DInternal`), which the tests above replace with logging fakes. A match here means the
+   same device calls with the same values; none of it has run on a real GPU yet.
 2. **The shader converter**, independent of stage 1: it needs only the fast files.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and

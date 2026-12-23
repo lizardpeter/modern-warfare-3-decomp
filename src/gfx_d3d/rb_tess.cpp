@@ -41,7 +41,7 @@ void R_TessSparkSurfList(const GfxDrawListArgs *args, GfxSparkSurfIter *iter)
 	do
 	{
 		const FxSparkMeshData *sparkData = &data->sparkData[sparkSurf.sparkDataIndex];
-		R_SetIndexBuffer(&state->prim, data_14418F180);
+		R_SetIndexBuffer(&state->prim, particleCloudSparkIndexBuffer);
 		unsigned int vertSize = data->mesh[4].vertSize;
 		R_SetStreamSourceInline(&state->prim, data->mesh[4].vbBuffer, sparkData->baseVertex * vertSize, vertSize);
 		R_SetParticleCloudConstants(source, &sparkData->cloud, 0);
@@ -82,15 +82,15 @@ void R_TessParticleCloudList(const GfxDrawListArgs *args, GfxCloudSurfIter *iter
 	int triCount;
 	if (cloud->flags & 4)
 	{
-		R_SetIndexBuffer(&state->prim, data_14418F180);
-		R_SetStreamSource(&state->prim, data_14418F178, 0, 0x14);
+		R_SetIndexBuffer(&state->prim, particleCloudSparkIndexBuffer);
+		R_SetStreamSource(&state->prim, particleCloudSparkVertexBuffer, 0, 0x14);
 		vertexCount = 8;
 		triCount = 6;
 	}
 	else
 	{
-		R_SetIndexBuffer(&state->prim, data_14418F170);
-		R_SetStreamSource(&state->prim, data_14418F168, 0, 0x14);
+		R_SetIndexBuffer(&state->prim, particleCloudIndexBuffer);
+		R_SetStreamSource(&state->prim, particleCloudVertexBuffer, 0, 0x14);
 		vertexCount = 4;
 		triCount = 2;
 	}

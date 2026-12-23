@@ -41,6 +41,6 @@ void Image_Setup(GfxImage *image, int width, int height, int depth, unsigned int
 	const char *name);
 void Image_SetupRenderTarget(GfxImage *image, unsigned short width, unsigned short height, int format,
 	const char *name);
-extern GfxImage data_14442F130[16];         // the renderer's own images, by ImageProgType
-extern const char *const data_14055FB00[16];  // and their names ("$shadowmap_large" ...)
+extern GfxImage g_imageProgs[16];  // the images the renderer makes itself, by ImageProgType
+extern const char *const g_imageProgNames[16];  // "$shadowmap_large" ...
 GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic);

@@ -618,17 +618,42 @@ void RB_EndTessSurface();
 IDirect3DSurface9 *Image_GetSurface(const GfxImage *image);
 void sub_1401B0120(GfxCmdBufContext context, const GfxImage *image);
 
-// The occlusion queries (16 pairs, 0x38 bytes apart, from 1441905C0), as far as read.
-struct GfxOcclusionQueries
+// The occlusion queries (the reference's occlusionQueryArray): 16 slots, each a pair of queries.
+struct OcclusionQuery
 {
+	bool enabled;
+	bool error;
+	bool unknown2;  // RB_AllocOcclusionQuery's third argument
+	bool isValidPos;
+	float position[3];
+	float depthBias;
+	int hitNum;
+	int localClientNum;
+	float lastVisibility;
 	bool issued[2];
-	char unknown2[8 - 2];
 	IDirect3DQuery9 *query[2];
-	char unknown18[0x38 - 0x18];
 };
-static_assert(sizeof(GfxOcclusionQueries) == 0x38, "occlusion query pair (Store)");
-extern GfxOcclusionQueries data_1441905C0[16];
+static_assert(__builtin_offsetof(OcclusionQuery, localClientNum) == 0x18, "OcclusionQuery::localClientNum (Store)");
+static_assert(__builtin_offsetof(OcclusionQuery, issued) == 0x20, "OcclusionQuery::issued (Store)");
+static_assert(__builtin_offsetof(OcclusionQuery, query) == 0x28, "OcclusionQuery::query (Store)");
+static_assert(sizeof(OcclusionQuery) == 0x38, "OcclusionQuery (Store)");
+extern OcclusionQuery occlusionQueryArray[16];
+extern bool s_occlusionQueriesInited;
 void Sys_EnterCriticalSection(int critSect);
 void Sys_LeaveCriticalSection(int critSect);
 void sub_1401B7110();
+void RB_InitOcclusionQueries();
+unsigned short RB_AllocOcclusionQuery(int localClientNum, const float *position, bool arg2, float depthBias);
+void R_WarnOncePerFrame(int warnType, ...);
+
+// The sun sprite's occlusion query, one per client view.
+struct GfxSunQuery
+{
+	unsigned short occlusionQuery;
+	char unknown2[0x1C - 2];
+};
+static_assert(sizeof(GfxSunQuery) == 0x1C, "sun query (Store)");
+extern GfxSunQuery data_144190968[];
+extern unsigned int data_14442F468;  // gfxCfg.maxClientRenderViews
+void RB_AllocSunSpriteQueries();
 void sub_140200340(IDirect3DDevice9 *device, const unsigned int *stateBits);

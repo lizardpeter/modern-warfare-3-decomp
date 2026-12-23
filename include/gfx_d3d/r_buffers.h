@@ -17,3 +17,14 @@ struct GfxDynamicBuffer;
 void R_InitDynamicVertexBufferState(GfxDynamicBuffer *vb, int bytes);
 void R_InitTempSkinBuf();
 void R_CreateDynamicBuffers();
+
+// The particle clouds' geometry (g_drawConsts in the reference).
+extern IDirect3DVertexBuffer9 *particleCloudVertexBuffer;
+extern IDirect3DIndexBuffer9 *particleCloudIndexBuffer;
+extern IDirect3DVertexBuffer9 *particleCloudSparkVertexBuffer;
+extern IDirect3DIndexBuffer9 *particleCloudSparkIndexBuffer;
+int sub_1401C2BA0(const void *a, const void *b);
+void R_CreateParticleCloudBuffer();
+void sub_140203630(int arg);
+void sub_140202C50();
+extern IDirect3DVertexBuffer9 *data_14419D0F0;  // the static model cache's vertices

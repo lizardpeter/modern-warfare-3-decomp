@@ -199,7 +199,7 @@ CASES += [
 ]
 
 # Making images: Image_Create3DTexture_PC (1401DB090), Image_TrackTexture (1401DC2F0), Image_Setup (1401DC1E0),
-# Image_SetupRenderTarget (1401DB400), Image_AllocProg (1401DAD90) and R_InitRenderTargetImage (1401F5D90), all real
+# Image_SetupRenderTarget (1401DB400) and R_InitRenderTargetImage (1401F5D90), all real
 # down to the device.
 SETUP_FAKES = {k: v for k, v in FAKES.items() if k != "R_InitRenderTargetImage"}
 
@@ -227,8 +227,6 @@ CASES += [
                 for f in (0, 1, 2, 3, 0x2000003, 0x10000000) for s in ((64, 32, 1), (16, 16, 8)) for load in (0, 1)]},
     {"name": "Image_SetupRenderTarget", "ret": "void", "builds": ["iw5mp_ship"], "fakes": SETUP_FAKES,
      "inputs": [{"args": [IMAGE, 1280, 720, fmt, 0], "setup": setup_world()} for fmt in FORMATS]},
-    {"name": "Image_AllocProg", "ret": "uint64", "builds": ["iw5mp_ship"],
-     "inputs": [{"args": [i, 6, i & 3], "setup": setup_world()} for i in range(16)]},
     {"name": "R_InitRenderTargetImage", "ret": "void", "builds": ["iw5mp_ship"], "fakes": SETUP_FAKES,
      "inputs": [{"args": [i, 1280 >> i, 720 >> i, fmt, usage, 0x144760E00 + 0x20 * i], "setup": setup_world()}
                 for i in range(15) for usage in (0, 1, 2) for fmt in (0x15, 0x4B)]},

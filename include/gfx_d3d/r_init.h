@@ -87,6 +87,23 @@ int R_CompareDisplayModes(const void *a, const void *b);
 int R_CompareRefreshRates(const void *a, const void *b);
 void R_EnumDisplayModes(unsigned int adapterIndex);
 
+// Everything that lives in the default pool, made again after a device reset.
+struct GfxImage;
+struct IDirect3DQuery9;
+extern bool g_allocateMinimalResources;
+extern bool data_14442F439;                 // the device can do screen-space ambient occlusion
+extern GfxImage *data_1441909F0;            // $random_rotations
+extern int data_144435BF8;
+extern bool data_144435C50;
+extern IDirect3DQuery9 *data_144435C48;     // an event query
+extern IDirect3DQuery9 *data_144435AF8[32]; // event queries
+extern IDirect3DQuery9 *data_14442F440;     // gfxAssets.pixelCountQuery
+void R_InitRenderTargets();
+void R_InitRenderBuffers();
+void sub_1401B9370(GfxImage *image);
+void sub_1401B9600();
+bool R_CreateForInitOrReset();
+
 // Shows the DirectX failure message box and exits (Store 14033ABE0). It takes nothing, as IW4's; some callers leave
 // the HRESULT or a formatted failure message in the first argument register, and their reconstructions pass it.
 void Sys_DirectXFatalError(unsigned long long ignored = 0);

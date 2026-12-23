@@ -12,7 +12,7 @@
 // the first occlusion query: the scale for the sun's visible samples. 0 without the query, 256 if it fails.
 unsigned int RB_CalcSunSpriteSamples()
 {
-	IDirect3DQuery9 *query = data_1441905C0[0].query[0];
+	IDirect3DQuery9 *query = occlusionQueryArray[0].query[0];
 	if (!query)
 		return 0;
 	if (data_14418F0CC)

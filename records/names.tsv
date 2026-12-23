@@ -658,7 +658,6 @@ iw5mp_ship	1401FBB80	function	sub_1401FBB80		gfx_d3d/rb_backend.cpp	semantic	cal
 iw5mp_ship	1401DB2C0	function	Image_GetSurface		gfx_d3d/r_image.cpp	semantic	(image) -> surface: texture->GetSurfaceLevel(0) (slot 18): IW4 PC's Image_GetSurface	0.8
 iw5mp_ship	1401B0120	function	sub_1401B0120		gfx_d3d/r_state.cpp	semantic	(context, image): StretchRect(gfxRenderTargets[state+0xBD8].color, null, Image_GetSurface(image), null, LINEAR), then the surface's Release; 3 callers	0.8
 iw5mp_ship	1401B7110	function	sub_1401B7110		gfx_d3d/r_state.cpp	semantic	(): inside critical section 0x26, CreateQuery(OCCLUSION) for 16 pairs at 1441905C8 + 0x38 i (null on failure), their flags at 1441905C0 cleared	0.8
-iw5mp_ship	1441905C0	data	data_1441905C0		gfx_d3d/r_state.cpp	semantic	16 occlusion query pairs, 0x38 bytes each: two issued flags, then two IDirect3DQuery9 pointers at +8	0.75
 iw5mp_ship	14031D880	function	Sys_EnterCriticalSection		win32/win_threads.cpp	semantic	(critSect): tail call of EnterCriticalSection on the CRITICAL_SECTION at 148A37E50 + 0x28 critSect: the engine's Sys_EnterCriticalSection	0.9
 iw5mp_ship	14031D8E0	function	Sys_LeaveCriticalSection		win32/win_threads.cpp	semantic	(critSect): tail call of LeaveCriticalSection on the CRITICAL_SECTION at 148A37E50 + 0x28 critSect: the engine's Sys_LeaveCriticalSection	0.9
 iw5mp_ship	1401E6210	function	Load_CreateMaterialPixelShader		gfx_d3d/r_material.cpp	semantic	(loadDef, shader): when loadDef has a program, r_loadForRenderer is on and loadDef+0xA is r_rendererInUse, CreatePixelShader(program, shader+8) at a raised thread priority, timed (Sleep(1) past 10 ms); else shader+8 = 0. Called by the zone loader (1400FB27B): the reference's Load_CreateMaterialPixelShader (r_material.cpp:348), the PC version	0.9
@@ -727,8 +726,6 @@ iw5mp_ship	1401DC2F0	function	Image_TrackTexture		gfx_d3d/r_image.cpp	semantic	(
 iw5mp_ship	1401DC1E0	function	Image_Setup		gfx_d3d/r_image.cpp	semantic	(image, width, height, depth, imageFlags, format, name): sizes, texture by its type flags, Image_TrackTexture: IW4 PC's Image_Setup	0.85
 iw5mp_ship	1401DB400	function	Image_SetupRenderTarget		gfx_d3d/r_image.cpp	semantic	(image, width, height, format, name): Image_Setup with the render target flags: IW4 PC's Image_SetupRenderTarget	0.85
 iw5mp_ship	1401DAD90	function	Image_AllocProg		gfx_d3d/r_image.cpp	semantic	(imageProgType, category, semantic) -> image from the program image table with its name: the reference's Image_AllocProg	0.9
-iw5mp_ship	14442F130	data	data_14442F130		gfx_d3d/r_image.cpp	semantic	g_imageProgs: the renderer's own images Image_AllocProg hands out (0x28 bytes each)	0.85
-iw5mp_ship	14055FB00	data	data_14055FB00		gfx_d3d/r_image.cpp	semantic	g_imageProgNames: "$shadowmap_large" ... "$ssao_float_z"	0.9
 iw5mp_ship	14055FBA0	data	data_14055FBA0		gfx_d3d/r_rendertarget.cpp	semantic	the render targets' names, "R_RENDERTARGET_SAVED_SCREEN" ... "R_RENDERTARGET_SSAO_FLOAT_Z"	0.9
 iw5mp_ship	1401FF010	function	sub_1401FF010		gfx_d3d/r_state.cpp	semantic	(source): the projection matrix with the depth hack near clip and its version: what the reference does inline in R_DeriveCodeMatrix (r_state.cpp:604, case 4), as a function of its own	0.95
 iw5mp_ship	1401D6120	function	R_DrawSunShadowMapCallback		gfx_d3d/r_draw_sunshadow.cpp	semantic	(userData, context): passed to R_DrawCall (1401FF280) by 1401D6020 with the partition index, partition, draw list, sunShadowResolution and render target the reference's R_DrawSunShadowMap passes; sets the target, clears for partition 0, scissor, sm_sunPolygonOffset bias, draws, disables the scissor	0.9
@@ -793,7 +790,53 @@ iw5mp_ship	14010C540	function	DB_GetMaterialAtIndex		database/db_registry.cpp	se
 iw5mp_ship	1414D5308	data	data_1414D5308		database/db_registry.cpp	semantic	the material pool's entries (0x80 bytes each), as DB_GetMaterialAtIndex indexes them	0.85
 iw5mp_ship	14442F500	data	data_14442F500		gfx_d3d/r_init.cpp	semantic	rgp.sortedMaterials: 16-bit material pool indexes by sorted index	0.9
 iw5mp_ship	14418F140	data	data_14418F140		gfx_d3d/rb_tess.cpp	semantic	g_drawConsts.identityPlacement, 0x20 bytes before scaleViewport (14418F160) as in the reference	0.9
-iw5mp_ship	14418F168	data	data_14418F168		gfx_d3d/rb_tess.cpp	semantic	g_drawConsts.particleCloudVertexBuffer: R_TessParticleCloudList's stream 0, stride 0x14	0.9
-iw5mp_ship	14418F170	data	data_14418F170		gfx_d3d/rb_tess.cpp	semantic	g_drawConsts.particleCloudIndexBuffer: R_TessParticleCloudList's indices	0.9
-iw5mp_ship	14418F178	data	data_14418F178		gfx_d3d/rb_tess.cpp	semantic	g_drawConsts.particleCloudSparkVertexBuffer: the spark cloud's stream 0	0.9
-iw5mp_ship	14418F180	data	data_14418F180		gfx_d3d/rb_tess.cpp	semantic	g_drawConsts.particleCloudSparkIndexBuffer: the spark cloud's and R_TessSparkSurfList's indices	0.9
+iw5mp_ship	1401DE770	function	R_CreateForInitOrReset		gfx_d3d/r_init.cpp	semantic	(): R_InitRenderTargets, RB_InitOcclusionQueries, unless g_allocateMinimalResources R_InitRenderBuffers and R_InitModelLightingImage, R_CreateDynamicBuffers, R_CreateParticleCloudBuffer, then the queries and gfxAssets.pixelCountQuery: the reference's R_CreateForInitOrReset (8274A548) call for call, with the PC's event queries; its callers show the DirectX failure box on false	0.95
+iw5mp_ship	1401F5E40	function	R_InitRenderTargets		gfx_d3d/r_rendertarget.cpp	semantic	first call of R_CreateForInitOrReset (through the thunk 1401F5E30): GetSwapChain, GetBackBuffer into gfxRenderTargets[1], the scene depth-stencil, then each target through R_InitFullscreenRenderTargetImage	0.95
+iw5mp_ship	1401F4A20	function	R_InitRenderBuffers		gfx_d3d/r_rendercmds.cpp	semantic	third call of R_CreateForInitOrReset, only without g_allocateMinimalResources, as the reference's R_InitRenderBuffers; allocates the two frames' code mesh, mark and glass buffers	0.85
+iw5mp_ship	14442F40C	data	g_allocateMinimalResources		gfx_d3d/r_init.cpp	semantic	skips the same calls of R_CreateForInitOrReset as the reference's g_allocateMinimalResources, and R_InitRenderTargets' scene targets	0.9
+iw5mp_ship	14442F439	data	data_14442F439		gfx_d3d/r_init.cpp	semantic	r_supportsSSAO's value and whether sub_1401B9600 makes the random rotations image	0.85
+iw5mp_ship	1441909F0	data	data_1441909F0		gfx_d3d/r_init.cpp	semantic	image program 12, $random_rotations, set up as "<random rotations>"	0.9
+iw5mp_ship	1401B9370	function	sub_1401B9370		gfx_d3d/r_init.cpp	semantic	(image): locks the 4 x 4 image and fills it with 16 cos/sin pairs as half floats	0.8
+iw5mp_ship	1401B9600	function	sub_1401B9600		gfx_d3d/r_init.cpp	semantic	(): with 14442F439 the "<random rotations>" image; registers r_supportsSSAO	0.85
+iw5mp_ship	144435BF8	data	data_144435BF8		gfx_d3d/r_init.cpp	semantic	cleared by R_CreateForInitOrReset before the event queries are made	0.6
+iw5mp_ship	144435C50	data	data_144435C50		gfx_d3d/r_init.cpp	semantic	cleared by R_CreateForInitOrReset before the event queries are made	0.6
+iw5mp_ship	144435C48	data	data_144435C48		gfx_d3d/r_init.cpp	semantic	an event query (D3DQUERYTYPE_EVENT) R_CreateForInitOrReset makes and 1401DF7xx releases	0.85
+iw5mp_ship	144435AF8	data	data_144435AF8		gfx_d3d/r_init.cpp	semantic	32 event queries R_CreateForInitOrReset makes	0.85
+iw5mp_ship	14442F440	data	data_14442F440		gfx_d3d/r_init.cpp	semantic	gfxAssets.pixelCountQuery: the occlusion query R_CreateForInitOrReset makes last (null on failure), as the reference	0.9
+iw5mp_ship	1401B7720	function	RB_InitOcclusionQueries		gfx_d3d/rb_query.cpp	semantic	inside critical section 0x26, once: clears the 16 slots with localClientNum -1 and sets the inited flag, as the reference (827A9810)	0.95
+iw5mp_ship	1401B71C0	function	RB_AllocOcclusionQuery		gfx_d3d/rb_query.cpp	semantic	(localClientNum, position, bool, depthBias): the first free slot of 16, or R_WarnOncePerFrame and 0xFFFF, as the reference (827A9988)	0.95
+iw5mp_ship	1441905A0	data	occlusionQueryArray		gfx_d3d/rb_query.cpp	semantic	RB_AllocOcclusionQuery's 16 slots of 0x38 bytes; the pairs sub_1401B7110 fills are at +0x20 (flags) and +0x28	0.95
+iw5mp_ship	144190924	data	s_occlusionQueriesInited		gfx_d3d/rb_query.cpp	semantic	RB_InitOcclusionQueries runs once by it	0.95
+iw5mp_ship	140209040	function	R_WarnOncePerFrame		gfx_d3d/r_warn.cpp	semantic	(warnType, ...): RB_AllocOcclusionQuery calls it with 0x3F and 16 when no slot is free, where the reference calls R_WarnOncePerFrame(R_WARN_MAX_OCCLUSION_QUERIES); keeps a per-frame count from the renderer's frame number	0.9
+iw5mp_ship	1401B84E0	function	RB_AllocSunSpriteQueries		gfx_d3d/rb_sky.cpp	semantic	RB_AllocOcclusionQuery(i, null, false, 0) for each client view into 144190968 + 0x1C i, as the reference (827AC020)	0.95
+iw5mp_ship	144190968	data	data_144190968		gfx_d3d/rb_sky.cpp	semantic	the sun sprite queries, 0x1C bytes per client view, the query's index first	0.85
+iw5mp_ship	14442F468	data	data_14442F468		gfx_d3d/r_init.cpp	semantic	gfxCfg.maxClientRenderViews: RB_AllocSunSpriteQueries' count, as the reference	0.9
+iw5mp_ship	14442F130	data	g_imageProgs		gfx_d3d/r_image.cpp	semantic	Image_AllocProg's images	0.9
+iw5mp_ship	14055FB00	data	g_imageProgNames		gfx_d3d/r_image.cpp	semantic	Image_AllocProg's 16 names, $shadowmap_large to $ssao_float_z	0.9
+iw5mp_ship	1401E9E40	function	R_InitModelLightingImage		gfx_d3d/r_model_lighting.cpp	semantic	fourth call of R_CreateForInitOrReset, as the reference's R_InitModelLightingImage (8275B930): image program 10, $model_lighting, 256 x 144440690 x 4, and with r_altModelLightingUpdate a system memory one	0.95
+iw5mp_ship	144440690	data	data_144440690		gfx_d3d/r_model_lighting.cpp	semantic	modelLightGlob.imageHeight: the model lighting image's height	0.85
+iw5mp_ship	144440698	data	data_144440698		gfx_d3d/r_model_lighting.cpp	semantic	modelLightGlob.image: image program 10	0.85
+iw5mp_ship	1444406A0	data	data_1444406A0		gfx_d3d/r_model_lighting.cpp	semantic	image program 11 ($model_lighting1), the system memory copy r_altModelLightingUpdate writes; null without	0.85
+iw5mp_ship	1444406A8	data	data_1444406A8		gfx_d3d/r_model_lighting.cpp	semantic	set to image program 10 by R_InitModelLightingImage	0.7
+iw5mp_ship	144440728	data	data_144440728		gfx_d3d/r_model_lighting.cpp	semantic	the D3DLOCKED_BOX RB_PatchModelLighting locks the image into	0.9
+iw5mp_ship	144436490	data	data_144436490		gfx_d3d/r_model_lighting.cpp	semantic	64 byte offsets of a 4 x 4 x 4 box's texels under the lock's pitches	0.9
+iw5mp_ship	1441904C8	data	data_1441904C8		gfx_d3d/r_model_lighting.cpp	semantic	the model lighting lock's row pitch, read by the light grid's colour writer 1401B4C00	0.85
+iw5mp_ship	1441904CC	data	data_1441904CC		gfx_d3d/r_model_lighting.cpp	semantic	slice pitch - 3 * row pitch, set beside 1441904C8	0.85
+iw5mp_ship	1401B54D0	function	sub_1401B54D0		gfx_d3d/r_model_lighting.cpp	semantic	(rowPitch, slicePitch): stores 1441904C8 and 1441904CC	0.85
+iw5mp_ship	1401B2930	function	sub_1401B2930		gfx_d3d/r_model_lighting.cpp	semantic	(patch, texels): blends a lighting patch's light grid colours and writes its box (1401B4C00)	0.75
+iw5mp_ship	1401E8E20	function	RB_PatchModelLighting		gfx_d3d/r_model_lighting.cpp	semantic	(patchList, patchCount), called with the back end data's +0x13AD10 and +0x41938: LockBox on the model lighting volume, a 4 x 4 x 4 box per 0x50-byte patch, UnlockBox, UpdateTexture for the system memory copy: IW4 PC's RB_PatchModelLighting	0.9
+iw5mp_ship	1401C22D0	function	R_CreateParticleCloudBuffer		gfx_d3d/r_buffers.cpp	semantic	called where R_CreateForInitOrReset calls the reference's R_CreateParticleCloudBuffer (8271E520): the same 0x14000, 0x3000, 0x9000 and 0x28000 byte buffers, grid, rand() use, texture coordinates and indices	0.97
+iw5mp_ship	1401C2BA0	function	sub_1401C2BA0		gfx_d3d/r_buffers.cpp	semantic	qsort's comparison in R_CreateParticleCloudBuffer: by squared length of the first three floats	0.9
+iw5mp_ship	14418F168	data	particleCloudVertexBuffer		gfx_d3d/r_buffers.cpp	semantic	R_CreateParticleCloudBuffer's 0x14000-byte vertex buffer, the reference's g_drawConsts.particleCloudVertexBuffer	0.95
+iw5mp_ship	14418F170	data	particleCloudIndexBuffer		gfx_d3d/r_buffers.cpp	semantic	its 0x3000-byte index buffer, g_drawConsts.particleCloudIndexBuffer	0.95
+iw5mp_ship	14418F178	data	particleCloudSparkVertexBuffer		gfx_d3d/r_buffers.cpp	semantic	its 0x28000-byte vertex buffer, g_drawConsts.particleCloudSparkVertexBuffer	0.95
+iw5mp_ship	14418F180	data	particleCloudSparkIndexBuffer		gfx_d3d/r_buffers.cpp	semantic	its 0x9000-byte index buffer, g_drawConsts.particleCloudSparkIndexBuffer	0.95
+iw5mp_ship	140202C50	function	sub_140202C50		gfx_d3d/r_buffers.cpp	semantic	(): the 12 MB dynamic "Static Model Cache Verts" buffer at 14419D0F0, then 140203630(0)	0.85
+iw5mp_ship	140203630	function	sub_140203630		gfx_d3d/r_buffers.cpp	semantic	(arg): empties the static model cache's lists and lookup tables	0.7
+iw5mp_ship	1401ADBA0	function	RB_StretchRawCmd		gfx_d3d/rb_backend.cpp	semantic	in the render command table (140486358); the reference's GfxCmdStretchRaw {x, y, w, h, cols, rows, data} drawn through a temporary surface and StretchRect, which the reference asserts it doesn't do ("no RB_StretchRaw on xenon")	0.95
+iw5mp_ship	14043AD7C	function	operator new	??2@YAPEAX_K@Z	_external/crt	semantic	a jump to 14043AD40: malloc in a loop with _callnewh, then bad_alloc or bad_array_new_length: the CRT's operator new	0.95
+iw5mp_ship	1448D0E40	data	data_1448D0E40		gfx_d3d/r_video_convert.cpp	semantic	the video conversion's state: inited, size, three planes, three textures, shaders, vertex buffer and declaration (sub_14021C3D0 makes them, 14021C6D0 releases them)	0.85
+iw5mp_ship	14049DE30	data	data_14049DE30		gfx_d3d/r_video_convert.cpp	semantic	vs_3_0 bytecode passed to CreateVertexShader	0.95
+iw5mp_ship	14049DEE0	data	data_14049DEE0		gfx_d3d/r_video_convert.cpp	semantic	ps_3_0 bytecode passed to CreatePixelShader; constants 65.48, 128.55, 24.97, 16 (BT.601 Y)	0.95
+iw5mp_ship	14021C3D0	function	sub_14021C3D0		gfx_d3d/r_video_convert.cpp	semantic	(): makes the video conversion's planes, textures, quad, declaration and shaders; called by 14021C3B0(width, height) once	0.8
+iw5mp_ship	14021BF30	function	sub_14021BF30		gfx_d3d/r_video_convert.cpp	semantic	(): the back buffer through the YUV shader, read back into the three planes; 140217F30 then sets the video thread's event	0.8

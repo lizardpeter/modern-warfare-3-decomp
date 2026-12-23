@@ -3,6 +3,9 @@
 #include <windows.h>
 
 #include "gfx_d3d/r_init.h"
+#include "gfx_d3d/r_image.h"
+#include "gfx_d3d/r_model_lighting.h"
+#include "gfx_d3d/r_state.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +13,9 @@
 #include "qcommon/dvar.h"
 
 const char *va(const char *format, ...);
+void R_CreateDynamicBuffers();
+void R_CreateParticleCloudBuffer();
+void sub_140202C50();
 
 // One millisecond in time-stamp counter ticks from now: the deadline R_SyncGpu hands a work callback.
 static inline unsigned long long R_TscDeadline()
@@ -240,4 +246,60 @@ void R_RenderCompleted()
 {
 	g_renderCompleteTime = Sys_Milliseconds();
 	g_beginSmpFrameTimeValid = 1;
+}
+
+// Store 1401B9600  gfx_d3d (PC only)
+// The ambient occlusion's 4 x 4 texture of random rotations, when the device can do it, and the dvar that says so.
+void sub_1401B9600()
+{
+	bool supported = data_14442F439;
+	if (supported)
+	{
+		data_1441909F0 = Image_AllocProg(12, 4, 1);  // $random_rotations
+		Image_Setup(data_1441909F0, 4, 4, 1, 2, 0x70, "<random rotations>");  // D3DFMT_G16R16F
+		sub_1401B9370(data_1441909F0);
+	}
+	Dvar_RegisterBool("r_supportsSSAO", supported, 0x2000, "True if the videocard supports features needed for SSAO");
+}
+
+// Store 1401DE770  gfx_d3d/r_init.cpp:1259 (the PC version)
+// Makes everything a new or reset device needs: render targets, the frame's buffers, the particle clouds, and the
+// queries (events for the GPU's progress, occlusion for the sun and the pixel count). False when an event query can't
+// be made.
+bool R_CreateForInitOrReset()
+{
+	R_InitRenderTargets();
+	RB_InitOcclusionQueries();
+	if (!g_allocateMinimalResources)
+	{
+		R_InitRenderBuffers();
+		R_InitModelLightingImage();
+		sub_140202C50();
+	}
+	R_CreateDynamicBuffers();
+	sub_1401B9600();
+	if (!g_allocateMinimalResources)
+		R_CreateParticleCloudBuffer();
+	data_144435BF8 = 0;
+	data_144435C50 = false;
+	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+	if (device->lpVtbl->CreateQuery(device, 8, &data_144435C48) < 0)  // D3DQUERYTYPE_EVENT
+		return false;
+	for (unsigned int i = 0; i < 32; ++i)
+	{
+		device = (IDirect3DDevice9 *)dx.device;
+		if (device->lpVtbl->CreateQuery(device, 8, &data_144435AF8[i]) < 0)
+			return false;
+	}
+	if (!g_allocateMinimalResources)
+	{
+		sub_1401B7110();
+		RB_AllocSunSpriteQueries();
+		IDirect3DQuery9 *query;
+		device = (IDirect3DDevice9 *)dx.device;
+		if (device->lpVtbl->CreateQuery(device, 9, &query) < 0)  // D3DQUERYTYPE_OCCLUSION
+			query = nullptr;
+		data_14442F440 = query;
+	}
+	return true;
 }

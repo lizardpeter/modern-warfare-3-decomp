@@ -2,6 +2,7 @@
 #pragma once
 
 #include "gfx_d3d/r_draw_bsp.h"
+#include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_state.h"
 
 // MaterialVertexDeclType, the PC's values, as far as used.
@@ -44,12 +45,8 @@ struct GfxCloudSurfIter
 	const GfxCloudSurf *end;
 };
 
-// The constants every draw list shares (g_drawConsts).
+// The constants every draw list shares (g_drawConsts; its particle cloud buffers are in r_buffers.h).
 extern const GfxScaledPlacement data_14418F140;    // identityPlacement
-extern IDirect3DVertexBuffer9 *data_14418F168;     // particleCloudVertexBuffer
-extern IDirect3DIndexBuffer9 *data_14418F170;      // particleCloudIndexBuffer
-extern IDirect3DVertexBuffer9 *data_14418F178;     // particleCloudSparkVertexBuffer
-extern IDirect3DIndexBuffer9 *data_14418F180;      // particleCloudSparkIndexBuffer
 
 struct GfxParticleCloud;
 void R_SetParticleCloudConstants(GfxCmdBufSourceState *source, const GfxParticleCloud *cloud, int index);

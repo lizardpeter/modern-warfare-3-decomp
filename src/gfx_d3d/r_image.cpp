@@ -126,6 +126,16 @@ void Image_CreateCubeTexture_PC(GfxImage *image, unsigned short edgeLen, int mip
 	Image_CreateCubeTexture(image, edgeLen, mipmapCount, format);
 }
 
+// Store 1401DAD90  gfx_d3d/r_image.cpp (IW4 PC's Image_AllocProg)
+GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic)
+{
+	GfxImage *image = &g_imageProgs[imageProgType];
+	image->name = g_imageProgNames[imageProgType];
+	image->category = category;
+	image->semantic = semantic;
+	return image;
+}
+
 static inline unsigned int R_AtLeast(unsigned int value, unsigned int least)
 {
 	return value > least ? value : least;
@@ -286,7 +296,7 @@ void Image_Upload2D_CopyDataBlock_PC(int width, int height, const unsigned char 
 
 // Store 1401DC600  gfx_d3d/r_image_load_common.cpp (IW4 PC: Image_Upload3D_CopyData_PC)
 // A volume's mip level, slice by slice. X8R8G8B8 slices are taken as 3 bytes a pixel though the rows copied are 4
-// (bugs.tsv B0035).
+// (bugs.tsv B0037).
 void Image_Upload3D_CopyData_PC(const GfxImage *image, int format, unsigned int mipLevel, const unsigned char *src)
 {
 	unsigned int shift = mipLevel & 0x1F;
@@ -448,15 +458,4 @@ void Image_Setup(GfxImage *image, int width, int height, int depth, unsigned int
 void Image_SetupRenderTarget(GfxImage *image, unsigned short width, unsigned short height, int format, const char *name)
 {
 	Image_Setup(image, width, height, 1, 0x2000003, format, name);
-}
-
-// Store 1401DAD90  gfx_d3d/r_image.cpp (Image_AllocProg)
-// One of the images the renderer makes itself.
-GfxImage *Image_AllocProg(int imageProgType, unsigned char category, unsigned char semantic)
-{
-	GfxImage *image = &data_14442F130[imageProgType];
-	image->name = data_14055FB00[imageProgType];
-	image->category = category;
-	image->semantic = semantic;
-	return image;
 }
