@@ -2,7 +2,7 @@
 (the later sections say what each covers).
 
 The five r_texFilter dvars changed or not in every combination (the first changed one is cleared, R_SetTexFilter
-runs once), dx's stopUpdatingSamplers on and off, hi-res shots, and a command-only frame. R_SetTexFilter,
+runs once), dx's deviceLost on and off, hi-res shots, and a command-only frame. R_SetTexFilter,
 sub_1401BC8F0 and sub_1401C2DB0 are logging fakes; the dvars, dx and the back end's globals are compared.
 """
 import random

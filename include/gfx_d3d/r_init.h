@@ -59,7 +59,7 @@ struct DxGlobals
 	int multiSampleType;
 	char unknown3554[0x3560 - 0x3554];
 	struct IDirect3DSurface9 *singleSampleDepthStencilSurface;
-	bool stopUpdatingSamplers;  // 1: RB_BeginFrame leaves the texture filters as they are
+	bool deviceLost;            // from a loss found until the reset: nothing may use the device
 	bool inScene;               // between BeginScene and EndScene
 	char unknown356A[0x356C - 0x356A];
 	unsigned int targetWindowIndex;

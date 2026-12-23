@@ -547,3 +547,24 @@ def target_size_world(w):
 
 CASES += [{"name": "R_SetRenderTargetSize", "ret": "void", "builds": ["iw5mp_ship"],
            "inputs": [{"args": [SOURCE, i], "setup": target_size_world} for i in range(16)]}]
+
+
+# R_ClearScreen (1401FEE70): each channel's rounding and limits, the flags, depth and stencil, and the rectangle.
+COLOR, VIEWPORT = D.OBJECTS + 0x1E0000, D.OBJECTS + 0x1E0020
+
+
+def clear_world(color, viewport=(0, 0, 0, 0)):
+    def run(w):
+        D.make_device(w)
+        w.write(COLOR, struct.pack("<4f", *color))
+        w.write(VIEWPORT, struct.pack("<4i", *viewport))
+    return run
+
+
+CLEAR_COLORS = [(0, 0, 0, 0), (1, 1, 1, 1), (0.25, 0.5, 0.75, 1), (-1, 2, -0.001, 1.002), (0.00195, 0.00197, 0.998, 0.9981),
+                (float("nan"), 1e30, -1e30, float("inf"))]
+CASES += [{"name": "R_ClearScreen", "ret": "void", "builds": ["iw5mp_ship"],
+           "inputs": [{"args": [D.DEVICE, flags, COLOR, ("f", depth), stencil, 0], "setup": clear_world(c)}
+                      for c in CLEAR_COLORS for flags, depth, stencil in ((1, 1.0, 0), (6, 0.5, 0xFF), (7, 0.015625, 0x80))]
+           + [{"args": [D.DEVICE, 7, COLOR, ("f", 1.0), 1, VIEWPORT], "setup": clear_world((0.1, 0.2, 0.3, 0.4), v)}
+              for v in ((0, 0, 1920, 1080), (10, -20, 640, 480), (0x7FFFFFFF, 1, 2, -3))]}]

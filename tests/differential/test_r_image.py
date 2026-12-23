@@ -231,3 +231,129 @@ CASES += [
      "inputs": [{"args": [i, 1280 >> i, 720 >> i, fmt, usage, 0x144760E00 + 0x20 * i], "setup": setup_world()}
                 for i in range(15) for usage in (0, 1, 2) for fmt in (0x15, 0x4B)]},
 ]
+
+
+# The images' release and reload: Image_Release (1401DB3A0), Image_AssignDefaultTexture (1401DADC0), Image_UpdatePicmip
+# (1401DB440), R_DelayLoadImage (1401DB890), R_ReleaseLostImage (1401DB920) and R_ImageList_f (1401DB950). The loaders
+# are logging fakes that give the image a texture or don't.
+DEFAULTS = (0x144431A88, 0x144431A90, 0x144431AB0)
+LIST = D.OBJECTS + 0x2000
+
+
+def release_world(texture=1, map_type=3, semantic=0, category=0, flags=0, picmip=0, defaults=2, load=1, lost=0,
+                  cooperative=0):
+    """defaults: 0 the built-in images aren't there yet, 1 they have no texture, 2 they have one."""
+    def run(w):
+        D.make_device(w, {"TestCooperativeLevel": lambda mu: cooperative})
+        objects = D.make_objects(w, 8)
+        w.write(0x1444326C0, struct.pack("<Q", D.DEVICE))
+        w.write(0x144435C20, bytes([lost]))
+        w.write(0x14442ECA0, struct.pack("<Q", w.alloc(bytes(0x10) + bytes([load]) + bytes(0x40))))
+        name = D.OBJECTS + 0x1F00
+        w.write(name, b"~img-test\0")
+        w.write(IMAGE, struct.pack("<Q6B2xiiHHHxxQ", objects[0] if texture else 0, map_type, semantic, category, flags,
+                                   picmip, 1, 1234, 5678, 64, 32, 1, name))
+        for i, va in enumerate(DEFAULTS):
+            default = D.OBJECTS + 0x1800 + 0x40 * i
+            w.write(default, struct.pack("<Q", objects[1 + i] if defaults == 2 else 0) + bytes(0x20))
+            w.write(va, struct.pack("<Q", default if defaults else 0))
+    return run
+
+
+def load_result(gives_texture, result):
+    def run(mu):
+        if gives_texture:
+            D.STATE["machine"].program_write(IMAGE, struct.pack("<Q", D.OBJECTS_AT + 0x40 * 5))
+        return result
+    return run
+
+
+def fake_picmip(mu):
+    D.log_line(mu, f"Image_GetPicmip {mu.reg_read(X.UC_X86_REG_RCX):#x}")
+    D.STATE["machine"].program_write(mu.reg_read(X.UC_X86_REG_RDX), bytes([2, 2]))
+
+
+# The answer of the loader is the image's name pointer's neighbour, a byte the world sets: 0 fails, 1 loads, 2 says it
+# loaded but left no texture.
+LOADER = D.OBJECTS + 0x1E00
+
+
+def fake_loader(name):
+    def answer(mu):
+        kind = mu.mem_read(LOADER, 1)[0]
+        return load_result(kind == 1, 0xAB00 | (kind != 0))(mu)
+    return D.logged(name, "q", answer)
+
+
+def with_loader(kind, setup):
+    def run(w):
+        setup(w)
+        w.write(LOADER, bytes([kind]))
+    return run
+
+
+LOAD_FAKES = {"Image_GetPicmip": fake_picmip, "sub_1401DD370": fake_loader("sub_1401DD370"),
+              "Image_LoadFromFile": fake_loader("Image_LoadFromFile"),
+              "DB_LoadedExternalData": D.logged("DB_LoadedExternalData", "i"),
+              "Com_Error": lambda mu: D.log_printf(mu, "Com_Error", 1)}
+
+
+# DB_EnumXAssets_FastFile hands out the images of the world (their number is at LIST - 8); the sort is logged with the
+# list it gets and left out (the comparison is the original's own code either way).
+def fake_enum(mu):
+    regs = [mu.reg_read(r) for r in (X.UC_X86_REG_RCX, X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)]
+    count = struct.unpack("<I", bytes(mu.mem_read(LIST - 8, 4)))[0]
+    before = struct.unpack("<I", bytes(mu.mem_read(regs[2], 4)))[0]
+    D.log_line(mu, f"DB_EnumXAssets_FastFile {regs[0] & 0xFFFFFFFF:#x} {regs[3] & 0xFF:#x} count {before}")
+    images = struct.pack(f"<{count}Q", *(LIST + 0x28 * (i % 4) for i in range(count)))
+    D.STATE["machine"].program_write(regs[2], struct.pack("<I", count))
+    D.STATE["machine"].program_write(regs[2] + 8, images)
+
+
+def fake_sort(mu):
+    first, last, ideal = (mu.reg_read(r) for r in (X.UC_X86_REG_RCX, X.UC_X86_REG_RDX, X.UC_X86_REG_R8))
+    listed = struct.unpack(f"<{(last - first) // 8}Q", bytes(mu.mem_read(first, last - first)))
+    D.log_line(mu, f"sort {ideal} " + " ".join(f"{v:#x}" for v in listed[-20:]))
+
+
+def list_world(count, words, nesting=0, progs=(1, 0, 3, 0, 4, 5) + (0,) * 10):
+    def run(w):
+        D.make_device(w)
+        objects = D.make_objects(w, 8)
+        w.write(LIST - 8, struct.pack("<I", count))
+        for i, map_type in enumerate((3, 4, 5, 1)):
+            w.write(LIST + 0x28 * i, struct.pack("<QB", objects[i], map_type) + bytes(0x1F))
+        for i, map_type in enumerate(progs):
+            w.write(0x14442F130 + 0x28 * i, struct.pack("<QB", objects[4 + i % 4], map_type) + bytes(0x1F))
+        argv = w.alloc(struct.pack(f"<{len(words)}Q", *(w.cstr(s) for s in words)))
+        w.write(0x144AA87B0, struct.pack("<i", nesting))
+        w.write(0x144AA87F4 + 4 * nesting, struct.pack("<i", len(words)))
+        w.write(0x144AA8818 + 8 * nesting, struct.pack("<Q", argv))
+    return run
+
+
+CASES += [
+    {"name": "Image_Release", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [IMAGE], "setup": release_world(t)} for t in (0, 1)]},
+    {"name": "R_ReleaseLostImage", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [IMAGE], "setup": release_world(t, category=c)} for t in (0, 1) for c in (0, 3, 4, 5, 6, 255)]},
+    {"name": "Image_AssignDefaultTexture", "ret": "bool", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [IMAGE], "setup": release_world(0, m, s, defaults=d)}
+                for m in (1, 3, 4, 5) for s in (0, 2, 5, 8, 11) for d in (0, 1, 2)]},
+    {"name": "Image_UpdatePicmip", "ret": "void", "builds": ["iw5mp_ship"], "fakes": LOAD_FAKES,
+     "inputs": [{"args": [IMAGE], "setup": with_loader(k, release_world(t, m, 5, c, f, p, d))}
+                for k in (0, 1, 2) for t in (0, 1) for m, d in ((3, 2), (3, 0), (4, 2)) for c in (2, 3)
+                for f in (0, 1, 2) for p in (0, 2)]},
+    {"name": "R_DelayLoadImage", "ret": "void", "builds": ["iw5mp_ship"], "fakes": LOAD_FAKES,
+     "inputs": [{"args": [IMAGE], "setup": with_loader(k, release_world(0, 3, 8, 3, 0, 0, d, load, lost, hr))}
+                for k in (0, 1, 2) for d in (0, 2) for load in (0, 1) for lost in (0, 1)
+                for hr in (0, 0x88760868, 0x88760869, 0x88760870, 0x88760867)]},
+    {"name": "R_ImageList_f", "ret": "void", "builds": ["iw5mp_ship"],
+     "fakes": {"DB_EnumXAssets_FastFile": fake_enum, "sub_1401DAA50": fake_sort},
+     "observe": {"DB_EnumXAssets_FastFile": "iqxb", "sub_1401DAA50": "xxqq"},
+     "inputs": [{"args": [], "setup": list_world(count, words, nesting)}
+                for count in (0, 1, 7, 0x1FFE, 0x1FFF, 0x2000)
+                for words, nesting in (((b"imagelist",), 0), ((b"imagelist", b"all"), 0), ((b"imagelist", b"ALL"), 3),
+                                       ((b"imagelist", b"none"), 0), ((b"imagelist", b"all", b"x"), 0))
+                if count in (0, 7) or nesting == 3]},
+]

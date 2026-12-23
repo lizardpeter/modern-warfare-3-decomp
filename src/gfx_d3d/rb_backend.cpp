@@ -32,7 +32,7 @@ void RB_BeginFrame(const GfxBackEndData *data)
 	if (!data_1444324F0)
 		++data_14442F454;
 	data_14418F0F8 = data;
-	if (!dx.stopUpdatingSamplers)
+	if (!dx.deviceLost)
 	{
 		if (R_CheckDvarModified(r_texFilterAnisoMax) || R_CheckDvarModified(r_texFilterDisable)
 			|| R_CheckDvarModified(r_texFilterAnisoMin) || R_CheckDvarModified(r_texFilterMipMode)

@@ -13,6 +13,15 @@ void *R_AllocDynamicVertexBuffer(IDirect3DVertexBuffer9 **vb, int sizeInBytes);
 void *sub_1401C1FE0(IDirect3DIndexBuffer9 **ib, int sizeInBytes);
 void *R_AllocStaticVertexBuffer(IDirect3DVertexBuffer9 **vb, int sizeInBytes);
 
+void Load_VertexBuffer(IDirect3DVertexBuffer9 **vb, const void *data, int sizeInBytes);
+void R_FreeStaticVertexBuffer(IDirect3DVertexBuffer9 *vb);
+void sub_1401E8DE0();           // ends the frame's use of the pre-tessellated index buffer
+void R_ShutdownTempSkinBuf();
+void R_DestroyDynamicBuffers();
+void R_DestroyParticleCloudBuffer();
+extern unsigned int data_1448614A0[];  // the static model cache's lists (s_cache); the first word is set once it is made
+void sub_140202C80(int arg);
+
 struct GfxDynamicBuffer;
 void R_InitDynamicVertexBufferState(GfxDynamicBuffer *vb, int bytes);
 void R_InitTempSkinBuf();

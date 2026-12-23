@@ -6,6 +6,7 @@
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_material.h"
 #include "qcommon/dvar.h"
+#include "qcommon/cmd.h"
 #include "universal/q_shared.h"
 
 // A texture's D3DUSAGE from its image flags: a render target (a depth-stencil for D24S8, D24X8 and D16), else
@@ -458,4 +459,118 @@ void Image_Setup(GfxImage *image, int width, int height, int depth, unsigned int
 void Image_SetupRenderTarget(GfxImage *image, unsigned short width, unsigned short height, int format, const char *name)
 {
 	Image_Setup(image, width, height, 1, 0x2000003, format, name);
+}
+
+// Store 1401DB3A0  gfx_d3d/r_image.cpp (IW4 PC: Image_Release)
+void Image_Release(GfxImage *image)
+{
+	if (image->texture)
+	{
+		(*(IUnknownVtbl **)image->texture)->Release(image->texture);
+		image->texture = nullptr;
+	}
+	image->cardMemory = 0;
+	image->cardMemory2 = 0;
+}
+
+// Store 1401DADC0  gfx_d3d/r_image.cpp (IW4 PC: Image_AssignDefaultTexture)
+// A 2D image that couldn't be loaded shares a built-in texture by what it is: a flat normal map, black specular, or
+// white. False for other kinds of image, or before there is one.
+bool Image_AssignDefaultTexture(GfxImage *image)
+{
+	if (image->mapType != 3)  // MAPTYPE_2D
+		return false;
+	const GfxImage *source;
+	if (image->semantic == 5)  // TS_NORMAL_MAP
+		source = data_144431AB0;
+	else if (image->semantic == 8)  // TS_SPECULAR_MAP
+		source = data_144431A90;
+	else
+		source = data_144431A88;
+	if (!source || !source->texture)
+		return false;
+	image->texture = source->texture;
+	(*(IUnknownVtbl **)image->texture)->AddRef(image->texture);
+	return true;
+}
+
+// Store 1401DB440  gfx_d3d/r_image.cpp (IW4 PC: Image_UpdatePicmip)
+// Loads a file's image again if the picmip dvars now say another size for it.
+void Image_UpdatePicmip(GfxImage *image)
+{
+	if (image->category != 3 || (image->flags & 2))  // IMG_CATEGORY_LOAD_FROM_FILE; noPicmip
+		return;
+	unsigned char picmip[2];
+	Image_GetPicmip(image, picmip);
+	if (image->picmip[0] == picmip[0])
+		return;
+	Image_Release(image);
+	if (!sub_1401DD370(image) && !Image_AssignDefaultTexture(image))
+		Com_Error(ERR_FATAL, "failed to load image '%s'", image->name);
+}
+
+// Store 1401DB890  gfx_d3d/r_image.cpp (IW4 PC: R_DelayLoadImage)
+// Loads an image a zone left for later (delayLoadPixels), or gives it a default texture. While the device is lost
+// nothing is loaded; a load that failed on a working device ends the game (ERR_DROP).
+void R_DelayLoadImage(GfxImage *image)
+{
+	int externalDataSize = image->cardMemory;
+	image->cardMemory = 0;
+	image->cardMemory2 = 0;
+	if (r_loadForRenderer->current.enabled && !dx.deviceLost)
+	{
+		if (!Image_LoadFromFile(image))
+			Image_AssignDefaultTexture(image);
+		if (!image->texture)
+		{
+			IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+			long hr = device->lpVtbl->TestCooperativeLevel(device);
+			if (hr != (long)0x88760868 && hr != (long)0x88760869)  // D3DERR_DEVICELOST, D3DERR_DEVICENOTRESET
+				Com_Error(ERR_DROP, "Couldn't load image '%s'\n", image->name);
+		}
+	}
+	DB_LoadedExternalData(externalDataSize);
+}
+
+// Store 1401DB920  gfx_d3d/r_image.cpp (PC; the callback of the images' release before a device reset, 1401DBE30)
+// Releases an image whose texture a device reset loses: render targets and the like, by their category.
+void R_ReleaseLostImage(GfxImage *image)
+{
+	if (image->category >= 5)  // IMG_CATEGORY_WATER, IMG_CATEGORY_RENDERTARGET
+		Image_Release(image);
+}
+
+// Store 1401DB950  gfx_d3d/r_image.cpp (R_ImageList_f)
+// The `imagelist` command: with "all", the renderer's own images too. The Store build sorts the images and asks each
+// texture for its size, but the printing is compiled out.
+void R_ImageList_f()
+{
+	ImageList imageList;
+	imageList.count = 0;
+	if (cmd_args.argc[cmd_args.nesting] == 2 && !I_stricmp(cmd_args.argv[cmd_args.nesting][1], "all"))
+	{
+		DB_EnumXAssets_FastFile(10, R_GetImageList, &imageList, true);  // ASSET_TYPE_IMAGE
+		for (unsigned int i = 0; i < 16; ++i)
+		{
+			if (imageList.count >= 0x2000)
+				break;
+			if (g_imageProgs[i].mapType)
+				imageList.image[imageList.count++] = &g_imageProgs[i];
+		}
+	}
+	else
+	{
+		DB_EnumXAssets_FastFile(10, R_GetImageList, &imageList, true);
+	}
+	sub_1401DAA50(imageList.image, imageList.image + imageList.count, imageList.count, imagecompare);
+	for (unsigned int i = 0; i < imageList.count; ++i)
+	{
+		const GfxImage *image = imageList.image[i];
+		D3DSURFACE_DESC surfaceDesc;
+		D3DVOLUME_DESC volumeDesc;
+		if (image->mapType == 3 || image->mapType == 5)  // MAPTYPE_2D, MAPTYPE_CUBE
+			(*(IDirect3DTexture9Vtbl **)image->texture)->GetLevelDesc(image->texture, 0, &surfaceDesc);
+		else if (image->mapType == 4)  // MAPTYPE_3D
+			(*(IDirect3DTexture9Vtbl **)image->texture)->GetLevelDesc(image->texture, 0, &volumeDesc);
+	}
 }

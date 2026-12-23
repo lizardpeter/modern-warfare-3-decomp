@@ -42,8 +42,8 @@ struct IDirect3DDevice9Vtbl
 	void *QueryInterface;  // 0
 	void *AddRef;  // 1
 	void *Release;  // 2
-	void *TestCooperativeLevel;  // 3
-	void *GetAvailableTextureMem;  // 4
+	long(__stdcall *TestCooperativeLevel)(IDirect3DDevice9 *device);  // 3
+	unsigned int(__stdcall *GetAvailableTextureMem)(IDirect3DDevice9 *device);  // 4
 	void *EvictManagedResources;  // 5
 	void *GetDirect3D;  // 6
 	void *GetDeviceCaps;  // 7
@@ -82,7 +82,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetDepthStencilSurface;  // 40
 	long(__stdcall *BeginScene)(IDirect3DDevice9 *device);  // 41
 	long(__stdcall *EndScene)(IDirect3DDevice9 *device);  // 42
-	void *Clear;  // 43
+	long(__stdcall *Clear)(IDirect3DDevice9 *device, unsigned int count, const RECT *rects, unsigned int flags, unsigned int color, float z, unsigned int stencil);  // 43
 	void *SetTransform;  // 44
 	void *GetTransform;  // 45
 	void *MultiplyTransform;  // 46
@@ -217,6 +217,8 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, UpdateTexture) == 0xF8, "
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, GetRenderTargetData) == 0x100, "IDirect3DDevice9::GetRenderTargetData");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateOffscreenPlainSurface) == 0x120, "IDirect3DDevice9::CreateOffscreenPlainSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawPrimitive) == 0x288, "IDirect3DDevice9::DrawPrimitive");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, Clear) == 0x158, "IDirect3DDevice9::Clear");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, TestCooperativeLevel) == 0x18, "IDirect3DDevice9::TestCooperativeLevel");
 static_assert(sizeof(IDirect3DDevice9Vtbl) == 119 * 8, "IDirect3DDevice9's vtable");
 
 // The render states the reconstruction sets (D3DRENDERSTATETYPE).
@@ -277,6 +279,18 @@ struct IUnknownVtbl
 	unsigned long(__stdcall *Release)(void *object);
 };
 
+// Releases a COM object and clears the pointer to it, as the renderer's release macro does: again while the debugging
+// variable `alwaysfails` is set, which nothing does (the second Release would be on a null object).
+extern int alwaysfails;
+template <class T> static inline void R_ReleaseAndClear(T *&object)
+{
+	do
+	{
+		(*(IUnknownVtbl **)object)->Release((void *)object);
+		object = nullptr;
+	} while (alwaysfails);
+}
+
 struct D3DLOCKED_RECT
 {
 	int Pitch;
@@ -284,9 +298,33 @@ struct D3DLOCKED_RECT
 };
 static_assert(sizeof(D3DLOCKED_RECT) == 0x10, "D3DLOCKED_RECT");
 
+// D3DSURFACE_DESC and D3DVOLUME_DESC share their size and their first four fields.
+struct D3DSURFACE_DESC
+{
+	unsigned int Format;
+	unsigned int Type;
+	unsigned int Usage;
+	unsigned int Pool;
+	unsigned int MultiSampleType;
+	unsigned int MultiSampleQuality;
+	unsigned int Width;
+	unsigned int Height;
+};
+struct D3DVOLUME_DESC
+{
+	unsigned int Format;
+	unsigned int Type;
+	unsigned int Usage;
+	unsigned int Pool;
+	unsigned int Width;
+	unsigned int Height;
+	unsigned int Depth;
+};
+
 struct IDirect3DTexture9Vtbl
 {
-	void *methods[18];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
+	void *methods[17];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
+	long(__stdcall *GetLevelDesc)(void *texture, unsigned int level, void *desc);  // the same slot in the cube and volume textures
 	long(__stdcall *GetSurfaceLevel)(void *texture, unsigned int level, IDirect3DSurface9 **surface);
 	long(__stdcall *LockRect)(void *texture, unsigned int level, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
 	long(__stdcall *UnlockRect)(void *texture, unsigned int level);
@@ -300,7 +338,8 @@ struct IDirect3DCubeTexture9Vtbl
 
 struct IDirect3DSurface9Vtbl
 {
-	void *methods[13];  // IUnknown, IDirect3DResource9, GetContainer, GetDesc
+	void *methods[12];  // IUnknown, IDirect3DResource9, GetContainer
+	long(__stdcall *GetDesc)(void *surface, D3DSURFACE_DESC *desc);
 	long(__stdcall *LockRect)(void *surface, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
 	long(__stdcall *UnlockRect)(void *surface);
 };

@@ -29,6 +29,26 @@ unsigned int Image_SourceBytesPerSlice(int format, unsigned int width, unsigned 
 int Image_CubemapFace(unsigned int faceIndex);
 void Image_UploadData(const GfxImage *image, int format, int face, unsigned int mipLevel, const unsigned char *src);
 bool Image_LoadFromFile(GfxImage *image);
+bool sub_1401DD370(GfxImage *image);  // Image_LoadFromFile with another reader's callback
+void Image_GetPicmip(const GfxImage *image, unsigned char *picmip);
+void Image_Release(GfxImage *image);
+bool Image_AssignDefaultTexture(GfxImage *image);
+void Image_UpdatePicmip(GfxImage *image);
+void R_DelayLoadImage(GfxImage *image);
+void R_ReleaseLostImage(GfxImage *image);
+
+// Every image there is, as DB_EnumXAssets_FastFile's callback collects them (ImageList).
+struct ImageList
+{
+	unsigned int count;
+	GfxImage *image[0x2000];
+};
+void R_GetImageList(void *header, void *imageList);
+bool imagecompare(const GfxImage *image1, const GfxImage *image2);
+void sub_1401DAA50(GfxImage **first, GfxImage **last, long long ideal,
+	bool (*less)(const GfxImage *, const GfxImage *));
+void DB_EnumXAssets_FastFile(int type, void (*func)(void *, void *), void *data, bool includeOverride);
+void R_ImageList_f();
 void DB_LoadedExternalData(int size);
 void Load_Texture(GfxImageLoadDef **loadDef, GfxImage *image);
 void Image_Create3DTexture_PC(GfxImage *image, unsigned short width, unsigned short height, unsigned short depth,

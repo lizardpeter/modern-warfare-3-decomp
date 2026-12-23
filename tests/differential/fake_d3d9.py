@@ -56,11 +56,11 @@ REGS = (X.UC_X86_REG_RDX, X.UC_X86_REG_R8, X.UC_X86_REG_R9)
 STATE = {}
 # Methods' out-parameters: (argument indexes after `this`).
 OUT_ARGS = {"Lock": (2,), "CreateVertexBuffer": (4, 5), "CreateIndexBuffer": (4, 5), "GetBackBuffer": (3,), "GetSurfaceLevel": (1,), "LockRect": (0,),
-            "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,), "LockBox": (1,)}
+            "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,), "LockBox": (1,), "GetLevelDesc": (1,), "GetDesc": (0,)}
 # Methods taking structures by pointer: (argument index after `this`, size), then more pairs when there are more.
 POINTED = {"SetViewport": (0, 24), "SetScissorRect": (0, 16), "SetTransform": (1, 64), "SetMaterial": (0, 68),
            "SetLight": (1, 104), "SetClipPlane": (1, 16), "SetGammaRamp": (2, 1536),
-           "StretchRect": (1, 16, 3, 16), "AddDirtyBox": (0, 24)}
+           "StretchRect": (1, 16, 3, 16), "Clear": (1, 16), "AddDirtyBox": (0, 24)}
 # Shader constant setters: dwords per register (Direct3D 9's bool registers are one BOOL each).
 CONSTANT_SETTERS = {"SetVertexShaderConstantF": 4, "SetVertexShaderConstantI": 4, "SetVertexShaderConstantB": 1,
                     "SetPixelShaderConstantF": 4, "SetPixelShaderConstantI": 4, "SetPixelShaderConstantB": 1}
@@ -141,6 +141,32 @@ def log_line(mu, text):
     assert used + len(line) < LOG_SIZE, "fake device log full"
     m.program_write(LOG + 4 + used, line)
     m.program_write(LOG, struct.pack("<I", used + len(line)))
+
+
+def logged(name, spec="", result=None):
+    """A fake that logs a call with its arguments, one letter each: i 32 bits, b a byte, w 16 bits, q 64 bits, f a
+    float's bits, s a string, P a pointer whose 16 bytes are logged (a structure on the stack), x left out. result: what
+    it returns, or a function of mu that gives it."""
+    regs = (X.UC_X86_REG_RCX,) + REGS
+    xmms = (X.UC_X86_REG_XMM0, X.UC_X86_REG_XMM1, X.UC_X86_REG_XMM2, X.UC_X86_REG_XMM3)
+    masks = {"i": 0xFFFFFFFF, "f": 0xFFFFFFFF, "b": 0xFF, "w": 0xFFFF, "q": 0xFFFFFFFFFFFFFFFF}
+
+    def fake(mu):
+        shown = []
+        for i, kind in enumerate(spec):
+            if i < 4:
+                value = mu.reg_read((xmms if kind == "f" else regs)[i])
+            else:
+                value = struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 8 * (i + 1), 8)))[0]
+            if kind == "s":
+                shown.append(repr(STATE["machine"].read_cstr(value)))
+            elif kind == "P":
+                shown.append("[" + (bytes(mu.mem_read(value, 16)).hex() if value else "null") + "]")
+            elif kind != "x":
+                shown.append(f"{value & masks[kind]:#x}")
+        log_line(mu, " ".join([name] + shown))
+        return result(mu) if callable(result) else result
+    return fake
 
 
 def log_printf(mu, name, format_index):
@@ -250,6 +276,8 @@ def make_objects(w, count, create_result=0, locks=None):
     for i, o in enumerate(out):
         w.write(o, struct.pack("<QI", vtable, i) + bytes(0x34))
     names = {0: ("QueryInterface", 2), 1: ("AddRef", 0), 2: ("Release", 0),
+             17: ("GetLevelDesc", 2),  # the textures'
+             12: ("GetDesc", 1),  # IDirect3DSurface9's
              18: ("GetSurfaceLevel", 2),  # IDirect3DTexture9's: the out-parameter gets the next object
              13: ("LockRect", 3), 14: ("UnlockRect", 0),  # IDirect3DSurface9's
              19: ("LockBox", 4), 20: ("UnlockBox", 1), 21: ("AddDirtyBox", 1)}  # IDirect3DVolumeTexture9's

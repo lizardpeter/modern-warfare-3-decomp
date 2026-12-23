@@ -8,7 +8,7 @@ Writes analysis/<build>/renderer/d3d9_calls.tsv (one row per call site) and d3d9
 its size, sites and methods) (generated: re-run, never edit). --progress reads them with records/functions.tsv and
 prints how many of the functions, bytes and sites are rebuilt and verified (status matches or integrated), as the
 Black Ops 3 repo's boundary tool does. A call site is an indirect call
-through a vtable slot only IDirect3DDevice9 has (0xA8-0x3B0: no other D3D9 interface is that long); its object is the
+(`CALL [vtable + slot]`, or `CALL reg` after the slot was read into the register) through a vtable slot only IDirect3DDevice9 has (0xA8-0x3B0: no other D3D9 interface is that long); its object is the
 device when the this-pointer is loaded from the device global (1444326C0, also 1441911A0) or from a command buffer
 state's device field (+0x110), or when the function lies in the renderer's code (1401A8000-14020C570) and the
 vtable was loaded from an object (the device arrives as an argument or in a structure there). The rest (DemonWare, sound and CRT objects with long vtables) are left out.
@@ -41,7 +41,10 @@ DrawTriPatch DeletePatch CreateQuery""".split()
 DEVICE_GLOBALS = ("0x1444326c0", "0x1441911a0")
 RENDERER = (0x1401A8000, 0x14020C570)
 CALL = re.compile(r"^(?:CALL|JMP) qword ptr \[(R[A-Z0-9]+) \+ 0x([0-9a-f]+)\]$")
-
+CALL_REGISTER = re.compile(r"^(?:CALL|JMP) (R[A-Z0-9]+)$")
+SLOT_LOAD = re.compile(r"^MOV R[A-Z0-9]+,qword ptr \[(R[A-Z0-9]+) \+ 0x([0-9a-f]+)\]$")
+VOLATILE = {"RAX", "RCX", "RDX", "R8", "R9", "R10", "R11"}  # the registers a call may change (Win64)
+READ_ONLY = {"CMP", "TEST", "PUSH", "CALL", "JMP", "BT"}     # instructions whose first operand is only read
 
 # The video memory probes (IW4 PC's R_AvailableTextureMemory and its helpers) call IDirectDraw7, not the device:
 # its GetAvailableVidMem has CreateTexture's offset (0xB8). The object comes from DirectDrawCreateEx.
@@ -50,19 +53,53 @@ DIRECTDRAW = {"140208960", "140208AF0", "140208C30"}
 TEXTURE_SITES = {"1401E8F81"}
 
 
-def this_source(lines, vreg):
-    """Where the call's object came from: the operand its this-register was loaded from, '(REG)' when that load is
-    outside the window (an argument or an earlier value), or None when the vtable wasn't loaded from an object."""
-    for prev in reversed(lines[-12:-1]):
-        m = re.match(rf"MOV {vreg},qword ptr \[(R[A-Z0-9]+)\]$", prev)
-        if m:
-            this = m.group(1)
-            for p2 in reversed(lines[-14:-1]):
-                m2 = re.match(rf"MOV {this},qword ptr \[(.+)\]$", p2)
-                if m2:
-                    return m2.group(1)
-            return f"({this})"
+def whole(reg):
+    """A register's 64-bit name (EAX, AL and R9D -> RAX and R9)."""
+    if re.fullmatch(r"R\d+[BWD]?", reg):
+        return reg.rstrip("BWD")
+    if len(reg) == 2 and reg[1] in "LH":
+        return f"R{reg[0]}X"
+    return f"R{reg.lstrip('RE').removesuffix('L')}"
+
+
+def definition(lines, index, reg):
+    """The index of the nearest instruction before `index` that writes `reg`, or None. It reads the listing backwards
+    and doesn't follow jumps; a call ends the life of a value in a register calls don't keep."""
+    for i in range(index - 1, -1, -1):
+        op, _, operands = lines[i].partition(" ")
+        if op == "CALL" and reg in VOLATILE:
+            return None
+        target = operands.split(",")[0]
+        if op not in READ_ONLY and re.fullmatch(r"[A-Z0-9]+", target) and whole(target) == reg:
+            return i
     return None
+
+
+def this_source(lines, index, vreg):
+    """Where the call's object came from: the operand its this-register was loaded from, '(REG)' when nothing before
+    shows (an argument or an earlier value), or None when the vtable wasn't loaded from an object. However far back
+    either load is: the compiler puts it well before the call (R_ClearScreen's is 28 instructions earlier)."""
+    at = definition(lines, index, vreg)
+    m = re.match(r"MOV R[A-Z0-9]+,qword ptr \[(R[A-Z0-9]+)\]$", lines[at]) if at is not None else None
+    if not m or m.group(1) == "RSP":
+        return None
+    this = m.group(1)
+    at = definition(lines, at, this)
+    m = re.match(r"MOV R[A-Z0-9]+,qword ptr \[(.+)\]$", lines[at]) if at is not None else None
+    return m.group(1) if m else f"({this})"
+
+
+def vtable_slot(lines, index):
+    """(the vtable's register, the slot's offset, the index of the instruction that reads the slot) of an indirect
+    call: `CALL [reg + offset]`, or `CALL reg` with the method loaded into the register before the arguments."""
+    ins = lines[index]
+    m = CALL.match(ins)
+    if m:
+        return m.group(1), int(m.group(2), 16), index
+    m = CALL_REGISTER.match(ins)
+    at = definition(lines, index, m.group(1)) if m else None
+    m = SLOT_LOAD.match(lines[at]) if at is not None else None
+    return (m.group(1), int(m.group(2), 16), at) if m else None
 
 
 def main():
@@ -79,15 +116,15 @@ def main():
                 continue
             va, ins = line[2:12].strip(), line[34:].strip()
             lines.append(ins)
-            m = CALL.match(ins)
-            if not m:
+            slot = vtable_slot(lines, len(lines) - 1)
+            if not slot:
                 continue
-            offset = int(m.group(2), 16)
+            vtable, offset, at = slot
             if offset % 8 or not 0xA8 <= offset <= 0x3B0:
                 continue
             if func in DIRECTDRAW or va in TEXTURE_SITES:
                 continue
-            src = this_source(lines, m.group(1))
+            src = this_source(lines, at, vtable)
             device = bool(src) and (src in DEVICE_GLOBALS or src.endswith("+ 0x110"))
             in_renderer = RENDERER[0] <= int(func, 16) < RENDERER[1]
             if device or (in_renderer and src):
