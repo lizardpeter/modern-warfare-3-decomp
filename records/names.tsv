@@ -652,8 +652,8 @@ iw5mp_ship	144435C9C	data	data_144435C9C		gfx_d3d/rb_backend.cpp	semantic	the sw
 iw5mp_ship	1401F3630	function	sub_1401F3630		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
 iw5mp_ship	1401F5560	function	sub_1401F5560		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
 iw5mp_ship	1401FBB30	function	sub_1401FBB30		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
-iw5mp_ship	1401FBB40	function	sub_1401FBB40		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
-iw5mp_ship	1401B00F0	function	sub_1401B00F0		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
+iw5mp_ship	1401FBB40	function	sub_1401FBB40		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame	0.6
+iw5mp_ship	1401B00F0	function	sub_1401B00F0		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame	0.6
 iw5mp_ship	1401FBB80	function	sub_1401FBB80		gfx_d3d/rb_backend.cpp	semantic	called by sub_1401DE540 at the end of a frame; not yet reconstructed	0.6
 iw5mp_ship	1401DB2C0	function	Image_GetSurface		gfx_d3d/r_image.cpp	semantic	(image) -> surface: texture->GetSurfaceLevel(0) (slot 18): IW4 PC's Image_GetSurface	0.8
 iw5mp_ship	1401B0120	function	sub_1401B0120		gfx_d3d/r_state.cpp	semantic	(context, image): StretchRect(gfxRenderTargets[state+0xBD8].color, null, Image_GetSurface(image), null, LINEAR), then the surface's Release; 3 callers	0.8
@@ -731,7 +731,7 @@ iw5mp_ship	1401FF010	function	sub_1401FF010		gfx_d3d/r_state.cpp	semantic	(sourc
 iw5mp_ship	1401D6120	function	R_DrawSunShadowMapCallback		gfx_d3d/r_draw_sunshadow.cpp	semantic	(userData, context): passed to R_DrawCall (1401FF280) by 1401D6020 with the partition index, partition, draw list, sunShadowResolution and render target the reference's R_DrawSunShadowMap passes; sets the target, clears for partition 0, scissor, sm_sunPolygonOffset bias, draws, disables the scissor	0.9
 iw5mp_ship	1401B8C70	function	R_DrawSpotShadowMapCallback		gfx_d3d/rb_spotshadow.cpp	semantic	(userData, context): passed to R_DrawCall (1401FF280) by 1401B8BA0 with a spot shadow (backEndData+0x42210, 0x1F0 each) and its draw list, as the reference's R_DrawSpotShadowMap; sm_spotPolygonOffset bias on the PC	0.9
 iw5mp_ship	1401AF940	function	R_DrawSurfs_Unsorted		gfx_d3d/rb_backend.cpp	semantic	(context, drawList): the draw call in both shadow map callbacks, where the reference calls R_DrawSurfs_Unsorted; begins the list and iterates its surface types; not yet reconstructed	0.8
-iw5mp_ship	1401FEE70	function	R_ClearScreen		gfx_d3d/r_state.cpp	semantic	(device, whichToClear, color, depth, stencil, viewport): colour to D3DCOLOR and IDirect3DDevice9::Clear with the viewport as its rectangle; both shadow callbacks call it where the reference calls R_ClearScreen; not yet reconstructed	0.9
+iw5mp_ship	1401FEE70	function	R_ClearScreen		gfx_d3d/r_state.cpp	semantic	(device, whichToClear, color, depth, stencil, viewport): colour to D3DCOLOR and IDirect3DDevice9::Clear with the viewport as its rectangle; both shadow callbacks call it where the reference calls R_ClearScreen	0.9
 iw5mp_ship	1401E84E0	function	R_DrawQuadMesh		gfx_d3d/r_meshdata.cpp	semantic	(context, material, mesh): R_BeginMaterial(material, 4), R_Set2D, viewport, R_SetupPass(0), mesh stream, 4 vertices and 2 triangles, as the reference's R_DrawQuadMesh; not yet reconstructed	0.9
 iw5mp_ship	140499550	data	shadowmapClearColor		gfx_d3d/r_draw_sunshadow.cpp	semantic	four 1.0 floats both shadow callbacks give R_ClearScreen, the reference's shadowmapClearColor	0.85
 iw5mp_ship	1404B9B90	data	colorWhite		universal/q_shared.cpp	semantic	four 1.0 floats: the clear colour and the material colour constant (0x2A) in RB_CalcSunSpriteSamples	0.75
@@ -758,7 +758,7 @@ iw5mp_ship	140201F30	function	R_Set2D		gfx_d3d/r_state_utils.cpp	semantic	(sourc
 iw5mp_ship	1401B03E0	function	RB_Draw3DInternal		gfx_d3d/rb_draw3d.cpp	semantic	(viewInfo): RB_Draw3D's call on the frame's view; a jump to 1401B05D0 (RB_StandardDrawCommands in the reference); not yet reconstructed	0.85
 iw5mp_ship	1401B03D0	function	RB_Draw3DCommon		gfx_d3d/rb_draw3d.cpp	semantic	(): RB_CallExecuteRenderCommands' call when there are views or pictures in picture; a jump to 1401B0B90 (RB_StandardDrawCommandsCommon in the reference); not yet reconstructed	0.85
 iw5mp_ship	1401C2D80	function	RB_Cinematic_UpdateFrame2		gfx_d3d/r_cinematic.cpp	semantic	(): RB_Draw3D's call between the 3D view and the wait; tests 1443DDAAC and sets the cinematic's images; not yet reconstructed	0.8
-iw5mp_ship	1401ADD20	function	RB_SwapBuffers		gfx_d3d/rb_backend.cpp	semantic	(): Present on the swap chain ("Direct3DDevice9::Present failed"), then issues the next event query as dx.swapFence: the reference's RB_SwapBuffers; not yet reconstructed	0.9
+iw5mp_ship	1401ADD20	function	RB_SwapBuffers		gfx_d3d/rb_backend.cpp	semantic	(): Present on the swap chain ("Direct3DDevice9::Present failed"), then issues the next event query as dx.swapFence: the reference's RB_SwapBuffers	0.9
 iw5mp_ship	140289330	function	Sys_RenderCompleted		qcommon/threads.cpp	semantic	(): SetEvent(144B91410), then g_renderWaitCount (144B913F8) down by one: the reference's Sys_RenderCompleted; not yet reconstructed	0.9
 iw5mp_ship	1401DF8A0	function	R_RenderBegin		gfx_d3d/r_init.cpp	semantic	(): g_prevBeginSmpFrameTime = g_beginSmpFrameTime, valid = 0, g_beginSmpFrameTime = Sys_Milliseconds(): the reference's R_RenderBegin	0.95
 iw5mp_ship	1401DF8D0	function	R_RenderCompleted		gfx_d3d/r_init.cpp	semantic	(): g_renderCompleteTime = Sys_Milliseconds(), g_beginSmpFrameTimeValid = 1: the reference's R_RenderCompleted	0.95
@@ -1043,3 +1043,31 @@ iw5mp_ship	14020BF50	function	DSoundRecord_Frame		groupvoice/dsound_record.cpp	s
 iw5mp_ship	14020C1F0	function	DSoundRecord_Shutdown		groupvoice/dsound_record.cpp	semantic	(): releases the IDirectSoundCapture8. Descriptive name	0.6
 iw5mp_ship	14020C220	function	DSoundRecord_Start		groupvoice/dsound_record.cpp	semantic	(sample) -> Start's result or -1: CreateCaptureBuffer once, then Start(LOOPING). Descriptive name	0.6
 iw5mp_ship	14020C320	function	DSoundRecord_Stop		groupvoice/dsound_record.cpp	semantic	(sample) -> Release's result or -1: Stop, then releases the capture buffer. Descriptive name	0.6
+iw5mp_ship	1401B05D0	function	RB_StandardDrawCommands		gfx_d3d/rb_draw3d.cpp	semantic	(viewInfo): the jump of RB_Draw3DInternal; its calls follow the reference's RB_StandardDrawCommands (shadow maps, opaque, sun, emissive, sun post effects) with the frame's end fence issued last	0.95
+iw5mp_ship	140202C30	function	sub_140202C30		gfx_d3d/r_staticmodelcache.cpp	semantic	(cachedIndex) -> its 8-byte entry at 1447FF7F0 (the index is one more)	0.85
+iw5mp_ship	140499AB0	data	data_140499AB0		gfx_d3d/r_staticmodelcache.cpp	semantic	the vertices a static model cache entry of each allocation level has room for (16, 21, 28, 32, ...)	0.85
+iw5mp_ship	14442EE50	data	r_depthPrepass		gfx_d3d/r_dvars.cpp	semantic	registered with the name "r_depthPrepass" (1401D845E)	0.95
+iw5mp_ship	1401B2630	function	sub_1401B2630		gfx_d3d/rb_draw3d.cpp	semantic	(backEndData + 0x4193C): RB_StandardDrawCommands' call before the shadow maps	0.6
+iw5mp_ship	1401F4740	function	R_AnySunHasShadowMap		gfx_d3d/r_rendercmds.cpp	semantic	(data) -> bool: any sun light's bit in sceneLightHasShadowMap: the reference's R_AnySunHasShadowMap	0.95
+iw5mp_ship	1401B9A80	function	RB_SunShadowMaps		gfx_d3d/rb_sunshadow.cpp	semantic	(data, viewInfo): after R_AnySunHasShadowMap, as the reference	0.95
+iw5mp_ship	1401B8AB0	function	RB_SpotShadowMaps		gfx_d3d/rb_spotshadow.cpp	semantic	(data, viewInfo): when spotShadowCount, as the reference	0.95
+iw5mp_ship	1401B04E0	function	RB_IsOpaqueReady		gfx_d3d/rb_draw3d.cpp	semantic	the callback of RB_StandardDrawCommands' first wait, as the reference	0.9
+iw5mp_ship	1401B04B0	function	RB_IsEmissiveReady		gfx_d3d/rb_draw3d.cpp	semantic	the callback of its wait before the emissive surfaces, as the reference	0.9
+iw5mp_ship	1401C4F80	function	R_InitContext		gfx_d3d/r_cmdbuf.cpp	semantic	(data, cmdBuf): cmdBuf->device = dx.device; before each draw list, as the reference's R_InitContext	0.95
+iw5mp_ship	1401B01D0	function	sub_1401B01D0		gfx_d3d/rb_depthprepass.cpp	semantic	(renderTargetId, viewInfo, cmdBuf, arg3): draws the depth prepass's lists into a target (callback 1401B0280)	0.8
+iw5mp_ship	140208E80	function	sub_140208E80		gfx_d3d/r_utils.cpp	semantic	(color, clientIndex): the clear colour by r_clear, r_clearColor or the view's fog colour	0.85
+iw5mp_ship	1401B0510	function	RB_PIP_ClearViewportZ		gfx_d3d/rb_draw3d.cpp	semantic	(depth, clientIndex): clears the picture in picture viewport's depth on the scene target, as the reference	0.9
+iw5mp_ship	1401D3D80	function	sub_1401D3D80		gfx_d3d/r_draw_lit.cpp	semantic	(viewInfo, drawList, cmdBuf): the first list drawn after the clear	0.7
+iw5mp_ship	1401D3F40	function	sub_1401D3F40		gfx_d3d/r_draw_lit.cpp	semantic	(viewInfo, drawList, cmdBuf, arg3): the list drawn after the depth prepass	0.7
+iw5mp_ship	1401D3FE0	function	sub_1401D3FE0		gfx_d3d/r_draw_lit.cpp	semantic	(viewInfo, drawList, cmdBuf): the list drawn before ambient occlusion	0.7
+iw5mp_ship	1401D3C50	function	R_DrawEmissive		gfx_d3d/r_draw_emissive.cpp	semantic	(viewInfo, drawList, cmdBuf): after RB_IsEmissiveReady, as the reference	0.9
+iw5mp_ship	1401B9810	function	sub_1401B9810		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo) -> bool: not a PIP view, +0x9FC set and data_14442F439	0.85
+iw5mp_ship	1401B9800	function	sub_1401B9800		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo) -> its byte at +0x9FE: the downsampled ambient occlusion	0.85
+iw5mp_ship	1401B8F90	function	sub_1401B8F90		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo): "SSAO Calc/Apply Downsampled"	0.9
+iw5mp_ship	1401B9020	function	sub_1401B9020		gfx_d3d/rb_ssao.cpp	semantic	(viewInfo): "SSAO Calc/Apply Fullres"	0.9
+iw5mp_ship	1401B0E90	function	RB_StandardDrawCommands_PreDrawOcclusionQueriesAndSun		gfx_d3d/rb_draw3d.cpp	semantic	(viewInfo): R_InitCmdBufSourceState, the target, R_BeginView and R_SetViewportStruct in the reference's order	0.95
+iw5mp_ship	1401B8530	function	RB_DrawSun		gfx_d3d/rb_sky.cpp	semantic	(viewInfoIndex): after the occlusion queries, as the reference	0.95
+iw5mp_ship	1401B86B0	function	RB_DrawSunPostEffects		gfx_d3d/rb_sky.cpp	semantic	(viewInfoIndex): after R_DrawEmissive, as the reference	0.95
+iw5mp_ship	1402013D0	function	R_BeginView		gfx_d3d/r_state_utils.cpp	semantic	(source, sceneDef, viewParms): the reference's R_BeginView	0.95
+iw5mp_ship	140201200	function	R_SetViewportStruct		gfx_d3d/r_state_utils.cpp	semantic	(source, viewport): the reference's R_SetViewportStruct	0.95
+iw5mp_ship	14442F0A0	data	developer		gfx_d3d/r_dvars.cpp	semantic	registered with the name "developer" (1401D91DE)	0.9

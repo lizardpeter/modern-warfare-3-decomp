@@ -281,3 +281,4 @@ iw5mp_ship	14020BF50	matches	src/groupvoice/dsound_record.cpp	DSoundRecord_Frame
 iw5mp_ship	14020C1F0	matches	src/groupvoice/dsound_record.cpp	DSoundRecord_Shutdown
 iw5mp_ship	14020C220	matches	src/groupvoice/dsound_record.cpp	DSoundRecord_Start
 iw5mp_ship	14020C320	matches	src/groupvoice/dsound_record.cpp	DSoundRecord_Stop
+iw5mp_ship	1401B05D0	matches	src/gfx_d3d/rb_draw3d.cpp	RB_StandardDrawCommands

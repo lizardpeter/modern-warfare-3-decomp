@@ -145,7 +145,8 @@ def log_line(mu, text):
 
 def logged(name, spec="", result=None):
     """A fake that logs a call with its arguments, one letter each: i 32 bits, b a byte, w 16 bits, q 64 bits, f a
-    float's bits, s a string, P a pointer whose 16 bytes are logged (a structure on the stack), x left out. result: what
+    float's bits, s a string, P a pointer whose 16 bytes are logged
+    (a structure on the stack), Q one whose 8 are, x left out. result: what
     it returns, or a function of mu that gives it."""
     regs = (X.UC_X86_REG_RCX,) + REGS
     xmms = (X.UC_X86_REG_XMM0, X.UC_X86_REG_XMM1, X.UC_X86_REG_XMM2, X.UC_X86_REG_XMM3)
@@ -160,6 +161,8 @@ def logged(name, spec="", result=None):
                 value = struct.unpack("<Q", bytes(mu.mem_read(mu.reg_read(X.UC_X86_REG_RSP) + 8 * (i + 1), 8)))[0]
             if kind == "s":
                 shown.append(repr(STATE["machine"].read_cstr(value)))
+            elif kind == "Q":
+                shown.append(f"[{struct.unpack('<Q', bytes(mu.mem_read(value, 8)))[0]:#x}]")
             elif kind == "P":
                 shown.append("[" + (bytes(mu.mem_read(value, 16)).hex() if value else "null") + "]")
             elif kind != "x":
