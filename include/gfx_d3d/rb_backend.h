@@ -6,13 +6,21 @@
 struct dvar_t;
 
 // What the front end hands the back end each frame (GfxBackEndData, as far as read).
+struct GfxDynamicBuffer;
+struct IDirect3DIndexBuffer9;
 struct GfxBackEndData
 {
-	char unknown0[0x41A68];
+	char unknown0[0x419C0];
+	GfxDynamicBuffer *skinnedCacheVb;
+	char unknown419C8[0x419E0 - 0x419C8];
+	IDirect3DIndexBuffer9 *preTessIb;
+	char unknown419E8[0x41A68 - 0x419E8];
 	unsigned int frameFlags;  // bit 0: a frame to draw (not only commands)
 	char unknown41A6C[0x41A80 - 0x41A6C];
 	int endScene;             // the frame ends the scene (sub_1401DE540)
 };
+static_assert(__builtin_offsetof(GfxBackEndData, preTessIb) == 0x419E0, "GfxBackEndData::preTessIb (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, frameFlags) == 0x41A68, "GfxBackEndData::frameFlags (Store)");
 
 extern const GfxBackEndData *data_14418F0F8;  // backEndData
 extern int data_1444324F0;                    // rg.renderHiResShot
@@ -39,3 +47,19 @@ void sub_1401FBB40();
 void sub_1401B00F0();
 void sub_1401FBB80();
 void sub_1401DE540(int force);
+
+// A render command: its id and byte count, then its own data.
+struct GfxCmdHeader
+{
+	unsigned short id;
+	unsigned short byteCount;
+};
+
+struct GfxRenderCommandExecState
+{
+	const GfxCmdHeader *cmd;
+};
+
+extern int data_144431D48[];  // rg.savedScreenTimes: the scene time each saved screen was last taken at
+void RB_SaveScreenCmd(GfxRenderCommandExecState *execState);
+void RB_SetGammaRamp(const unsigned short *ramp);

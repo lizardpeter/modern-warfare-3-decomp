@@ -143,3 +143,9 @@ iw5mp_ship	140202610	matches	src/gfx_d3d/r_state_vertex.cpp	sub_140202610 (verte
 iw5mp_ship	1401DB500	matches	src/gfx_d3d/r_image.cpp	Load_Texture
 iw5mp_ship	1401DC070	matches	src/gfx_d3d/r_image.cpp	Image_CountMipmaps
 iw5mp_ship	1401DC0A0	matches	src/gfx_d3d/r_image.cpp	Image_SourceBytesPerSlice
+iw5mp_ship	1401D5190	matches	src/gfx_d3d/r_draw_staticmodel.cpp	sub_1401D5190 (static models, lit)
+iw5mp_ship	1401D5BC0	matches	src/gfx_d3d/r_draw_staticmodel.cpp	sub_1401D5BC0 (static models, unlit)
+iw5mp_ship	1401D5E90	matches	src/gfx_d3d/r_draw_staticmodel.cpp	sub_1401D5E90 (cached static models)
+iw5mp_ship	1401BA1F0	matches	src/gfx_d3d/r_draw_xmodel.cpp	R_DrawXModelSkinnedModelSurf
+iw5mp_ship	1401ACC60	matches	src/gfx_d3d/rb_backend.cpp	RB_SaveScreenCmd
+iw5mp_ship	1401ACFA0	matches	src/gfx_d3d/rb_backend.cpp	RB_SetGammaRamp

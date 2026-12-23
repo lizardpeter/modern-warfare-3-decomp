@@ -59,7 +59,7 @@ OUT_ARGS = {"Lock": (2,), "CreateVertexBuffer": (4, 5), "CreateIndexBuffer": (4,
             "GetRenderTargetData": (), "CreateQuery": (1,), "GetData": (0,)}
 # Methods taking a structure by pointer: (argument index after `this`, size).
 POINTED = {"SetViewport": (0, 24), "SetScissorRect": (0, 16), "SetTransform": (1, 64), "SetMaterial": (0, 68),
-           "SetLight": (1, 104), "SetClipPlane": (1, 16)}
+           "SetLight": (1, 104), "SetClipPlane": (1, 16), "SetGammaRamp": (2, 1536)}
 # Shader constant setters: dwords per register (Direct3D 9's bool registers are one BOOL each).
 CONSTANT_SETTERS = {"SetVertexShaderConstantF": 4, "SetVertexShaderConstantI": 4, "SetVertexShaderConstantB": 1,
                     "SetPixelShaderConstantF": 4, "SetPixelShaderConstantI": 4, "SetPixelShaderConstantB": 1}

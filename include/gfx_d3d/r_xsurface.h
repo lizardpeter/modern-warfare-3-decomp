@@ -16,7 +16,9 @@ struct XSurface
 	const unsigned short *triIndices;
 	char unknown18[0x28 - 0x18];
 	const void *verts0;  // a position in its zone's memory (only the low 32 bits are used)
+	char unknown30[0x58 - 0x30];
 };
+static_assert(sizeof(XSurface) == 0x58, "XSurface (Store)");
 static_assert(__builtin_offsetof(XSurface, zoneHandle) == 6, "XSurface::zoneHandle (Store)");
 static_assert(__builtin_offsetof(XSurface, verts0) == 0x28, "XSurface::verts0 (Store)");
 

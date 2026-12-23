@@ -74,3 +74,42 @@ def end_world(data, end_scene, in_scene, device):
 CASES += [{"name": "sub_1401DE540", "ret": "void", "builds": ["iw5mp_ship"], "fakes": END_FAKES,
            "inputs": [{"args": [force], "setup": end_world(data, end, scene, device)}
                       for force in (0, 1) for data in (0, 1) for end in (0, 1) for scene in (0, 1) for device in (0, 1)]}]
+
+
+# RB_SaveScreenCmd (1401ACC60) and RB_SetGammaRamp (1401ACFA0), on the global command buffer state and source.
+G_STATE, G_SOURCE = 0x144191090, 0x144191C70
+TIMES = 0x144431D48
+COMMAND = D.OBJECTS + 0x3000
+
+
+def save_world(slot, saved, now, tess, target):
+    def run(w):
+        D.make_device(w)
+        objects = D.make_objects(w, 3)
+        w.write(0x144760E00, b"".join(struct.pack("<QQQII", D.OBJECTS + 0x3200 if i == 0 else 0, 0xC0100000 + i, 0, 64, 64)
+                                      for i in range(20)))
+        w.write(D.OBJECTS + 0x3200, struct.pack("<Q", objects[2]) + bytes(32))
+        w.write(TIMES, struct.pack("<8i", *(saved if i == slot else -1 for i in range(8))))
+        w.write(G_SOURCE + 0x17C8, struct.pack("<i", now))
+        w.write(G_STATE + 0x110, struct.pack("<Q", D.DEVICE))
+        w.write(G_STATE + 0xBD8, struct.pack("<i", target))
+        w.write(0x14418F0CC, struct.pack("<i", tess))
+        w.write(COMMAND, struct.pack("<HHi", 9, 0x10, slot))
+        w.write(COMMAND + 0x100, struct.pack("<Q", COMMAND))
+    return run
+
+
+def gamma_world(w):
+    D.make_device(w)
+    w.write(0x1444326C0, struct.pack("<Q", D.DEVICE))
+    w.write(0x144435C24, struct.pack("<I", 2))
+
+
+CASES += [
+    {"name": "RB_SaveScreenCmd", "ret": "void", "builds": ["iw5mp_ship"], "fakes": {"RB_EndTessSurface": logged("tess")},
+     "inputs": [{"args": [COMMAND + 0x100], "setup": save_world(slot, saved, 500, tess, target)}
+                for slot in (0, 3) for saved in (499, 500) for tess in (0, 6) for target in (1, 7)]},
+    {"name": "RB_SetGammaRamp", "ret": "void", "builds": ["iw5mp_ship"],
+     "inputs": [{"args": [struct.pack("<256H", *((i * step + 7) & 0xFFFF for i in range(256)))], "setup": gamma_world}
+                for step in (0, 1, 257)]},
+]

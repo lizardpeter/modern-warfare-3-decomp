@@ -58,7 +58,9 @@ struct DxGlobals
 	struct IDirect3DSurface9 *singleSampleDepthStencilSurface;
 	bool stopUpdatingSamplers;  // 1: RB_BeginFrame leaves the texture filters as they are
 	bool inScene;               // between BeginScene and EndScene
-	char unknown356A[0x35C4 - 0x356A];
+	char unknown356A[0x356C - 0x356A];
+	unsigned int targetWindowIndex;
+	char unknown3570[0x35C4 - 0x3570];
 	unsigned int mipBias;  // a float's bits, for D3DSAMP_MIPMAPLODBIAS (R_HW_ForceSamplerState)
 };
 static_assert(__builtin_offsetof(DxGlobals, displayModeCount) == 0x2C, "DxGlobals::displayModeCount (Store)");

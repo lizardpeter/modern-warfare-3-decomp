@@ -26,6 +26,13 @@ struct D3DVERTEXELEMENT9
 };
 static_assert(sizeof(D3DVERTEXELEMENT9) == 8, "D3DVERTEXELEMENT9");
 
+struct D3DGAMMARAMP
+{
+	unsigned short red[256];
+	unsigned short green[256];
+	unsigned short blue[256];
+};
+
 struct D3DVIEWPORT9
 {
 	unsigned int X;
@@ -62,7 +69,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetBackBuffer;  // 18
 	void *GetRasterStatus;  // 19
 	void *SetDialogBoxMode;  // 20
-	void *SetGammaRamp;  // 21
+	void(__stdcall *SetGammaRamp)(IDirect3DDevice9 *device, unsigned int swapChain, unsigned int flags, const D3DGAMMARAMP *ramp);  // 21
 	void *GetGammaRamp;  // 22
 	long(__stdcall *CreateTexture)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int levels, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DBaseTexture9 **texture, void *sharedHandle);  // 23
 	long(__stdcall *CreateVolumeTexture)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int depth, unsigned int levels, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DBaseTexture9 **texture, void *sharedHandle);  // 24
@@ -177,6 +184,7 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateQuery) == 0x3B0, "I
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexShader) == 0x2D8, "IDirect3DDevice9::CreateVertexShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreatePixelShader) == 0x350, "IDirect3DDevice9::CreatePixelShader");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateTexture) == 0xB8, "IDirect3DDevice9::CreateTexture");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetGammaRamp) == 0xA8, "IDirect3DDevice9::SetGammaRamp");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVolumeTexture) == 0xC0, "IDirect3DDevice9::CreateVolumeTexture");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateCubeTexture) == 0xC8, "IDirect3DDevice9::CreateCubeTexture");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateDepthStencilSurface) == 0xE8, "IDirect3DDevice9::CreateDepthStencilSurface");

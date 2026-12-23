@@ -5,3 +5,67 @@
 #include "gfx_d3d/r_xsurface.h"
 
 void sub_1401D6FE0(GfxCmdBufState *state, const XSurface *surf);
+
+// A static model as the world places it (GfxStaticModelDrawInst, as far as read).
+struct GfxStaticModelDrawInst
+{
+	char unknown0[0x42];
+	unsigned short lightingHandle;  // 1: lit by its ground lighting alone
+	char unknown44[0x48 - 0x44];
+	unsigned int groundLighting;    // GfxColor
+	char unknown4C[0x58 - 0x4C];
+};
+static_assert(sizeof(GfxStaticModelDrawInst) == 0x58, "GfxStaticModelDrawInst (Store)");
+
+// The static models drawn with one model's surfaces (a list entry found by a surface's packed position: 12 bits of
+// list position in 4-byte steps, then 4 bits of surface).
+struct GfxStaticModelList
+{
+	const XSurface *surfs;
+	unsigned short count;
+	unsigned short smodels[1];  // world indexes; in a pre-tessellated list, the first one's cache index plus 1
+};
+struct GfxPreTessModelList
+{
+	const XSurface *surfs;
+	unsigned short count;
+	unsigned short cachedIndex;
+	int baseIndex;
+};
+
+// The packed surface positions being walked.
+struct GfxSModelSurfIter
+{
+	const char *lists;
+	const unsigned short *current;
+};
+
+// GfxStaticModelDrawStream, as far as read.
+struct GfxStaticModelDrawStream
+{
+	GfxSModelSurfIter *smodelSurfIter;
+	unsigned short smodelSurfHeader[2];  // the top 4 bits of the second: how many surfaces follow, less 1
+	char unknownC[0x10 - 0xC];
+	const char *lists;
+	char unknown18[0x28 - 0x18];
+	const XSurface *localSurf;
+	unsigned int smodelCount;
+	const unsigned short *smodelList;
+};
+static_assert(__builtin_offsetof(GfxStaticModelDrawStream, smodelList) == 0x38, "smodelList (Store)");
+
+struct GfxWorld
+{
+	char unknown0[0x340];
+	const GfxStaticModelDrawInst *smodelDrawInsts;  // dpvs.smodelDrawInsts
+};
+
+extern const GfxWorld *data_144431BB0;               // rgp.world
+extern IDirect3DVertexBuffer9 *data_14419D0F0;       // gfxBuf.smodelCacheVb
+
+void R_DrawStaticModel_SetPlacement(const GfxStaticModelDrawInst *drawInst, GfxCmdBufSourceState *source);
+void R_SetModelLightingCoordsForSource(unsigned int lightingHandle, GfxCmdBufSourceState *source);
+void R_SetModelGroundLighting(const unsigned int *groundLighting, GfxCmdBufSourceState *source);
+void sub_1401D5190(GfxStaticModelDrawStream *drawStream, const GfxCmdBufContext *prepassContext);
+void sub_1401D5BC0(GfxSModelSurfIter *iter, const GfxCmdBufContext *context);
+void sub_1401D5E90(GfxSModelSurfIter *iter, unsigned int header, const GfxCmdBufContext *context);

@@ -123,19 +123,23 @@ struct GfxViewport
 // The code constants, matrices' versions and code images, as far as read (GfxCmdBufSourceState). The PC has 0x54
 // code constants (the Xbox 360 0x52): code matrices are numbered from 0x54.
 struct GfxImage;
+struct GfxBackEndData;
 struct GfxCmdBufSourceState
 {
 	char unknown0[0xE00];
 	float consts[0x54][4];                      // input.consts
 	const GfxImage *codeImages[30];             // input.codeImages
 	unsigned char codeImageSamplerStates[30];   // input.codeImageSamplerStates
-	char unknown144E[0x163C - 0x144E];
+	char unknown144E[0x1480 - 0x144E];
+	const GfxBackEndData *data;                 // input.data
+	char unknown1488[0x163C - 0x1488];
 	unsigned short constVersions[0x54];
 	char unknown16E4[0x1754 - 0x16E4];
 	unsigned short matrixVersions[16];
 	char unknown1774[0x17C0 - 0x1774];
 	int viewMode;                                // GfxViewMode: 2 is 2D
-	char unknown17C4[0x17CC - 0x17C4];
+	char unknown17C4[0x17C8 - 0x17C4];
+	int sceneTime;                               // sceneDef.time
 	float sceneFloatTime;                        // sceneDef.floatTime
 	char unknown17D0[0x17F8 - 0x17D0];
 	GfxViewport sceneViewport;
@@ -150,6 +154,7 @@ struct GfxCmdBufSourceState
 };
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImages) == 0x1340, "GfxCmdBufSourceState::codeImages");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImageSamplerStates) == 0x1430, "codeImageSamplerStates");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, data) == 0x1480, "GfxCmdBufSourceState::input.data (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, matrixVersions) == 0x1754, "GfxCmdBufSourceState::matrixVersions");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, sceneFloatTime) == 0x17CC, "GfxCmdBufSourceState::sceneDef.floatTime");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, useTextureOverrides) == 0x181E, "useTextureOverrides (Store)");
@@ -199,6 +204,15 @@ inline void R_SetDoubleStreamSource(GfxCmdBufPrimState *state, IDirect3DVertexBu
 		R_ChangeStreamSource(state, 0, vb0, offset0, stride0);
 	if (state->streams[1].vb != vb1 || state->streams[1].offset != offset1 || state->streams[1].stride != stride1)
 		R_ChangeStreamSource(state, 1, vb1, offset1, stride1);
+}
+
+inline void R_SetIndexBuffer(GfxCmdBufPrimState *state, IDirect3DIndexBuffer9 *ib)
+{
+	if (state->indexBuffer != ib)
+	{
+		state->indexBuffer = ib;
+		state->device->lpVtbl->SetIndices(state->device, ib);
+	}
 }
 
 // Store 1401BA5A0 is an out-of-line copy (gfx_d3d/r_state.h:808); the rest of the build inlines it.
