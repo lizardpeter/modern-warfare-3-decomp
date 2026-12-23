@@ -1037,4 +1037,12 @@ const GfxImage *R_OverrideGrayscaleImage(int setting, const dvar_t *dvar)
 	if (setting == 2)
 		return data_144431A88;
 	return setting == 0 ? data_144431A90 : data_144431AA8;
+
+// Store 140200A80  gfx_d3d/r_state.cpp:1831
+// The source state's copy of a render target's size and how its viewport is chosen.
+void R_SetRenderTargetSize(GfxCmdBufSourceState *source, int newTargetId)
+{
+	source->viewportBehavior = data_140499608[newTargetId];
+	source->renderTargetWidth = gfxRenderTargets[newTargetId].width;
+	source->renderTargetHeight = gfxRenderTargets[newTargetId].height;
 }
