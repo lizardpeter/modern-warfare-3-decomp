@@ -57,6 +57,7 @@ struct GfxVkImage
 	u32 arrayLayers;
 	VkSampleCountFlagBits samples;
 	VkImageAspectFlags aspect;
+	VkImageViewType viewType;      // of the views above: what kind of texture shaders see
 	VkImageUsageFlags usage;
 	VkImageLayout layout;          // what the whole image is in, as of the commands recorded so far
 	GfxVkAllocation allocation;
@@ -176,7 +177,8 @@ struct GfxVkContext
 	u64 frameNumber;
 	GfxVkSwapChain swap;
 	bool hasSwapChain;
-	GfxVkImage nullImage;         // what an unbound texture slot reads: one transparent black texel
+	GfxVkImage nullImage;         // what an unbound texture slot reads: one texel of opaque black, Direct3D 9's rule
+	                              // (its `view` for storage images: a texel that is all 0)
 	GfxVkImage nullCube;          // the same for a cube
 	GfxVkImage nullVolume;        // and for a volume
 	GfxVkImage nullDepth;         // a depth format, at the far plane: every comparison passes

@@ -14,19 +14,19 @@ va	name	replacement	note
 1401B72B0	RB_CalcSunSpriteSamples		
 1401B7430			
 1401B7620			
-1401B8160	sub_1401B8160		
-1401B8190	sub_1401B8190		
-1401B81C0	sub_1401B81C0		
-1401B81F0	RB_EndTessSurface		
-1401B8C70	R_DrawSpotShadowMapCallback		
+1401B8160	sub_1401B8160	Vk_sub_1401B8160	
+1401B8190	sub_1401B8190	Vk_sub_1401B8190	
+1401B81C0	sub_1401B81C0	Vk_sub_1401B81C0	
+1401B81F0	RB_EndTessSurface	Vk_RB_EndTessSurface	
+1401B8C70	R_DrawSpotShadowMapCallback	Vk_R_DrawSpotShadowMapCallback	
 1401B9370	sub_1401B9370		
-1401B9F10	R_DrawBspDrawSurfsLitPreTess		
-1401BA1F0	R_DrawXModelSkinnedModelSurf		
-1401BA5A0	R_SetStreamSource		
-1401BAFE0	R_TessParticleCloudList		
-1401BB220	R_TessTrianglesPreTessList		
-1401BB370	R_TessSparkSurfList		
-1401BC4A0	sub_1401BC4A0		
+1401B9F10	R_DrawBspDrawSurfsLitPreTess	Vk_R_DrawBspDrawSurfsLitPreTess	
+1401BA1F0	R_DrawXModelSkinnedModelSurf	Vk_R_DrawXModelSkinnedModelSurf	
+1401BA5A0	R_SetStreamSource	Vk_R_SetStreamSource	
+1401BAFE0	R_TessParticleCloudList	Vk_R_TessParticleCloudList	
+1401BB220	R_TessTrianglesPreTessList	Vk_R_TessTrianglesPreTessList	
+1401BB370	R_TessSparkSurfList	Vk_R_TessSparkSurfList	
+1401BC4A0	sub_1401BC4A0	Vk_sub_1401BC4A0	
 1401C1EE0			
 1401C1F60	R_AllocDynamicVertexBuffer		
 1401C1FE0	sub_1401C1FE0		
@@ -39,13 +39,13 @@ va	name	replacement	note
 1401C2A50			
 1401C2B50	R_LockIndexBuffer		
 1401C3980			
-1401D3780	R_DrawTrianglesLit		
-1401D3B00	R_SetStreamsForBspSurface		
-1401D5190	sub_1401D5190		
-1401D5BC0	sub_1401D5BC0		
-1401D5E90	sub_1401D5E90		
-1401D6120	R_DrawSunShadowMapCallback		
-1401D6FE0	sub_1401D6FE0		
+1401D3780	R_DrawTrianglesLit	Vk_R_DrawTrianglesLit	
+1401D3B00	R_SetStreamsForBspSurface	Vk_R_SetStreamsForBspSurface	
+1401D5190	sub_1401D5190	Vk_sub_1401D5190	
+1401D5BC0	sub_1401D5BC0	Vk_sub_1401D5BC0	
+1401D5E90	sub_1401D5E90	Vk_sub_1401D5E90	
+1401D6120	R_DrawSunShadowMapCallback	Vk_R_DrawSunShadowMapCallback	
+1401D6FE0	sub_1401D6FE0	Vk_sub_1401D6FE0	
 1401DADC0			
 1401DAE20	Image_Create1DTexture_PC		
 1401DAF50	Image_Create2DTexture_PC		
@@ -74,14 +74,14 @@ va	name	replacement	note
 1401DFCC0			
 1401DFEB0			
 1401E04D0	sub_1401E04D0		
-1401E6210	Load_CreateMaterialPixelShader		
-1401E6320	Load_CreateMaterialVertexShader		
+1401E6210	Load_CreateMaterialPixelShader	Vk_Load_CreateMaterialPixelShader	
+1401E6320	Load_CreateMaterialVertexShader	Vk_Load_CreateMaterialVertexShader	
 1401E6910			
 1401E6960			
 1401E69B0			
 1401E6A10			
-1401E6AC0	sub_1401E6AC0		
-1401E6BE0	sub_1401E6BE0		
+1401E6AC0	sub_1401E6AC0	Vk_sub_1401E6AC0	
+1401E6BE0	sub_1401E6BE0	Vk_sub_1401E6BE0	
 1401E8E20	RB_PatchModelLighting		
 1401F52B0			
 1401F5BC0			
@@ -90,43 +90,43 @@ va	name	replacement	note
 1401F6360			
 1401FBB40	sub_1401FBB40		
 1401FBBE0	R_SetIndexData		
-1401FBD00	R_SetPassPixelShaderStableArguments		
-1401FBEA0	R_SetPassShaderObjectArguments		
-1401FC080	R_SetPassShaderStableArguments		
-1401FC290	R_SetPassVertexShaderStableArguments		
-1401FC430	R_SetPixelShader		
-1401FC6E0	R_SetVertexShader		
-1401FC720	R_SetVertexShaderConstantFromCode		
-1401FC840	R_SetupPass		
-1401FC9F0	R_SetupPassPerPrimArgs		
-1401FCBC0	R_UpdateVertexDecl		
+1401FBD00	R_SetPassPixelShaderStableArguments	Vk_R_SetPassPixelShaderStableArguments	
+1401FBEA0	R_SetPassShaderObjectArguments	Vk_R_SetPassShaderObjectArguments	
+1401FC080	R_SetPassShaderStableArguments	Vk_R_SetPassShaderStableArguments	
+1401FC290	R_SetPassVertexShaderStableArguments	Vk_R_SetPassVertexShaderStableArguments	
+1401FC430	R_SetPixelShader	Vk_R_SetPixelShader	
+1401FC6E0	R_SetVertexShader	Vk_R_SetVertexShader	
+1401FC720	R_SetVertexShaderConstantFromCode	Vk_R_SetVertexShaderConstantFromCode	
+1401FC840	R_SetupPass	Vk_R_SetupPass	
+1401FC9F0	R_SetupPassPerPrimArgs	Vk_R_SetupPassPerPrimArgs	
+1401FCBC0	R_UpdateVertexDecl	Vk_R_UpdateVertexDecl	
 1401FE7D0	R_ChangeDepthRange		
-1401FE9A0	R_ChangeState_0		
-1401FEBE0	R_ChangeState_1		
-1401FEDF0	R_ClearAllStreamSources		
+1401FE9A0	R_ChangeState_0	Vk_R_ChangeState_0	
+1401FEBE0	R_ChangeState_1	Vk_R_ChangeState_1	
+1401FEDF0	R_ClearAllStreamSources	Vk_R_ClearAllStreamSources	
 1401FEE70	R_ClearScreen		
-1401FF230	R_DisableSampler		
-1401FF320	R_DrawIndexedPrimitive		
-1401FF360	sub_1401FF360		
-1401FF6E0	R_ForceSetPolygonOffset		
+1401FF230	R_DisableSampler	Vk_R_DisableSampler	
+1401FF320	R_DrawIndexedPrimitive	Vk_R_DrawIndexedPrimitive	
+1401FF360	sub_1401FF360	Vk_sub_1401FF360	
+1401FF6E0	R_ForceSetPolygonOffset	-	only R_ChangeState_1 (1401FECA1) and sub_140200340 call it; neither does with Vulkan
 1401FFDD0	R_HW_DisableScissor		
 1401FFE20	R_HW_EnableScissor2D		
 1401FFE60	R_HW_EnableScissor		
-1401FFEC0	R_HW_SetBackStencilOp		
-1401FFF40	R_HW_SetBlend		
-140200090	R_HW_SetFrontStencilOp		
-140200110	R_HW_SetSamplerState		
+1401FFEC0	R_HW_SetBackStencilOp	-	only R_ChangeState_1 (1401FED6B) and sub_140200340 call it; neither does with Vulkan
+1401FFF40	R_HW_SetBlend	-	only R_ChangeState_0 calls it (1401FEBC3), whose Vulkan version sets no device state
+140200090	R_HW_SetFrontStencilOp	-	only R_ChangeState_1 (1401FED3D) and sub_140200340 call it; neither does with Vulkan
+140200110	R_HW_SetSamplerState	Vk_R_HW_SetSamplerState	
 1402002A0	R_HW_SetScissor	Vk_R_HW_SetScissor	
-140200340	sub_140200340		
-140200660	sub_140200660		
-140200760	sub_140200760		
+140200340	sub_140200340	-	only R_InitCmdBufState calls it (140201E54); its Vulkan version doesn't
+140200660	sub_140200660	Vk_sub_140200660	
+140200760	sub_140200760	Vk_sub_140200760	
 1402008D0	R_SetRenderTarget		
-140200AC0	R_SetSampler		
+140200AC0	R_SetSampler	Vk_R_SetSampler	
 1402010F0	R_SetViewport		
-1402018B0	R_HW_ForceSamplerState		
-140201DD0	R_InitCmdBufState		
-1402023E0	Load_BuildVertexDecl		
-140202610	sub_140202610		
+1402018B0	R_HW_ForceSamplerState	-	only R_InitCmdBufState calls it (140201EA0, 140201ED0); its Vulkan version doesn't
+140201DD0	R_InitCmdBufState	Vk_R_InitCmdBufState	
+1402023E0	Load_BuildVertexDecl	Vk_Load_BuildVertexDecl	
+140202610	sub_140202610	Vk_sub_140202610	
 140202C80			
 140208960			
 140208AF0			

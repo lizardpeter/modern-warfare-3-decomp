@@ -158,7 +158,9 @@ struct GfxVkStageBindings
 	VkSampler samplers[GFXVK_SAMPLER_SLOTS];
 	GfxVkView resources[GFXVK_RESOURCE_SLOTS];
 	GfxVkView unordered[GFXVK_UNORDERED_SLOTS];
-	bool dirty;
+	bool dirty;                    // the set no longer says what is bound: the next draw writes another
+	bool unbound;                  // only it, or an offset into the constants, has to be bound again
+	VkDescriptorSet set;           // the last one written, for the shader in force
 };
 
 class GfxDevice
@@ -179,7 +181,7 @@ public:
 	void ClearDepthStencil(GfxVkImage *image, bool clearDepth, float depth, bool clearStencil, u8 stencil);
 	void SetViewport(const int *rect, float minDepth, float maxDepth);
 	// Where pixel centres are: at .5 (Vulkan's rule and Direct3D 10's, the default) or at whole coordinates (Direct3D
-	// 9's), which moves everything drawn half a pixel right and down. Applies from the next SetViewport.
+	// 9's), which moves everything drawn half a pixel right and down.
 	void SetPixelCenters(bool whole);
 	void SetScissor(const int *rect);
 	void SetRenderStates(const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,

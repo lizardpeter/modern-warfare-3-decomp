@@ -134,6 +134,7 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	const VkImageViewType type = volume ? VK_IMAGE_VIEW_TYPE_3D
 		: parms->cube ? (parms->arrayLayers > 6 ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_CUBE)
 		: parms->arrayLayers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+	image->viewType = type;
 	image->view = GfxVkImage_CreateView(image, type, 0, parms->mipLevels, 0, parms->arrayLayers);
 	image->textureView = image->view;
 	const VkComponentMapping *map = &parms->components;
