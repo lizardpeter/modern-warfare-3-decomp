@@ -30,6 +30,24 @@ static VkEngineShader *MakeShader(const u32 *tokens)
 	return shader;
 }
 
+static void FreeShader(VkEngineShader *shader)
+{
+	if (shader && shader->shader)
+		GfxVkShader_Destroy(shader->shader);
+	GfxVkPlatform_Free(shader);
+}
+
+void VkVideoConvert_FreeShaders()
+{
+	GfxVideoConvert *convert = &data_1448D0E40;
+	FreeShader(VkShaderOf(convert->pixelShader));
+	FreeShader(VkShaderOf(convert->vertexShader));
+	GfxVkPlatform_Free((void *)convert->vertexDecl);
+	convert->pixelShader = nullptr;
+	convert->vertexShader = nullptr;
+	convert->vertexDecl = nullptr;
+}
+
 static IDirect3DBaseTexture9 *MakeTexture(int width, int height, u32 usage, u32 pool)
 {
 	VkTextureParms parms = {};

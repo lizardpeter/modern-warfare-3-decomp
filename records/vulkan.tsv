@@ -6,20 +6,20 @@ va	name	replacement	note
 1401ACC60	RB_SaveScreenCmd	Vk_RB_SaveScreenCmd	
 1401ACFA0	RB_SetGammaRamp	Vk_RB_SetGammaRamp	
 1401ADBA0	RB_StretchRawCmd	Vk_RB_StretchRawCmd	
-1401ADD20	RB_SwapBuffers		
-1401B00F0	sub_1401B00F0		
+1401ADD20	RB_SwapBuffers	Vk_RB_SwapBuffers	
+1401B00F0	sub_1401B00F0	Vk_sub_1401B00F0	
 1401B0120	sub_1401B0120	Vk_sub_1401B0120	
-1401B05D0			
+1401B05D0	RB_StandardDrawCommands	Vk_RB_StandardDrawCommands	
 1401B7110	sub_1401B7110	Vk_sub_1401B7110	
 1401B72B0	RB_CalcSunSpriteSamples	Vk_RB_CalcSunSpriteSamples	
-1401B7430			
-1401B7620			
+1401B7430	RB_DrawOcclusionQueries	Vk_RB_DrawOcclusionQueries	
+1401B7620	RB_FreeOcclusionQueries	Vk_RB_FreeOcclusionQueries	
 1401B8160	sub_1401B8160	Vk_sub_1401B8160	
 1401B8190	sub_1401B8190	Vk_sub_1401B8190	
 1401B81C0	sub_1401B81C0	Vk_sub_1401B81C0	
 1401B81F0	RB_EndTessSurface	Vk_RB_EndTessSurface	
 1401B8C70	R_DrawSpotShadowMapCallback	Vk_R_DrawSpotShadowMapCallback	
-1401B9370	sub_1401B9370		
+1401B9370	sub_1401B9370	Vk_sub_1401B9370	
 1401B9F10	R_DrawBspDrawSurfsLitPreTess	Vk_R_DrawBspDrawSurfsLitPreTess	
 1401BA1F0	R_DrawXModelSkinnedModelSurf	Vk_R_DrawXModelSkinnedModelSurf	
 1401BA5A0	R_SetStreamSource	Vk_R_SetStreamSource	
@@ -27,19 +27,19 @@ va	name	replacement	note
 1401BB220	R_TessTrianglesPreTessList	Vk_R_TessTrianglesPreTessList	
 1401BB370	R_TessSparkSurfList	Vk_R_TessSparkSurfList	
 1401BC4A0	sub_1401BC4A0	Vk_sub_1401BC4A0	
-1401C1EE0		Vk_sub_1401C1EE0	
+1401C1EE0	Load_VertexBuffer	Vk_sub_1401C1EE0	
 1401C1F60	R_AllocDynamicVertexBuffer	Vk_R_AllocDynamicVertexBuffer	
 1401C1FE0	sub_1401C1FE0	Vk_sub_1401C1FE0	
 1401C2070	R_AllocStaticVertexBuffer	Vk_R_AllocStaticVertexBuffer	
 1401C2140	R_CreateDynamicBuffers	Vk_R_CreateDynamicBuffers	
 1401C22D0	R_CreateParticleCloudBuffer	Vk_R_CreateParticleCloudBuffer	
-1401C2890			
-1401C2990			
+1401C2890	R_DestroyDynamicBuffers	Vk_R_DestroyDynamicBuffers	
+1401C2990	R_DestroyParticleCloudBuffer	Vk_R_DestroyParticleCloudBuffer	
 1401C2A40	R_UnlockIndexBuffer	Vk_R_UnlockIndexBuffer	
-1401C2A50			
+1401C2A50	R_FreeStaticVertexBuffer	Vk_R_FreeStaticVertexBuffer	
 1401C2AA0	R_InitDynamicVertexBufferState	Vk_R_InitDynamicVertexBufferState	
 1401C2B50	R_LockIndexBuffer	Vk_R_LockIndexBuffer	
-1401C3980			
+1401C3980	R_Cinematic_EndLostDevice	-	only R_CheckLostDevice calls it (1401DE4C0), after a reset, which Vulkan has none of
 1401D3780	R_DrawTrianglesLit	Vk_R_DrawTrianglesLit	
 1401D3B00	R_SetStreamsForBspSurface	Vk_R_SetStreamsForBspSurface	
 1401D5190	sub_1401D5190	Vk_sub_1401D5190	
@@ -47,50 +47,51 @@ va	name	replacement	note
 1401D5E90	sub_1401D5E90	Vk_sub_1401D5E90	
 1401D6120	R_DrawSunShadowMapCallback	Vk_R_DrawSunShadowMapCallback	
 1401D6FE0	sub_1401D6FE0	Vk_sub_1401D6FE0	
-1401DADC0			
+1401DADC0	Image_AssignDefaultTexture	Vk_Image_AssignDefaultTexture	
 1401DAE20	Image_Create1DTexture_PC	Vk_Image_Create1DTexture_PC	
 1401DAF50	Image_Create2DTexture_PC	Vk_Image_Create2DTexture_PC	
 1401DB090	Image_Create3DTexture_PC	Vk_Image_Create3DTexture_PC	
 1401DB1E0	Image_CreateCubeTexture_PC	Vk_Image_CreateCubeTexture_PC	
 1401DB2C0	Image_GetSurface	Vk_Image_GetSurface	
-1401DB3A0			
-1401DB440			
+1401DB3A0	Image_Release	Vk_Image_Release	
+1401DB440	Image_UpdatePicmip	Vk_Image_UpdatePicmip	
 1401DB500	Load_Texture	Vk_Load_Texture	
-1401DB890			
-1401DB920			
-1401DB950			
+1401DB890	R_DelayLoadImage	Vk_R_DelayLoadImage	
+1401DB920	R_ReleaseLostImage	Vk_R_ReleaseLostImage	
+1401DB950	R_ImageList_f	Vk_R_ImageList_f	
 1401DC600	Image_Upload3D_CopyData_PC	Vk_Image_Upload3D_CopyData_PC	
 1401DC7F0	Image_UploadData	Vk_Image_UploadData	
-1401DDE10			
-1401DDFB0			
-1401DE2A0	R_CheckLostDevice		
+1401DDE10	sub_1401DDE10	-	an error's text (comutil's _com_error); its COM pointer is never set, and no Direct3D object is involved
+1401DDFB0	R_BeginRegistration	Vk_R_BeginRegistration	
+1401DE2A0	R_CheckLostDevice	Vk_R_CheckLostDevice	
 1401DE540	sub_1401DE540	Vk_sub_1401DE540	
-1401DE670			
+1401DE670	R_CreateDeviceInternal	Vk_R_CreateDeviceInternal	
 1401DE770	R_CreateForInitOrReset	Vk_R_CreateForInitOrReset	
 1401DE9B0	R_EnumDisplayModes	-	Replaced for both renderers by P0031 (enhanced/gfx_d3d/r_init.cpp), which reads the modes from Windows when there is no IDirect3D9
-1401DEDC0	R_ErrorDescription		
-1401DF000			
-1401DF650			
-1401DF730			
-1401DF920			
-1401DFCC0			
-1401DFEB0			
-1401E04D0	sub_1401E04D0		
+1401DEDC0	R_ErrorDescription	-	an error's text (comutil's _com_error); its COM pointer is never set, and no Direct3D object is involved
+1401DF000	R_InitGraphicsApi	Vk_R_InitGraphicsApi	
+1401DF650	sub_1401DF650	-	no Direct3D call is in it: it waits with Sleep for the frames sub_1401E04D0 (replaced) counts
+1401DF730	R_ReleaseForShutdownOrReset	Vk_R_ReleaseForShutdownOrReset	
+1401DF920	R_SetD3DPresentParameters	Vk_R_SetD3DPresentParameters	
+1401DFCC0	R_Shutdown	Vk_R_Shutdown	
+1401DFEB0	R_StoreDirect3DCaps	Vk_R_StoreDirect3DCaps	
+1401E04D0	sub_1401E04D0	Vk_sub_1401E04D0	
 1401E6210	Load_CreateMaterialPixelShader	Vk_Load_CreateMaterialPixelShader	
 1401E6320	Load_CreateMaterialVertexShader	Vk_Load_CreateMaterialVertexShader	
-1401E6910			
-1401E6960			
-1401E69B0			
-1401E6A10			
+1401E6910	sub_1401E6910	Vk_sub_1401E6910	
+1401E6960	sub_1401E6960	Vk_sub_1401E6960	
+1401E69B0	sub_1401E69B0	Vk_sub_1401E69B0	
+1401E6A10	sub_1401E6A10	Vk_sub_1401E6A10	
 1401E6AC0	sub_1401E6AC0	Vk_sub_1401E6AC0	
 1401E6BE0	sub_1401E6BE0	Vk_sub_1401E6BE0	
 1401E8E20	RB_PatchModelLighting	Vk_RB_PatchModelLighting	
-1401F52B0			
-1401F5BC0			
+1401F52B0	R_ShutdownRenderBuffers	Vk_R_ShutdownRenderBuffers	
+1401F5BC0	R_GetDepthStencilFormat	Vk_R_GetDepthStencilFormat	
 1401F5C50	R_InitFullscreenRenderTargetImage	Vk_R_InitFullscreenRenderTargetImage	
-1401F5E40	R_InitRenderTargets		
-1401F6360			
-1401FBB40	sub_1401FBB40		
+1401F5E40	R_InitRenderTargets	Vk_R_InitRenderTargets	
+1401F6250	R_InitShadowmapRenderTarget	Vk_R_InitShadowmapRenderTarget	
+1401F6360	R_ShutdownRenderTargets	Vk_R_ShutdownRenderTargets	
+1401FBB40	sub_1401FBB40	Vk_sub_1401FBB40	
 1401FBBE0	R_SetIndexData	Vk_R_SetIndexData	
 1401FBD00	R_SetPassPixelShaderStableArguments	Vk_R_SetPassPixelShaderStableArguments	
 1401FBEA0	R_SetPassShaderObjectArguments	Vk_R_SetPassShaderObjectArguments	
@@ -106,7 +107,7 @@ va	name	replacement	note
 1401FE9A0	R_ChangeState_0	Vk_R_ChangeState_0	
 1401FEBE0	R_ChangeState_1	Vk_R_ChangeState_1	
 1401FEDF0	R_ClearAllStreamSources	Vk_R_ClearAllStreamSources	
-1401FEE70	R_ClearScreen		
+1401FEE70	R_ClearScreen	Vk_R_ClearScreen	
 1401FF230	R_DisableSampler	Vk_R_DisableSampler	
 1401FF320	R_DrawIndexedPrimitive	Vk_R_DrawIndexedPrimitive	
 1401FF360	sub_1401FF360	Vk_sub_1401FF360	
@@ -129,25 +130,27 @@ va	name	replacement	note
 140201DD0	R_InitCmdBufState	Vk_R_InitCmdBufState	
 1402023E0	Load_BuildVertexDecl	Vk_Load_BuildVertexDecl	
 140202610	sub_140202610	Vk_sub_140202610	
-140202C80			
-140208960			
-140208AF0			
-140208C30			
-140209D20			
-140209DF0			
-140209E50			
-14020A280			
-14020B6A0			
-14020B700			
-14020B800			
-14020BA20			
-14020BA50			
-14020BAB0			
-14020BF10			
-14020BF50			
-14020C1F0			
-14020C220			
-14020C320			
-140217320			
+140202C80	sub_140202C80	Vk_sub_140202C80	
+140208960	R_AvailableTextureMemory	Vk_R_AvailableTextureMemory	
+140208AF0	sub_140208AF0	-	only R_AvailableTextureMemory (140208960) and its enumeration callbacks (140208910, 140208940) reach it
+140208C30	sub_140208C30	-	only R_AvailableTextureMemory (140208960) and its enumeration callbacks (140208910, 140208940) reach it
+140209D20	R_MarkDrawPending	Vk_R_MarkDrawPending	
+140209DF0	R_EndFenceBusy	Vk_R_EndFenceBusy	
+140209E50	R_GenerateGlassVertsNeedsToWait	Vk_R_GenerateGlassVertsNeedsToWait	
+14020A280	R_EndFencePending	Vk_R_EndFencePending	
+14020B6A0	DSound_Init	-	the voice chat's DirectSound, not Direct3D
+14020B700	DSound_NewSample	-	the voice chat's DirectSound, not Direct3D
+14020B800	DSound_PlayFrame	-	the voice chat's DirectSound, not Direct3D
+14020BA20	DSound_Shutdown	-	the voice chat's DirectSound, not Direct3D
+14020BA50	DSound_StopSample	-	the voice chat's DirectSound, not Direct3D
+14020BAB0	DSound_AddSamples	-	the voice chat's DirectSound, not Direct3D
+14020BF10	DSoundRecord_DestroySample	-	the voice chat's DirectSound, not Direct3D
+14020BF50	DSoundRecord_Frame	-	the voice chat's DirectSound, not Direct3D
+14020C1F0	DSoundRecord_Shutdown	-	the voice chat's DirectSound, not Direct3D
+14020C220	DSoundRecord_Start	-	the voice chat's DirectSound, not Direct3D
+14020C320	DSoundRecord_Stop	-	the voice chat's DirectSound, not Direct3D
+140217320	sub_140217320	Vk_sub_140217320	
+1402174A0	sub_1402174A0	Vk_sub_1402174A0	
 14021BF30	sub_14021BF30	Vk_sub_14021BF30	
 14021C3D0	sub_14021C3D0	Vk_sub_14021C3D0	
+14021C6D0	sub_14021C6D0	Vk_sub_14021C6D0	

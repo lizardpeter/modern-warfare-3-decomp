@@ -8,3 +8,4 @@ GetRawInputData
 GetMessageTime
 GetKeyState
 EnumDisplaySettingsA
+ChangeDisplaySettingsExA

@@ -37,6 +37,30 @@ enum
 static GfxVkMutex s_lock;
 u32 vkResourcesWaiting;
 static VkTexture *s_waiting;
+struct VkSpareBuffer
+{
+	GfxVkBuffer buffer;
+	u64 frame;                   // the last frame that may read it
+};
+
+static VkTexture *s_textures;          // every one there is, so that the device can end while the game holds some
+static VkGeometryBuffer *s_buffers;
+
+template <typename T> static void Enlist(T **list, T *item)
+{
+	item->next = *list;
+	item->link = list;
+	if (*list)
+		(*list)->link = &item->next;
+	*list = item;
+}
+
+template <typename T> static void Delist(T *item)
+{
+	*item->link = item->next;
+	if (item->next)
+		item->next->link = item->link;
+}
 
 struct Locked
 {
@@ -187,9 +211,27 @@ static void BeforeFrame()
 			DestroyBatch(&batch);
 }
 
+// The game lets go of some textures only after the device they were made for is gone (R_Shutdown), which Direct3D allows by
+// keeping the device until then. Here they lose their memory with it, and are only their description until released.
 static void ShutDown()
 {
 	Locked lock;
+	for (VkTexture *texture = s_textures; texture; texture = texture->next)
+	{
+		GfxVkImage_Destroy(&texture->image);
+		texture->waiting = false;
+		texture->nextWaiting = nullptr;
+		texture->batch = 0;
+	}
+	for (VkGeometryBuffer *buffer = s_buffers; buffer; buffer = buffer->next)
+	{
+		GfxVkBuffer_Destroy(&buffer->buffer);
+		for (u32 i = 0; i < buffer->spareCount; i++)
+			GfxVkBuffer_Destroy(&buffer->spares[i].buffer);
+		buffer->spareCount = 0;
+		buffer->current = VK_NULL_HANDLE;
+		buffer->batch = 0;
+	}
 	for (UploadBatch &batch : s_batches)
 	{
 		if (batch.submitted)
@@ -788,9 +830,33 @@ VkTexture *VkTexture_Create(const VkTextureParms *parms)
 	const bool ok = texture->levels > chain || chain > 16 ? Fail("a texture with more levels than its size has")
 		: texture->pool == 2 ? MakeShadow(texture) : CreateImage(texture, parms);
 	if (ok)
+	{
+		Locked lock;
+		__atomic_store_n(&gfxVk.shuttingDown, &ShutDown, __ATOMIC_RELEASE);
+		Enlist(&s_textures, texture);
 		return texture;
+	}
 	GfxVkPlatform_Free(texture);
 	return nullptr;
+}
+
+VkTexture *VkTexture_CreateNone(u32 width, u32 height)
+{
+	VkTexture *texture = (VkTexture *)GfxVkPlatform_Alloc(sizeof(VkTexture));
+	if (!texture)
+	{
+		Fail("out of memory for a texture");
+		return nullptr;
+	}
+	texture->d3dFormat = 0x4C4C554E;  // 'NULL'
+	texture->usage = 1;
+	texture->references = 1;
+	texture->width = width;
+	texture->height = height;
+	texture->depth = texture->levels = texture->faces = texture->blockSize = 1;
+	Locked lock;
+	Enlist(&s_textures, texture);
+	return texture;
 }
 
 static bool WriteShadow(VkTexture *texture, const VkTextureBox *box, const u8 *texels, u64 rowPitch, u64 slicePitch)
@@ -907,6 +973,7 @@ void VkTexture_Release(VkTexture *texture)
 	{
 		Locked lock;
 		StopWaiting(texture);
+		Delist(texture);
 		DestroyAfterBatch(texture->batch, &texture->image, nullptr);
 	}
 	GfxVkPlatform_Free(texture->shadow);
@@ -915,11 +982,6 @@ void VkTexture_Release(VkTexture *texture)
 }
 
 // ---- vertex and index buffers ------------------------------------------------------------------------------
-struct VkSpareBuffer
-{
-	GfxVkBuffer buffer;
-	u64 frame;                   // the last frame that may read it
-};
 
 VkGeometryBuffer *VkGeometryBuffer_Create(u32 size, bool index, bool dynamic)
 {
@@ -940,6 +1002,9 @@ VkGeometryBuffer *VkGeometryBuffer_Create(u32 size, bool index, bool dynamic)
 		return nullptr;
 	}
 	buffer->current = buffer->buffer.buffer;
+	Locked lock;
+	__atomic_store_n(&gfxVk.shuttingDown, &ShutDown, __ATOMIC_RELEASE);
+	Enlist(&s_buffers, buffer);
 	return buffer;
 }
 
@@ -1044,6 +1109,7 @@ void VkGeometryBuffer_Release(VkGeometryBuffer *buffer)
 		return;
 	{
 		Locked lock;
+		Delist(buffer);
 		DestroyAfterBatch(buffer->batch, nullptr, &buffer->buffer);
 	}
 	for (u32 i = 0; i < buffer->spareCount; i++)

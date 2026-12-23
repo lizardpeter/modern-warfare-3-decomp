@@ -2,6 +2,8 @@
 //
 // That sRGB writes are off stands in GfxCmdBufState: each draw gives the device what it says.
 
+#include <math.h>
+
 #include "engine.h"
 
 // For R_HW_SetScissor (Store 1402002A0).
@@ -101,4 +103,26 @@ extern "C" void Vk_R_SetRenderTarget(GfxCmdBufContext context, int newTargetId)
 	state->renderTargetId = newTargetId;
 	context.source->viewMode = 0;
 	context.source->viewportIsDirty = true;
+}
+
+// One channel of a D3DCOLOR.
+static inline unsigned char R_ColorByte(float value)
+{
+	int byte = (int)floor(value * 255.0f + 0.5f);
+	if (byte > 255)
+		byte = 255;
+	return byte > 0 ? byte : 0;
+}
+
+// For R_ClearScreen (Store 1401FEE70).
+extern "C" void Vk_R_ClearScreen(IDirect3DDevice9 *, unsigned char whichToClear, const float *color, float depth,
+	unsigned char stencil, const GfxViewport *viewport)
+{
+	const unsigned int packed = (unsigned int)R_ColorByte(color[3]) << 24 | R_ColorByte(color[0]) << 16
+		| R_ColorByte(color[1]) << 8 | R_ColorByte(color[2]);
+	RECT rect;
+	if (viewport)
+		rect = {viewport->x, viewport->y, viewport->x + viewport->width, viewport->y + viewport->height};
+	VkTargets_Clear(whichToClear, viewport ? &rect : nullptr, viewport != nullptr, packed, depth, stencil,
+		gfxCmdBufState.activeStateBits[0] >> 30 & 1);
 }

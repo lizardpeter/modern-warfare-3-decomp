@@ -177,6 +177,14 @@ def check_targets(build, exe_path, pe, redirects):
                     hits.append(line.strip())
             if scan.wait():
                 sys.exit(f"could not disassemble {exe_path} to check redirect targets")
+    # A replaced function's own loops back to its start are gone with it: every entry is a jump before any of them runs.
+    def own(line):
+        source, target = re.match(r"\s*(?:\S+:)?\s*([0-9A-Fa-f]{9})\b", line), re.search(r"0x([0-9a-fA-F]+)\s*$", line.split("<")[0])
+        if not source or not target:
+            return False
+        a, b = int(source[1], 16), int(target[1], 16)
+        return any(va < b < va + PATCH_SIZE and va <= a < va + extent(va) for va, _ in redirects)
+    hits = [line for line in hits if not own(line)]
     if hits:
         problems.append(f"the exe branches into the first {PATCH_SIZE} bytes of a redirect target:\n    "
                         + "\n    ".join(hits[:10]))

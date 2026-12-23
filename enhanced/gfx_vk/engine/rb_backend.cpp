@@ -7,6 +7,9 @@
 
 #include "engine.h"
 #include "vk_platform.h"
+#include "window.h"
+#include "gfx_d3d/r_buffers.h"
+#include "gfx_d3d/r_init.h"
 #include "gfx_d3d/rb_backend.h"
 #include "qcommon/dvar.h"
 
@@ -30,7 +33,7 @@ extern "C" void Vk_RB_BeginFrame(const GfxBackEndData *data)
 	if (!data_1444324F0)
 		++data_14442F454;
 	data_14418F0F8 = data;
-	if (!dx.stopUpdatingSamplers)
+	if (!dx.deviceLost)
 	{
 		if (R_CheckDvarModified(r_texFilterAnisoMax) || R_CheckDvarModified(r_texFilterDisable)
 			|| R_CheckDvarModified(r_texFilterAnisoMin) || R_CheckDvarModified(r_texFilterMipMode)
@@ -186,4 +189,77 @@ extern "C" void Vk_RB_StretchRawCmd(GfxRenderCommandExecState *execState)
 	}
 	GfxVkPlatform_Free(texels);
 	execState->cmd = NextCommand(execState->cmd);
+}
+
+// ---- showing the frame -------------------------------------------------------------------------------------
+// For RB_SwapBuffers (Store 1401ADD20). Without the original's Sleep(1) before each present (bugs.tsv B0040).
+extern "C" void Vk_RB_SwapBuffers()
+{
+	sub_140217F30();
+	if (data_1444324F0)
+	{
+		sub_140217320((IDirect3DDevice9 *)dx.device, gfxRenderTargets[1].color);
+	}
+	else if (sub_140217490())
+	{
+		sub_1402174A0();
+	}
+	else
+	{
+		VkWindow_Frame();
+		VkFrame_Present();
+	}
+	dx.swapFence = data_144435AF8[(unsigned int)data_144435BF8];
+	data_144435BF8 = (data_144435BF8 + 1) & 31;
+	VkQuery_Issue(VkQueryOf(dx.swapFence), 1);  // D3DISSUE_END
+	sub_1401DDF80(dx.swapFence);
+	data_14419D150->used = 0;
+}
+
+// For sub_140217320 (mjpeg/mjpeg.cpp): a frame of a high resolution screenshot, resolved, read back and handed to the encoder's
+// thread, which is done with it when this returns.
+extern "C" void Vk_sub_140217320(IDirect3DDevice9 *, IDirect3DSurface9 *surface)
+{
+	VkTexture *from = VkTextureOf(surface);
+	const u32 width = from->image.extent.width, height = from->image.extent.height;
+	if (!data_1448CD4E0)
+	{
+		VkTextureParms parms = {};
+		parms.width = width;
+		parms.height = height;
+		parms.depth = parms.levels = 1;
+		parms.d3dFormat = from->d3dFormat;
+		parms.pool = 2;  // D3DPOOL_SYSTEMMEM
+		data_1448CD4E0 = (IDirect3DSurface9 *)VkTexture_Create(&parms);
+		parms.pool = 0;
+		parms.usage = 1;  // D3DUSAGE_RENDERTARGET
+		data_1448CD4E8 = (IDirect3DSurface9 *)VkTexture_Create(&parms);
+	}
+	VkTexture *frame = VkTextureOf(data_1448CD4E0), *resolved = VkTextureOf(data_1448CD4E8);
+	if (!frame || !resolved)
+		return;
+	if (from->image.samples != VK_SAMPLE_COUNT_1_BIT)
+	{
+		if (!VkTexture_StretchRect(from, nullptr, resolved, nullptr, 0))  // D3DTEXF_NONE
+			return;
+		from = resolved;
+	}
+	u32 rowPitch, slicePitch;
+	u8 *texels = VkTexture_Lock(frame, 0, 0, &rowPitch, &slicePitch);
+	if (!texels)
+		return;
+	VkTexture_ReadBack(from, texels, rowPitch);
+	data_1448CD4F8 = texels;
+	ReleaseSemaphore((HANDLE)data_1448CD4D0, 1, nullptr);
+	WaitForSingleObject((HANDLE)data_1448CD4D8, 0xFFFFFFFF);
+	VkTexture_Unlock(frame, 0, 0, false);
+}
+
+// For sub_1402174A0.
+extern "C" void Vk_sub_1402174A0()
+{
+	VkTexture_Release(VkTextureOf(data_1448CD4E0));
+	data_1448CD4E0 = nullptr;
+	VkTexture_Release(VkTextureOf(data_1448CD4E8));
+	data_1448CD4E8 = nullptr;
 }

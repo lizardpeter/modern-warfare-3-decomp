@@ -47,6 +47,7 @@ struct VkTexture
 	u32 dirtyCount, dirtyCapacity;
 	VkTexture *nextWaiting;        // the list VkResources_Flush empties
 	bool waiting;
+	VkTexture *next, **link;       // every texture there is
 };
 
 // The engine's vertex and index buffers (IDirect3DVertexBuffer9 *, IDirect3DIndexBuffer9 *).
@@ -69,6 +70,7 @@ struct VkGeometryBuffer
 	u64 batch;                     // as VkTexture's
 	struct VkSpareBuffer *spares;  // a dynamic buffer's earlier places, reused when the GPU is done with them
 	u32 spareCount, spareCapacity;
+	VkGeometryBuffer *next, **link;  // every buffer there is
 };
 
 inline VkTexture *VkTextureOf(IDirect3DBaseTexture9 *texture) { return (VkTexture *)texture; }
@@ -169,6 +171,9 @@ bool VkTexture_StretchRect(VkTexture *from, const RECT *fromRect, VkTexture *to,
 // GPU to finish everything recorded so far.
 bool VkTexture_ReadBack(VkTexture *from, void *texels, u32 rowPitch);
 
+// Frees the video conversion's shaders and vertex layout (r_video_convert.cpp).
+void VkVideoConvert_FreeShaders();
+
 // ---- queries (vk_queries.cpp) ----------------------------------------------------------------------------------
 // Behind IDirect3DQuery9 *. Issue and Release belong to the thread that records; GetData to any.
 struct VkQuery;
@@ -206,6 +211,8 @@ void VkTexture_AddDirtyBox(VkTexture *texture, const VkTextureBox *box);
 // UpdateTexture: what changed in a system memory texture since the last time (all of it the first), into another of its
 // size and format.
 bool VkTexture_Update(VkTexture *source, VkTexture *destination);
+// Stands for a colour target of Direct3D's 'NULL' format, which has a size and no texels: no image. Null: out of memory.
+VkTexture *VkTexture_CreateNone(u32 width, u32 height);
 void VkTexture_AddReference(VkTexture *texture);
 void VkTexture_Release(VkTexture *texture);
 VkGeometryBuffer *VkGeometryBuffer_Create(u32 size, bool index, bool dynamic);
