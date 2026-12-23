@@ -237,6 +237,8 @@ def main():
             # enhanced/'s own headers; and one section per function, so the src/ copies an exe-first thunk replaces
             # are dropped from the DLL (/opt:ref), not left as unnamed code
             flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections"]
+        if ROOT / "enhanced" / "gfx_vk" in src.parents:
+            flags += ["-O2", f"-I{ROOT / 'enhanced' / 'gfx_vk'}"]  # ours, on the render thread's path: nothing to compare it with
         if src in hook_sources:
             flags.append("-funwind-tables")  # the exe's code (a Com_Error longjmp included) can unwind through it
         compile_unit(src, obj, arch, flags)
@@ -268,6 +270,8 @@ def main():
     for obj in env_objs:
         defined |= {p[2] for p in nm(obj, "--defined-only", "--extern-only") if len(p) == 3}
     undefined = sorted({p[-1] for o in objs + env_objs for p in nm(o, "--undefined-only")} - defined)
+    if call_hooks:
+        undefined = [u for u in undefined if u not in ("iw5_vulkan_redirects", "iw5_vulkan_missing")]  # made below (runtime_link.vulkan_asm)
     # The enhanced build may call Win32 functions the exe doesn't import: real imports of the DLL, from
     # tools/recon/lib/*.def (the harness stubs recon.dll's imports like the original's)
     import_libs = []
@@ -355,13 +359,21 @@ def main():
                 asm += [f"\t.globl {q}", f"{q}:", f"\tjmpq *{slot(hit[0])}(%rip)"]
                 hybrid.append(f"{u}\texe-first\t{hit[0]:08X}")
         redirects = [(where(u)[0], u) for u in sorted(enhanced_defs) if where(u) and where(u)[1] == "function"]
-        runtime_link.check_targets(build, original_exe(build), pe, redirects)
+        vulkan, vulkan_missing = runtime_link.vulkan_redirects() if call_hooks else ([], 0)
+        both = {va for va, _ in redirects} & {va for va, _ in vulkan}
+        if both:
+            sys.exit(f"replaced in enhanced/ and by Vulkan too: {', '.join(f'{va:X}' for va in sorted(both))}")
+        missing = [u for _, u in vulkan if u not in enhanced_defs]
+        if missing:
+            sys.exit(f"records/vulkan.tsv names replacements enhanced/ doesn't define: {', '.join(missing)}")
+        runtime_link.check_targets(build, original_exe(build), pe, redirects + vulkan)
         asm += runtime_link.redirect_asm(pe, redirects)
         if call_hooks:
             for h in runtime_link.CALL_HOOKS:
                 if where(h.callee_symbol) != (exe_base + h.callee, "function"):
                     sys.exit(f"{h.callee_symbol} does not resolve to the verified Store entry {exe_base + h.callee:X}")
             asm += runtime_link.call_hooks_asm(pe)
+            asm += runtime_link.vulkan_asm(pe, vulkan, vulkan_missing)
         asm += ["\t.text"]
     asm += hybrid_entry(exe_base, enhanced=enhanced)
     asm += ["\t.data", "\t.p2align 3", "\t.globl iw5_exe_slots_start", "iw5_exe_slots_start:"]
@@ -395,10 +407,10 @@ def main():
     if enhanced:
         roots = [u for _, u in redirects]
         if call_hooks:
-            roots += [h.hook for h in runtime_link.CALL_HOOKS]
+            roots += [h.hook for h in runtime_link.CALL_HOOKS] + [u for _, u in vulkan]
         n = runtime_link.check_reachable(dll, BUILD / "recon.map", hybrid[1:], roots)
         print(f"runtime: {len(redirects)} exe functions replaced ({', '.join(u for _, u in redirects)}); "
-              f"{n} functions reachable from them, no trap")
+              f"{len(vulkan)} more with Vulkan ({vulkan_missing if call_hooks else 0} to write); {n} functions reachable from them, no trap")
     (BUILD / "recon.symbols.tsv").write_text(
         "symbol\tsource\tva\n" + "".join(f"{e}\t{rows[e]}\t{where(e)[0]:08X}\n" if where(e) else f"{e}\t{rows[e]}\t\n"
                                          for e in exports))

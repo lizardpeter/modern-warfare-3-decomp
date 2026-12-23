@@ -1,0 +1,151 @@
+va	name	replacement	note
+1401A8B10	RB_SwapTimeout		
+1401A8B60	RB_BeginFrame		
+1401A8F40	RB_CallExecuteRenderCommands		
+1401AC720	RB_RenderCommandFrame		
+1401ACC60	RB_SaveScreenCmd		
+1401ACFA0	RB_SetGammaRamp		
+1401ADBA0	RB_StretchRawCmd		
+1401ADD20	RB_SwapBuffers		
+1401B00F0	sub_1401B00F0		
+1401B0120	sub_1401B0120		
+1401B05D0			
+1401B7110	sub_1401B7110		
+1401B72B0	RB_CalcSunSpriteSamples		
+1401B7430			
+1401B7620			
+1401B8160	sub_1401B8160		
+1401B8190	sub_1401B8190		
+1401B81C0	sub_1401B81C0		
+1401B81F0	RB_EndTessSurface		
+1401B8C70	R_DrawSpotShadowMapCallback		
+1401B9370	sub_1401B9370		
+1401B9F10	R_DrawBspDrawSurfsLitPreTess		
+1401BA1F0	R_DrawXModelSkinnedModelSurf		
+1401BA5A0	R_SetStreamSource		
+1401BAFE0	R_TessParticleCloudList		
+1401BB220	R_TessTrianglesPreTessList		
+1401BB370	R_TessSparkSurfList		
+1401BC4A0	sub_1401BC4A0		
+1401C1EE0			
+1401C1F60	R_AllocDynamicVertexBuffer		
+1401C1FE0	sub_1401C1FE0		
+1401C2070	R_AllocStaticVertexBuffer		
+1401C2140	R_CreateDynamicBuffers		
+1401C22D0	R_CreateParticleCloudBuffer		
+1401C2890			
+1401C2990			
+1401C2A40	R_UnlockIndexBuffer		
+1401C2A50			
+1401C2B50	R_LockIndexBuffer		
+1401C3980			
+1401D3780	R_DrawTrianglesLit		
+1401D3B00	R_SetStreamsForBspSurface		
+1401D5190	sub_1401D5190		
+1401D5BC0	sub_1401D5BC0		
+1401D5E90	sub_1401D5E90		
+1401D6120	R_DrawSunShadowMapCallback		
+1401D6FE0	sub_1401D6FE0		
+1401DADC0			
+1401DAE20	Image_Create1DTexture_PC		
+1401DAF50	Image_Create2DTexture_PC		
+1401DB1E0	Image_CreateCubeTexture_PC		
+1401DB2C0	Image_GetSurface		
+1401DB3A0			
+1401DB440			
+1401DB500	Load_Texture		
+1401DB890			
+1401DB920			
+1401DB950			
+1401DC600	Image_Upload3D_CopyData_PC		
+1401DC7F0	Image_UploadData		
+1401DDE10			
+1401DDFB0			
+1401DE2A0	R_CheckLostDevice		
+1401DE540	sub_1401DE540		
+1401DE670			
+1401DE770	R_CreateForInitOrReset		
+1401DE9B0	R_EnumDisplayModes		
+1401DEDC0	R_ErrorDescription		
+1401DF000			
+1401DF650			
+1401DF730			
+1401DF920			
+1401DFCC0			
+1401DFEB0			
+1401E04D0	sub_1401E04D0		
+1401E6210	Load_CreateMaterialPixelShader		
+1401E6320	Load_CreateMaterialVertexShader		
+1401E6910			
+1401E6960			
+1401E69B0			
+1401E6A10			
+1401E6AC0	sub_1401E6AC0		
+1401E6BE0	sub_1401E6BE0		
+1401E8E20	RB_PatchModelLighting		
+1401F52B0			
+1401F5BC0			
+1401F5C50	R_InitFullscreenRenderTargetImage		
+1401F5E40	R_InitRenderTargets		
+1401F6360			
+1401FBB40	sub_1401FBB40		
+1401FBBE0	R_SetIndexData		
+1401FBD00	R_SetPassPixelShaderStableArguments		
+1401FBEA0	R_SetPassShaderObjectArguments		
+1401FC080	R_SetPassShaderStableArguments		
+1401FC290	R_SetPassVertexShaderStableArguments		
+1401FC430	R_SetPixelShader		
+1401FC6E0	R_SetVertexShader		
+1401FC720	R_SetVertexShaderConstantFromCode		
+1401FC840	R_SetupPass		
+1401FC9F0	R_SetupPassPerPrimArgs		
+1401FCBC0	R_UpdateVertexDecl		
+1401FE7D0	R_ChangeDepthRange		
+1401FE9A0	R_ChangeState_0		
+1401FEBE0	R_ChangeState_1		
+1401FEDF0	R_ClearAllStreamSources		
+1401FEE70	R_ClearScreen		
+1401FF230	R_DisableSampler		
+1401FF320	R_DrawIndexedPrimitive		
+1401FF360	sub_1401FF360		
+1401FF6E0	R_ForceSetPolygonOffset		
+1401FFDD0	R_HW_DisableScissor		
+1401FFE20	R_HW_EnableScissor2D		
+1401FFE60	R_HW_EnableScissor		
+1401FFEC0	R_HW_SetBackStencilOp		
+1401FFF40	R_HW_SetBlend		
+140200090	R_HW_SetFrontStencilOp		
+140200110	R_HW_SetSamplerState		
+1402002A0	R_HW_SetScissor	Vk_R_HW_SetScissor	
+140200340	sub_140200340		
+140200660	sub_140200660		
+140200760	sub_140200760		
+1402008D0	R_SetRenderTarget		
+140200AC0	R_SetSampler		
+1402010F0	R_SetViewport		
+1402018B0	R_HW_ForceSamplerState		
+140201DD0	R_InitCmdBufState		
+1402023E0	Load_BuildVertexDecl		
+140202610	sub_140202610		
+140202C80			
+140208960			
+140208AF0			
+140208C30			
+140209D20			
+140209DF0			
+140209E50			
+14020A280			
+14020B6A0			
+14020B700			
+14020B800			
+14020BA20			
+14020BA50			
+14020BAB0			
+14020BF10			
+14020BF50			
+14020C1F0			
+14020C220			
+14020C320			
+140217320			
+14021BF30	sub_14021BF30		
+14021C3D0	sub_14021C3D0		

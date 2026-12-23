@@ -11,8 +11,13 @@ typedef int BOOL;
 typedef unsigned int UINT;
 typedef __UINTPTR_TYPE__ WPARAM;  // UINT_PTR
 typedef __INTPTR_TYPE__ LPARAM;   // LONG_PTR
+#ifdef IW5_REPLAY  // built for the host, where long has 64 bits
+typedef int LONG;
+typedef unsigned int DWORD;
+#else
 typedef long LONG;
 typedef unsigned long DWORD;
+#endif
 
 struct HWND__ { int unused; };
 typedef struct HWND__ *HWND;
@@ -280,7 +285,6 @@ typedef __UINTPTR_TYPE__ UINT_PTR;
 typedef __UINTPTR_TYPE__ DWORD_PTR;
 typedef unsigned short WORD;
 typedef char CHAR;
-typedef long LONG;
 typedef UINT MMVERSION;
 struct HMIXER__ { int unused; };
 typedef struct HMIXER__ *HMIXER, **LPHMIXER;
@@ -509,3 +513,10 @@ typedef __INTPTR_TYPE__(WINAPI *FARPROC)(void);
 WINBASEAPI HMODULE WINAPI LoadLibraryA(const char *lpLibFileName);
 WINBASEAPI FARPROC WINAPI GetProcAddress(HMODULE hModule, const char *lpProcName);
 WINBASEAPI void WINAPI OutputDebugStringA(const char *lpOutputString);
+// Pointing the exe's functions at their Vulkan replacements (enhanced/gfx_vk/engine/install.cpp).
+#define PAGE_EXECUTE_READWRITE 0x40
+#define MB_ICONERROR 0x10
+WINBASEAPI BOOL WINAPI VirtualProtect(void *lpAddress, __SIZE_TYPE__ dwSize, DWORD flNewProtect, DWORD *lpflOldProtect);
+WINBASEAPI BOOL WINAPI FlushInstructionCache(HANDLE hProcess, const void *lpBaseAddress, __SIZE_TYPE__ dwSize);
+WINBASEAPI BOOL WINAPI TerminateProcess(HANDLE hProcess, UINT uExitCode);
+WINUSERAPI int WINAPI MessageBoxA(HWND hWnd, const char *lpText, const char *lpCaption, UINT uType);

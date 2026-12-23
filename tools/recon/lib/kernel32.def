@@ -12,3 +12,5 @@ QueryPerformanceFrequency
 CreateWaitableTimerExW
 SetWaitableTimer
 GetTickCount
+VirtualProtect
+FlushInstructionCache

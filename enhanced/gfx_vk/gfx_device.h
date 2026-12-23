@@ -167,6 +167,8 @@ public:
 	// Recording. One device records one command buffer at a time (the render thread's, or a worker's own).
 	void Begin(VkCommandBuffer commands);
 	void End();
+	// Ends the render pass, for commands Vulkan only takes outside one (copies, barriers); the next draw starts it again.
+	void EndPass() { EndRendering(); }
 
 	void SetRenderTargets(u32 colorCount, GfxVkImage *const *color, GfxVkImage *depth);
 	// Draws convert colour to sRGB as it is stored, and back before they blend with it (D3DRS_SRGBWRITEENABLE), in the

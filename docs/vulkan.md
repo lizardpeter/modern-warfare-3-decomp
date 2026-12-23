@@ -71,6 +71,27 @@ and the frame is read back and compared pixel for pixel; a swap chain on a headl
 resized; the upload ring's overflow is checked. (Ported with the layer; in Black Ops 3 a mutation check caught 8 of 8.)
 The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apache-2.0).
 
+## The seam
+
+How the Vulkan versions of the functions sit beside the Direct3D ones. The enhanced build's other replacements are always
+in force: the loader points the exe's function at the DLL's. The renderer's are a set of their own:
+
+- **`records/vulkan.tsv`** lists every exe function that calls or holds Direct3D objects (150), with the function that
+  takes its place, `Vk_<name>` in `enhanced/gfx_vk/engine/`. `-` with a reason marks one Vulkan never reaches. The build
+  prints how many are still to be written.
+- **The setting** is `+set r_vulkan 1` on the command line, read once before `Com_Init` starts anything
+  (`engine/install.cpp`). Then the DLL points all the listed functions at their replacements together. Without it the exe's
+  Direct3D code runs untouched. It can't change while the game runs: every texture and buffer belongs to one renderer.
+- **All or nothing.** A function left on Direct3D would call methods of a Vulkan object, so while any is still to be
+  written, asking for Vulkan ends the game with a message saying so, before anything is changed. The build also refuses a
+  replacement from which code nobody has identified can be reached.
+- **What a replacement does:** what the original does to the engine's own state, and for the device call the same thing on
+  `GfxDevice`. The engine's structures keep their shape; where one holds a Direct3D pointer, Vulkan's object stands behind
+  it (`engine/engine.h` has every such pair). The replacement never asks which renderer runs.
+
+Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, nothing written unless all can be) and
+`tests/vulkan/engine/` (each part natively, on a real Vulkan driver).
+
 ## The work, in stages
 
 1. **Reconstruct the back end and verify it against the original**, still on D3D9: the 84 device-calling
@@ -106,7 +127,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    same device calls with the same values; none of it has run on a real GPU yet.
 2. **The shader converter** (done, docs/shaders.md), tested on a software driver; not yet on a real GPU.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above. Switched in as a whole behind a setting, with D3D9
-   kept until Vulkan matches it. Nothing in the game calls it yet.
+   kept until Vulkan matches it ("The seam" above).
 
    **The state** (done): `enhanced/gfx_vk/d3d9_state.cpp` turns what the engine keeps into what `GfxDevice` takes: the two
    state words into blend, depth-stencil and rasterizer objects, the sampler words into samplers, Direct3D's format

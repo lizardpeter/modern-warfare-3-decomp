@@ -57,6 +57,36 @@ CALL_HOOKS = [
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 
 
+def vulkan_redirects():
+    """records/vulkan.tsv: every exe function that holds or calls Direct3D objects, with the function that takes its
+    place when the game draws with Vulkan (its exported C name). `-` needs none, for the reason in the note; an empty one
+    is still to be written. Returns ((VA, replacement) of each, how many are still to be written)."""
+    rows = [l.split("\t") for l in (ROOT / "records" / "vulkan.tsv").read_text().splitlines()[1:]]
+    for r in rows:
+        if len(r) != 4 or (r[2] == "-" and not r[3]):
+            sys.exit(f"records/vulkan.tsv: {r[0]}: four columns, and a note where no replacement is needed")
+    out = sorted((int(r[0], 16), r[2]) for r in rows if r[2] not in ("", "-"))
+    for column, what in ((0, "address"), (1, "replacement")):
+        listed = [o[column] for o in out]
+        twice = {x for x in listed if listed.count(x) > 1}
+        if twice:
+            sys.exit(f"records/vulkan.tsv: the same {what} twice: {sorted(twice)}")
+    return out, sum(not r[2] for r in rows)
+
+
+def vulkan_asm(pe, redirects, missing):
+    """The Vulkan renderer's replacements (`iw5_vulkan_redirects`, entries as iw5_redirects has; the DLL applies them
+    itself, only when Vulkan is asked for: enhanced/gfx_vk/engine/install.cpp) and how many are still to be written
+    (`iw5_vulkan_missing`: the game can't run on Vulkan until it is 0)."""
+    base = pe.OPTIONAL_HEADER.ImageBase
+    asm = ["\t.p2align 3", "\t.globl iw5_vulkan_missing", "iw5_vulkan_missing:", f"\t.quad {missing}",
+           "\t.globl iw5_vulkan_redirects", "iw5_vulkan_redirects:", f"\t.quad {len(redirects)}"]
+    for va, sym in redirects:
+        head = pe.get_data(va - base, PROLOGUE)
+        asm += [f"\t.quad {va - base:#x}", f"\t.quad {sym}", "\t.byte " + ", ".join(f"{b:#x}" for b in head)]
+    return asm
+
+
 def redirect_asm(pe, redirects):
     """The exported table: count, then per replacement RVA, address and the exe function's first bytes."""
     base = pe.OPTIONAL_HEADER.ImageBase

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build and run the tests of the enhanced build's Vulkan layer (enhanced/gfx_vk) on this machine's Vulkan: the device
-layer (test_device.cpp), Direct3D 9's states, formats, samplers and vertices as Vulkan's (test_state.cpp) and the
+layer (test_device.cpp), the engine's side of it (engine/test_*.cpp), Direct3D 9's states, formats, samplers and vertices as Vulkan's (test_state.cpp) and the
 Direct3D 9 shader converter (test_shaders.cpp, docs/shaders.md).
 
-    python3 tests/vulkan/run.py [--no-validation] [--shaders FILE] [--only device|state|unit|malformed|zone]
+    python3 tests/vulkan/run.py [--no-validation] [--shaders FILE] [--only device|state|engine|unit|malformed|zone]
 
 Needs clang++, glslangValidator (for the tests' own GLSL shaders: the game's are converted from its bytecode, never
 compiled from GLSL), spirv-val and a Vulkan 1.3 driver; CI uses Mesa's software driver (lavapipe). The renderer sources
@@ -28,6 +28,7 @@ OUT = ROOT / "build" / "vulkan-tests"
 SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "sm3_spirv.cpp", "d3d9_state.cpp"]
 TESTS = {"test_device": ["test_device.cpp"], "test_state": ["test_state.cpp", "sm3_asm.cpp"],
          "test_shaders": ["test_shaders.cpp", "sm3_asm.cpp", "sm3_interp.cpp"]}
+ENGINE_TESTS = sorted((HERE / "engine").glob("test_*.cpp"))
 VARIANTS = {"capture_size.geom": ("capture.geom", ["-DPOINT_SIZE"])}  # a shader compiled a second way
 
 
@@ -49,6 +50,17 @@ def build():
         subprocess.run(["clang++", *flags, "-c", source, "-o", common[-1]], check=True)
     for exe, sources in TESTS.items():
         subprocess.run(["clang++", *flags, *common, *(HERE / s for s in sources), "-ldl", "-o", OUT / exe], check=True)
+    # the engine's side (enhanced/gfx_vk/engine), each test with the files its first line names; the test defines the
+    # exe's globals and functions they use
+    engine_flags = ["-DIW5_REPLAY", "-fms-extensions", "-Wno-ignored-attributes", f"-I{HERE / 'engine'}",
+                    f"-I{ROOT / 'enhanced' / 'gfx_vk' / 'engine'}", f"-I{ROOT / 'enhanced' / 'include'}"]
+    for test in ENGINE_TESTS:
+        first = test.read_text().split("\n", 1)[0]
+        if not first.startswith("// sources:"):
+            sys.exit(f"{test}: the first line must be `// sources: <files of enhanced/gfx_vk/engine>`")
+        sources = [ROOT / "enhanced" / "gfx_vk" / "engine" / s for s in first.split(":")[1].split()]
+        subprocess.run(["clang++", *flags, *engine_flags, *common, test, *sources, "-ldl", "-o", OUT / f"engine_{test.stem}"],
+                       check=True)
 
 
 def validate(folder):
@@ -95,7 +107,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--no-validation", action="store_true")
     ap.add_argument("--shaders", type=Path, default=ROOT / "build" / "shaders" / "shaders.bin")
-    ap.add_argument("--only", choices=["device", "state", "unit", "malformed", "zone"])
+    ap.add_argument("--only", choices=["device", "state", "engine", "unit", "malformed", "zone"])
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     build()
@@ -111,6 +123,9 @@ def main():
         ok &= run("test_device", "swapchain")
     if args.only in (None, "state"):
         ok &= run("test_state", "all")
+    if args.only in (None, "engine"):
+        for test in ENGINE_TESTS:
+            ok &= run(f"engine_{test.stem}", "all")
     if args.only in (None, "malformed"):
         ok &= run("test_shaders", "malformed", spirv=OUT / "spirv")
     if args.only in (None, "unit"):
