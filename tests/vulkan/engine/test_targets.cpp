@@ -433,6 +433,14 @@ static void TestSamples()
 		"several samples as they are");
 	Compare(Pixels(one), resolved, W, "several samples as they are");
 
+	// several samples without alpha, of the size and Vulkan format just resolved with it
+	VkTexture *opaque = Texture(W, H, 0x16, 1, 4);
+	VkTargets_SetColor(0, opaque, W, H);
+	VkTargets_Clear(1, nullptr, 0, 0x40102030, 0, 0, false);
+	CHECK(VkTexture_StretchRect(many, nullptr, small, nullptr, 0) && VkTexture_StretchRect(opaque, nullptr, one, nullptr, 0), "resolves");
+	Compare(Pixels(one), std::vector<u32>(W * H, 0xFF102030), W, "resolved without alpha");
+	VkTexture_Release(opaque);
+
 	// depth: the first sample's, which lies 1/8 left of the pixel's centre
 	CHECK(VkTexture_StretchRect(depthMany, nullptr, depthOne, nullptr, 0), "depth resolve: %s", gfxVk.error);
 	CHECK(VkTexture_StretchRect(depthOne, nullptr, depthCopy, nullptr, 0), "depth copy: %s", gfxVk.error);

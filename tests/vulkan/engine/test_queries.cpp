@@ -167,15 +167,18 @@ static void TestCounts()
 
 	// many segments: more than one read of the results takes
 	VkQuery_Issue(a, 2);
+	u32 sum = 0;
 	for (int i = 0; i < 100; i++)
 	{
+		const int size = 1 + i % 7 + i / 50;
 		VkQuery_Issue(b, 2);
-		Square(0, 0, 2);
+		Square(0, 0, size);
 		VkQuery_Issue(b, 1);
+		sum += size * size;
 	}
 	VkQuery_Issue(a, 1);
-	Expect(a, 400, "a hundred segments");
-	Expect(b, 4, "the last of them");
+	Expect(a, sum, "a hundred segments");
+	Expect(b, 9, "the last of them");
 
 	// freed while counting, and the others go on
 	VkQuery_Issue(a, 2);

@@ -64,7 +64,6 @@ int main()
 	{
 		VkTexture *frame = Texture(FW, FH, 0x15, 1, samples);
 		gfxRenderTargets[1].color = (IDirect3DSurface9 *)frame;
-		gfxCmdBufState.decodedSamplerState[0] = 0x4011100;  // point filters, with sRGB reads and wrapping left on
 		data_1448D0E40.width = W;
 		data_1448D0E40.height = H;
 		Vk_sub_14021C3D0();
@@ -73,6 +72,9 @@ int main()
 		VkTargets_SetViewport(5, 6, 7, 8, 0, 1);  // the conversion has its own
 		for (u32 round = 0; round < 3; round++)
 		{
+			// the filters the last draw left, with sRGB reads and wrapping, which don't count: point, or linear
+			const bool linear = round == 2;
+			gfxCmdBufState.decodedSamplerState[0] = linear ? 0x4012200 : 0x4011100;
 			// blocks of a video pixel's size, each a colour
 			std::vector<u32> colors(W * H);
 			VkTargets_SetViewport(0, 0, FW, FH, 0, 1);
@@ -93,8 +95,17 @@ int main()
 					for (int k = 0; k < 4; k++)
 					{
 						const int px = x + (k & 1), py = y + (k >> 1);
-						double yuv[3];
-						Yuv(colors[py * W + px], yuv);
+						// Direct3D 9's pixel centres put a pixel's on the corner of its texel, which a linear filter
+						// makes the mean of the four around it (at the edge, the nearest again)
+						double yuv[3] = {};
+						for (int around = 0; around < 4; around++)
+						{
+							const int tx = px - (linear ? around & 1 : 0), ty = py - (linear ? around >> 1 : 0);
+							double one[3];
+							Yuv(colors[(ty < 0 ? 0 : ty) * W + (tx < 0 ? 0 : tx)], one);
+							for (int c = 0; c < 3; c++)
+								yuv[c] += one[c] / 4;
+						}
 						const int off = abs(data_1448D0E40.planeY[py * W + px] - (int)lround(yuv[0]));
 						worst = off > worst ? off : worst;
 						u += yuv[1];
