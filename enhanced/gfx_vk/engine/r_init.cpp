@@ -28,14 +28,16 @@ extern "C" bool Vk_R_CreateForInitOrReset()
 		R_CreateParticleCloudBuffer();
 	data_144435BF8 = 0;
 	data_144435C50 = false;
-	data_144435C48 = (IDirect3DQuery9 *)VkQuery_Create(8);  // D3DQUERYTYPE_EVENT
-	if (!data_144435C48)
+	VkQuery *event = VkQuery_Create(8);  // D3DQUERYTYPE_EVENT
+	if (!event)
 		return false;
+	data_144435C48 = (IDirect3DQuery9 *)event;
 	for (IDirect3DQuery9 *&query : data_144435AF8)
 	{
-		query = (IDirect3DQuery9 *)VkQuery_Create(8);
-		if (!query)
+		event = VkQuery_Create(8);
+		if (!event)
 			return false;
+		query = (IDirect3DQuery9 *)event;
 	}
 	if (!g_allocateMinimalResources)
 	{
