@@ -283,6 +283,14 @@ struct Machine
 		for (int lane = 0; lane < SM3_LANES; lane++)
 			for (int c = 0; c < 3; c++)
 				coord[lane][c] = Inexact(coord[lane][c], 2e-7f, 2e-7f);
+		// (a cube map's face coordinates are the others over the largest: infinity over infinity, or times a
+		// reciprocal too small to be a normal float, past 2^126)
+		const uint32_t kind = samplerKind[Number(sampler)];
+		const int used = kind == 2 ? 2 : 3;  // D3DSTT_2D: x and y
+		for (int lane = 0; lane < SM3_LANES; lane++)
+			for (int c = 0; c < used; c++)
+				if (active >> lane & 1 && (isnan(coord[lane][c]) || (kind == 3 && fabsf(coord[lane][c]) > 0x1p126f)))
+					run->undefined[lane] = true;
 		float texel[SM3_LANES][4];
 		run->textures->Sample(Number(sampler), samplerKind[Number(sampler)], coord, mode, lod, s[2], s[3], texel);
 		for (int lane = 0; lane < SM3_LANES; lane++)
@@ -421,7 +429,7 @@ struct Machine
 			}
 			if (flow)
 			{
-				if (!Flow(op, control, src, &at))
+				if (!Flow(op, control, src, relative, &at))
 					return run->error == nullptr;
 				continue;
 			}
@@ -437,6 +445,10 @@ struct Machine
 			}
 			else if (op == 91 || op == 92)
 			{
+				// a gradient where only some of the quad's pixels are running is made from values that aren't there
+				for (int lane = 0; lane < SM3_LANES; lane++)
+					if (active != 0xF && active >> lane & 1)
+						run->undefined[lane] = true;
 				for (int lane = 0; lane < SM3_LANES; lane++)
 				{
 					const int from = op == 91 ? lane & 2 : lane & 1, to = op == 91 ? lane | 1 : lane | 2;
@@ -530,14 +542,14 @@ struct Machine
 	}
 
 	// Returns false when the program is over.
-	bool Flow(uint32_t op, uint32_t control, const uint32_t *src, uint32_t *at)
+	bool Flow(uint32_t op, uint32_t control, const uint32_t *src, const uint32_t *relative, uint32_t *at)
 	{
 		uint32_t lanes = 0;
 		if (op == 41 || op == 45)
 		{
 			float x[SM3_LANES][4], y[SM3_LANES][4];
-			Read(src[0], 0, x);
-			Read(src[1], 0, y);
+			Read(src[0], relative[0], x);
+			Read(src[1], relative[1], y);
 			for (int lane = 0; lane < SM3_LANES; lane++)
 				if (Test(control, x[lane][0], y[lane][0]))
 					lanes |= 1u << lane;
@@ -667,6 +679,7 @@ bool Sm3_Interpret(Sm3Run *run)
 	memset(run->out, 0, sizeof(run->out));
 	memset(run->color, 0, sizeof(run->color));
 	memset(run->killed, 0, sizeof(run->killed));
+	memset(run->undefined, 0, sizeof(run->undefined));
 	if (!machine.Prepare() || !machine.Execute())
 		return false;
 	machine.Finish();

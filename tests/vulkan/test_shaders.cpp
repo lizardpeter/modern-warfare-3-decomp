@@ -312,7 +312,8 @@ static void CreateTexture(VkCommandBuffer cmd, TestTexture *t, u32 kind, u32 lev
 		const u32 count = size * size * parms.depth * parms.arrayLayers * channels;
 		t->levels[level].resize(count);
 		for (float &value : t->levels[level])
-			value = depth ? RandomFloat(0.1f, 0.9f) : RandomFloat(0, 1);
+			// some depths at the far plane, where a reference past it still passes
+			value = depth ? (Random(4) ? RandomFloat(0.1f, 0.9f) : 1.0f) : RandomFloat(0, 1);
 		GfxVkUpload upload;
 		CHECK(GfxVkUpload_Alloc(count * 4, 16, &upload), "texels: %s", gfxVk.error);
 		memcpy(upload.data, t->levels[level].data(), count * 4);
@@ -329,7 +330,7 @@ static void CreateTexture(VkCommandBuffer cmd, TestTexture *t, u32 kind, u32 lev
 }
 
 // ---- the device --------------------------------------------------------------------------------------------
-enum { TARGET = 256, TARGETS = 4, SEEDS = 8 };
+enum { TARGET = 256, TARGETS = 4, SEEDS = 8, MORE_SEEDS = 200 };
 static const float KILLED = -98765.0f;  // the clear colour: what a pixel nothing wrote reads as
 
 static GfxVkImage s_color[TARGETS], s_depth;
@@ -482,17 +483,23 @@ static void BindTextures(GfxDevice *device, GfxVkStage stage, const GfxVkSm3Shad
 struct Totals
 {
 	u32 programs, values, loose, differ, killedPixels;
+	u32 undefined;             // pixels that did what neither API defines (Sm3Run): not compared
+	u32 again;                 // cases looked at again with MORE_SEEDS runs
 	u32 plain;                 // zero, infinite or not a number: a match there says less
 	double worst;              // the largest difference as a part of what was allowed
 };
 static Totals s_totals;
+static u32 s_seeds = SEEDS;
+static bool s_lookAgain;         // the case differs with SEEDS runs
 
 // What the interpreter gave, exactly and with each seed's errors, against what the GPU gave.
 //
 // An exact program (only moves, single additions and products, comparisons) must match to the bit, but for the sign of zero and
 // results too small to be normal floats, which a GPU may flush. Otherwise the result may differ by what the errors
 // Vulkan allows the inexact instructions amount to in this program with these inputs: the spread of the seeded runs,
-// which is measured, not chosen, times 4, as eight random runs don't find the worst case. A value whose spread is over
+// which is measured, not chosen, times 4, as eight random runs don't find the worst case. A result outside that
+// is looked at again with MORE_SEEDS runs before it counts: eight can all land on one side of a shadow map comparison
+// (or a branch) that the GPU's rounding puts on the other, about once in ten thousand values. A value whose spread is over
 // 1% of it (a branch or a comparison next to its threshold) is still compared, but counted as loose.
 static bool Matches(const float *runs, float got, bool exact)
 {
@@ -503,7 +510,7 @@ static bool Matches(const float *runs, float got, bool exact)
 		return isnan(base) ? isnan(got) : base == got || (fabsf(base) < FLT_MIN && fabsf(got) < FLT_MIN);
 	float low = base, high = base;
 	bool sameKind = true;
-	for (int i = 0; i <= SEEDS; i++)
+	for (u32 i = 0; i <= s_seeds; i++)
 	{
 		if (!isfinite(base) || !isfinite(runs[i]))
 			sameKind &= isnan(base) ? isnan(runs[i]) : base == runs[i];
@@ -703,8 +710,13 @@ static bool DrawCase(GfxDevice *device, const Case *c)
 
 static void Report(const Case *c, const char *what, u32 lane, u32 component, const float *runs, float got)
 {
+	if (!c->program->exact && s_seeds == SEEDS)
+	{
+		s_lookAgain = true;
+		return;
+	}
 	float low = runs[0], high = runs[0];
-	for (int i = 1; i <= SEEDS; i++)
+	for (u32 i = 1; i <= s_seeds; i++)
 	{
 		low = fminf(low, runs[i]);
 		high = fmaxf(high, runs[i]);
@@ -714,20 +726,20 @@ static void Report(const Case *c, const char *what, u32 lane, u32 component, con
 		"xyzw"[component], lane, got, runs[0], low, high);
 }
 
-static void CompareCase(const Case *c)
+static void CompareRuns(const Case *c)
 {
-	static Sm3Run runs[SEEDS + 1];
+	static Sm3Run runs[MORE_SEEDS + 1];
 	const Program *program = c->program;
-	for (u32 i = 0; i <= SEEDS; i++)
+	for (u32 i = 0; i <= s_seeds; i++)
 	{
 		if (program->exact && i)
 			break;
 		Interpret(c, &runs[i], i);
 	}
 	if (program->exact)
-		for (u32 i = 1; i <= SEEDS; i++)
+		for (u32 i = 1; i <= s_seeds; i++)
 			runs[i] = runs[0];
-	float values[SEEDS + 1];
+	float values[MORE_SEEDS + 1];
 	const auto texel = [](const GfxVkBuffer *buffer, u32 x, u32 y) {
 		return (const float *)buffer->allocation.mapped + (y * TARGET + x) * 4;
 	};
@@ -747,7 +759,7 @@ static void CompareCase(const Case *c)
 					const float *got = texel(&s_readback[0], c->x + lane, c->y + row);
 					for (u32 k = 0; k < (isSize ? 1 : 4); k++)
 					{
-						for (u32 i = 0; i <= SEEDS; i++)
+						for (u32 i = 0; i <= s_seeds; i++)
 							values[i] = runs[i].out[usage][index][lane][k];
 						if (!Matches(values, got[k], program->exact))
 						{
@@ -765,21 +777,34 @@ static void CompareCase(const Case *c)
 	for (u32 lane = 0; lane < SM3_LANES; lane++)
 	{
 		const u32 x = c->x + (lane & 1), y = c->y + (lane >> 1);
+		bool undefined = false;
+		for (u32 i = 0; i <= s_seeds; i++)
+			undefined |= runs[i].undefined[lane];
+		if (undefined)
+		{
+			s_totals.undefined++;
+			continue;
+		}
 		u32 killed = 0;
-		for (u32 i = 0; i <= SEEDS; i++)
+		for (u32 i = 0; i <= s_seeds; i++)
 			killed += runs[i].killed[lane];
 		u32 first = 0;
 		while (first < 3 && !(program->shader.colorOutputs >> first & 1))
 			first++;
 		const bool gotKilled = texel(&s_readback[first], x, y)[0] == KILLED;
 		s_totals.killedPixels += gotKilled;
-		if (killed && killed <= SEEDS)
+		if (killed && killed <= s_seeds)
 		{
 			s_totals.loose++;  // on the edge of texkill's threshold
 			continue;
 		}
 		if (gotKilled != (killed != 0))
 		{
+			if (!program->exact && s_seeds == SEEDS)
+			{
+				s_lookAgain = true;
+				return;
+			}
 			s_totals.differ++;
 			Fail("%s: lane %u is %s, the interpreter's is %s", program->name.c_str(), lane, gotKilled ? "killed" : "drawn",
 				killed ? "killed" : "drawn");
@@ -794,7 +819,7 @@ static void CompareCase(const Case *c)
 			const float *got = texel(&s_readback[target], x, y);
 			for (u32 k = 0; k < 4; k++)
 			{
-				for (u32 i = 0; i <= SEEDS; i++)
+				for (u32 i = 0; i <= s_seeds; i++)
 					values[i] = runs[i].color[target][lane][k];
 				if (!Matches(values, got[k], program->exact))
 				{
@@ -807,7 +832,7 @@ static void CompareCase(const Case *c)
 		}
 		if (program->shader.writesDepth)
 		{
-			for (u32 i = 0; i <= SEEDS; i++)
+			for (u32 i = 0; i <= s_seeds; i++)
 				values[i] = runs[i].depth[lane];
 			const float got = ((const float *)s_depthReadback.allocation.mapped)[y * TARGET + x];
 			if (!Matches(values, got, program->exact))
@@ -817,6 +842,20 @@ static void CompareCase(const Case *c)
 			}
 		}
 	}
+}
+
+static void CompareCase(const Case *c)
+{
+	const Totals before = s_totals;
+	s_lookAgain = false;
+	CompareRuns(c);
+	if (!s_lookAgain)
+		return;
+	s_totals = before;
+	s_totals.again++;
+	s_seeds = MORE_SEEDS;
+	CompareRuns(c);
+	s_seeds = SEEDS;
 }
 
 // Draws the cases, all of one stage, and compares them. The caller keeps them few enough for the target and the ring.
@@ -929,9 +968,10 @@ static void RunPrograms(std::vector<Program> *programs, u32 each)
 static void PrintTotals(const char *what)
 {
 	printf("%s: %u programs, %u values compared, %u differ; %u loose; %u zero or not finite; %u killed pixels; the largest "
-		"difference %.0f%% of what was allowed\n", what, s_totals.programs, s_totals.values, s_totals.differ, s_totals.loose,
+		"difference %.0f%% of what was allowed; %u cases looked at again; %u pixels undefined\n", what, s_totals.programs, s_totals.values, s_totals.differ, s_totals.loose,
 		s_totals.plain,
-		s_totals.killedPixels, s_totals.worst * 100);
+		s_totals.killedPixels, s_totals.worst * 100, s_totals.again,
+		s_totals.undefined);
 }
 
 // ---- hand-written programs ---------------------------------------------------------------------------------

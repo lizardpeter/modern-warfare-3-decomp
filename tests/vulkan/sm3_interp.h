@@ -37,6 +37,9 @@ struct Sm3Run
 	float color[4][SM3_LANES][4];
 	float depth[SM3_LANES];
 	bool killed[SM3_LANES];
+	// The lane did what neither API defines: read a texture at NaN, or took a gradient in a branch the whole quad
+	// isn't in. There is nothing to compare.
+	bool undefined[SM3_LANES];
 	const char *error;                  // a program the interpreter doesn't understand
 };
 
