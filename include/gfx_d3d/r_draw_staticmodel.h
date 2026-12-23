@@ -58,11 +58,19 @@ struct GfxStaticModelDrawStream
 };
 static_assert(__builtin_offsetof(GfxStaticModelDrawStream, smodelList) == 0x38, "smodelList (Store)");
 
+struct GfxSurface;
 struct GfxWorld
 {
-	char unknown0[0x340];
+	char unknown0[0x118];
+	const unsigned short *indices;                  // draw.indices
+	char unknown120[0x330 - 0x120];
+	const GfxSurface *surfaces;                     // dpvs.surfaces
+	char unknown338[0x340 - 0x338];
 	const GfxStaticModelDrawInst *smodelDrawInsts;  // dpvs.smodelDrawInsts
 };
+static_assert(__builtin_offsetof(GfxWorld, indices) == 0x118, "GfxWorld::draw.indices (Store)");
+static_assert(__builtin_offsetof(GfxWorld, surfaces) == 0x330, "GfxWorld::dpvs.surfaces (Store)");
+static_assert(__builtin_offsetof(GfxWorld, smodelDrawInsts) == 0x340, "GfxWorld::dpvs.smodelDrawInsts (Store)");
 
 extern const GfxWorld *data_144431BB0;               // rgp.world
 extern IDirect3DVertexBuffer9 *data_14419D0F0;       // gfxBuf.smodelCacheVb

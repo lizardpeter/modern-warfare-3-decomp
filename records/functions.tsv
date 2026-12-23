@@ -191,3 +191,14 @@ iw5mp_ship	1401DF8D0	matches	src/gfx_d3d/r_init.cpp	R_RenderCompleted
 iw5mp_ship	1401B72B0	matches	src/gfx_d3d/rb_sky.cpp	RB_CalcSunSpriteSamples
 iw5mp_ship	1401D6120	matches	src/gfx_d3d/r_draw_sunshadow.cpp	R_DrawSunShadowMapCallback
 iw5mp_ship	1401B8C70	matches	src/gfx_d3d/rb_spotshadow.cpp	R_DrawSpotShadowMapCallback
+iw5mp_ship	1401BB220	matches	src/gfx_d3d/rb_tess.cpp	R_TessTrianglesPreTessList
+iw5mp_ship	1401B9F10	matches	src/gfx_d3d/r_draw_bsp.cpp	R_DrawBspDrawSurfsLitPreTess
+iw5mp_ship	1401B9D40	matches	src/gfx_d3d/r_draw_bsp.cpp	R_DrawBspDrawSurfsPreTess
+iw5mp_ship	1401BB370	matches	src/gfx_d3d/rb_tess.cpp	R_TessSparkSurfList
+iw5mp_ship	1401BAFE0	matches	src/gfx_d3d/rb_tess.cpp	R_TessParticleCloudList
+iw5mp_ship	1401D3780	matches	src/gfx_d3d/r_draw_bsp.cpp	R_DrawTrianglesLit
+iw5mp_ship	1401FE780	matches	src/gfx_d3d/r_state.cpp	R_ChangeDepthHackNearClip
+iw5mp_ship	1401FE8D0	matches	src/gfx_d3d/r_state.cpp	R_ChangeObjectPlacementAlternate
+iw5mp_ship	1401FE990	matches	src/gfx_d3d/r_state.cpp	R_ChangeObjectScaledPlacementRemote
+iw5mp_ship	1401FBCE0	matches	src/gfx_d3d/r_state.cpp	sub_1401FBCE0
+iw5mp_ship	14010C540	matches	src/database/db_registry.cpp	DB_GetMaterialAtIndex

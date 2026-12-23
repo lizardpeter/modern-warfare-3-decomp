@@ -53,15 +53,23 @@ struct GfxStateBits
 	unsigned int loadBits[2];
 };
 
+struct MaterialTechniqueSet;
 struct Material
 {
 	const char *name;  // info.name
 	char unknown8[0x20 - 8];
-	unsigned char stateBitsEntry[0x48];     // per technique type, the first pass's index into stateBitsTable
+	unsigned char stateBitsEntry[54];       // per technique type, the first pass's index into stateBitsTable
+	char unknown56[0x59 - 0x56];
+	unsigned char stateFlags;               // 1: STATEFLAG_CULL_BACK, 0x40: STATEFLAG_CULL_BACK_SHADOW
+	char unknown5A[0x60 - 0x5A];
+	const MaterialTechniqueSet *techniqueSet;
 	MaterialTextureDef *textureTable;
 	MaterialConstantDef *constantTable;
 	GfxStateBits *stateBitsTable;
 };
+static_assert(sizeof(Material) == 0x80, "Material (Store: the pool's stride)");
+static_assert(__builtin_offsetof(Material, stateFlags) == 0x59, "Material::stateFlags (Store)");
+static_assert(__builtin_offsetof(Material, techniqueSet) == 0x60, "Material::techniqueSet (Store)");
 static_assert(__builtin_offsetof(Material, textureTable) == 0x68, "Material::textureTable (Store)");
 static_assert(__builtin_offsetof(Material, stateBitsTable) == 0x78, "Material::stateBitsTable (Store)");
 
@@ -97,10 +105,12 @@ struct MaterialPass
 	unsigned char perPrimArgCount;
 	unsigned char perObjArgCount;
 	unsigned char stableArgCount;
-	char unknown1B[0x20 - 0x1B];
+	unsigned char customSamplerFlags;  // 1: reflection probe, 2: primary lightmap, 4: secondary lightmap
+	char unknown1C[0x20 - 0x1C];
 	MaterialShaderArgument *args;
 };
 static_assert(__builtin_offsetof(MaterialPass, args) == 0x20, "MaterialPass::args (Store)");
+static_assert(__builtin_offsetof(MaterialPass, customSamplerFlags) == 0x1B, "MaterialPass::customSamplerFlags (Store)");
 static_assert(sizeof(MaterialPass) == 0x28, "MaterialPass (Store)");
 
 struct MaterialTechnique
@@ -111,6 +121,29 @@ struct MaterialTechnique
 	MaterialPass passArray[1];
 };
 static_assert(__builtin_offsetof(MaterialTechnique, passArray) == 0x10, "MaterialTechnique::passArray (Store)");
+
+struct MaterialTechniqueSet
+{
+	const char *name;
+	unsigned char worldVertFormat;  // the world vertex declaration its lit techniques take, from VERTDECL_WORLD
+	char unknown9[0x10 - 9];
+	const MaterialTechniqueSet *remappedTechniqueSet;
+	const MaterialTechnique *techniques[54];
+};
+static_assert(__builtin_offsetof(MaterialTechniqueSet, remappedTechniqueSet) == 0x10, "remappedTechniqueSet (Store)");
+static_assert(__builtin_offsetof(MaterialTechniqueSet, techniques) == 0x18, "MaterialTechniqueSet::techniques (Store)");
+
+struct GfxPlacement
+{
+	float quat[4];
+	float origin[3];
+};
+struct GfxScaledPlacement
+{
+	GfxPlacement base;
+	float scale;
+};
+static_assert(sizeof(GfxScaledPlacement) == 0x20, "GfxScaledPlacement (Store)");
 
 struct GfxViewport
 {
@@ -162,10 +195,12 @@ struct GfxCmdBufSourceState
 	float shadowLookupOrigin[3];                 // PC only: what shadowLookupMatrix is relative to
 	unsigned short constVersions[0x54 + 56];
 	unsigned short matrixVersions[14];
-	char unknown1770[0x1790 - 0x1770];
+	char unknown1770[0x1778 - 0x1770];
+	const GfxScaledPlacement *objectPlacement[3];  // the placements the world matrices were last made from
 	const GfxViewParms *viewParms3D;
-	int depthHackFlags;
-	char unknown179C[0x17C0 - 0x179C];
+	unsigned int depthHackFlags;
+	char unknown179C[0x17BC - 0x179C];
+	int cameraView;                              // 0: the depth range is the view model's (R_ChangeDepthRange)
 	int viewMode;                                // GfxViewMode: 1 is 3D, 2 is 2D
 	char unknown17C4[0x17C8 - 0x17C4];
 	int sceneTime;                               // sceneDef.time
@@ -185,8 +220,10 @@ static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImages) == 0x1340, "G
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, codeImageSamplerStates) == 0x1430, "codeImageSamplerStates");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, data) == 0x1480, "GfxCmdBufSourceState::input.data (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, eyeOffset) == 0x15E0, "GfxCmdBufSourceState::eyeOffset (Store)");
-static_assert(__builtin_offsetof(GfxCmdBufSourceState, depthHackFlags) == 0x1798, "depthHackFlags (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, matrixVersions) == 0x1754, "GfxCmdBufSourceState::matrixVersions");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, objectPlacement) == 0x1778, "objectPlacement (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, depthHackFlags) == 0x1798, "depthHackFlags (Store)");
+static_assert(__builtin_offsetof(GfxCmdBufSourceState, cameraView) == 0x17BC, "GfxCmdBufSourceState::cameraView (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, sceneFloatTime) == 0x17CC, "GfxCmdBufSourceState::sceneDef.floatTime");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, useTextureOverrides) == 0x181E, "useTextureOverrides (Store)");
 static_assert(__builtin_offsetof(GfxCmdBufSourceState, viewMode) == 0x17C0, "GfxCmdBufSourceState::viewMode (Store)");
@@ -266,6 +303,7 @@ struct GfxMeshData
 	unsigned char *vbVerts;            // vb.verts
 	unsigned int vertSize;
 };
+static_assert(sizeof(GfxMeshData) == 0x30, "GfxMeshData (Store)");
 static_assert(__builtin_offsetof(GfxMeshData, vbBuffer) == 0x18, "GfxMeshData::vb.buffer (Store)");
 static_assert(__builtin_offsetof(GfxMeshData, vertSize) == 0x28, "GfxMeshData::vertSize (Store)");
 
@@ -561,6 +599,13 @@ struct IDirect3DBufferVtbl
 	long(__stdcall *Unlock)(void *buffer);
 };
 void Com_Memcpy(void *dest, const void *src, long long count);
+bool sub_1401FBCE0(int triCount);
+void R_ChangeDepthHackNearClip(GfxCmdBufSourceState *source, unsigned int depthHackFlags);
+void R_ChangeObjectPlacement_Core(GfxCmdBufSourceState *source, const GfxPlacement *placement, float scale,
+	int worldMatrixAlternateIndex);
+void R_ChangeObjectPlacementAlternate(GfxCmdBufSourceState *source, const GfxScaledPlacement *placement,
+	int worldMatrixAlternateIndex);
+void R_ChangeObjectScaledPlacementRemote(GfxCmdBufSourceState *source, const GfxScaledPlacement *placement);
 int R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int triCount);
 int R_SetVertexData(GfxCmdBufState *state, const void *data, int vertexCount, int stride);
 void R_SetupPassPerObjectArgs(GfxCmdBufContext context);
