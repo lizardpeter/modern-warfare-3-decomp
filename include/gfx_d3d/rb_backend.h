@@ -43,7 +43,8 @@ struct GfxBackEndData
 	GfxMeshData mesh[5];      // 4: the sparks'
 	char unknown1730[0x419C0 - 0x1730];
 	GfxDynamicBuffer *skinnedCacheVb;
-	char unknown419C8[0x419E0 - 0x419C8];
+	IDirect3DQuery9 *endFence;  // the event query issued when its 3D views were drawn
+	char unknown419D0[0x419E0 - 0x419D0];
 	IDirect3DIndexBuffer9 *preTessIb;
 	char unknown419E8[0x41A30 - 0x419E8];
 	unsigned int viewInfoIndex;
@@ -57,10 +58,14 @@ struct GfxBackEndData
 	char unknown41A6C[0x41A7C - 0x41A6C];
 	volatile int finishReady;  // the front end is done with the frame
 	volatile int abortReady;   // ... or has given it up
-	char unknown41A84[0x110800 - 0x41A84];
+	int endSwapFrame;          // the swap frame it is (g_frontEndSwapFrame)
+	char unknown41A88[0x110800 - 0x41A88];
 	FxSparkMeshData sparkData[64];
 	GfxParticleCloud cloudData[256];
+	char unknown115E00[0x18AD80 - 0x115E00];
 };
+static_assert(__builtin_offsetof(GfxBackEndData, endSwapFrame) == 0x41A84, "GfxBackEndData::endSwapFrame (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, endFence) == 0x419C8, "GfxBackEndData::endFence (Store)");
 static_assert(__builtin_offsetof(GfxBackEndData, viewInfoIndex) == 0x41A30, "GfxBackEndData::viewInfoIndex (Store)");
 static_assert(__builtin_offsetof(GfxBackEndData, pipInfoCount) == 0x41A38, "GfxBackEndData::pipInfoCount (Store)");
 static_assert(__builtin_offsetof(GfxBackEndData, viewInfo) == 0x41A40, "GfxBackEndData::viewInfo (Store)");
@@ -162,3 +167,30 @@ void RB_DrawStretchPic(Material *material, float x, float y, float w, float h, f
 	unsigned int color, int statsTarget);
 extern Material *data_144431AE8;  // the plain material RB_CalcSunSpriteSamples draws its square with (rgp)
 unsigned int RB_CalcSunSpriteSamples();
+
+// The meshes the renderer's own debug and tool drawing fills (tessellated on the front end, one buffer in turn).
+struct GfxFrontEndMesh
+{
+	char unknown0[0x10];
+	GfxMeshData mesh;
+};
+static_assert(sizeof(GfxFrontEndMesh) == 0x40, "front end mesh (Store)");
+static_assert(sizeof(GfxBackEndData) == 0x18AD80, "GfxBackEndData (Store)");
+extern GfxBackEndData data_144440C00[2];  // s_backEndData
+extern GfxFrontEndMesh data_1444361E0[4];
+extern GfxMeshData data_1444362E0[4];
+extern GfxMeshData data_1444363A0[2];
+extern unsigned char data_14419D0E0[];     // gfxBuf's static index memory: its pointer is at +8
+void sub_14030D600(void *memory);          // frees the front end's memory; null does nothing
+void sub_1401C2B80(void *buffer);
+
+// Screenshots and the video capture (mjpeg/mjpeg.cpp).
+void sub_140217F30();
+bool sub_140217490();
+void sub_1402174A0();
+void sub_140217320(IDirect3DDevice9 *device, IDirect3DSurface9 *surface);
+extern void *data_1448CD4D0;               // the semaphore the encoder's thread waits on
+extern void *data_1448CD4D8;               // the one it answers with
+extern IDirect3DSurface9 *data_1448CD4E0;  // the frame in system memory
+extern IDirect3DSurface9 *data_1448CD4E8;  // the frame without multisampling
+extern void *data_1448CD4F8;               // the frame's pixels, while it is locked

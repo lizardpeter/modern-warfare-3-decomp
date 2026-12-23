@@ -645,7 +645,6 @@ void sub_1401B7110();
 void sub_1401B7E50(OcclusionQuery *query);
 void RB_DrawOcclusionQueries(int localClientNum);
 void RB_FreeOcclusionQueries();
-extern int data_144435C10;  // dx.sunSpriteSamples: how many samples RB_CalcSunSpriteSamples' square has
 void RB_SetIdentity();
 void RB_SetTessTechnique(const Material *material, int techType, int statsTarget);
 void RB_TessRectBillboard(const float *position, bool inWorld, float width, float height, unsigned int color,

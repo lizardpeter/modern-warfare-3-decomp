@@ -94,7 +94,7 @@ void RB_DrawOcclusionQueries(int localClientNum)
 						samples = 0xFFFFFFFF;
 					if (samples == 0xFFFFFFFF)
 						query->error = true;
-					unsigned int maxSamples = data_144435C10;
+					unsigned int maxSamples = dx.sunSpriteSamples;
 					if (samples > maxSamples)
 					{
 						query->error = true;
