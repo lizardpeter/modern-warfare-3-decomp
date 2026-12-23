@@ -1,4 +1,6 @@
 // gfx_d3d/rb_backend.cpp: the Store build's code, as far as it is reconstructed.
+#include <windows.h>
+
 #include "gfx_d3d/rb_backend.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_state.h"
@@ -48,12 +50,12 @@ void RB_BeginFrame(const GfxBackEndData *data)
 }
 
 // Store 1401DE540  gfx_d3d (PC)
-// Ends the frame's scene (when forced, or when the frame being drawn says so): two end-of-frame steps, EndScene if a
+// Ends the frame's scene (when forced, or when the frame being drawn was given up): two end-of-frame steps, EndScene if a
 // scene is open, then with a device the per-frame cleanups and the GPU sync step, and the frame the GPU must reach
 // next becomes the front end's.
 void sub_1401DE540(int force)
 {
-	if (!force && (!data_144440B80 || !data_144440B80->endScene))
+	if (!force && (!data_144440B80 || !data_144440B80->abortReady))
 		return;
 	sub_1401F3630();
 	sub_1401F5560();
@@ -105,4 +107,132 @@ void RB_SetGammaRamp(const unsigned short *ramp)
 	memcpy(gamma.blue, ramp, sizeof(gamma.blue));
 	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
 	device->lpVtbl->SetGammaRamp(device, dx.targetWindowIndex, 0, &gamma);  // D3DSGR_NO_CALIBRATION
+}
+
+// Store 1401AC5D0  gfx_d3d/rb_backend.cpp:6140
+// Whether the front end is done with the frame, or has given it up. While it isn't, a remote screen update (the main
+// thread drawing by itself) gets the device: the render thread says so and sleeps until the updates end.
+int RB_IsFinishReady()
+{
+	if (data_14418F0F8->finishReady || data_14418F0F8->abortReady)
+		return 1;
+	if (data_14442F450)
+	{
+		data_14442F44C = 1;
+		data_14442F44A = true;
+		do
+			Sleep(1);
+		while (data_14442F450);
+		data_14442F44A = false;
+		data_14442F44C = 1;
+	}
+	return 0;
+}
+
+// Store 1401A8B10  gfx_d3d/rb_backend.cpp:6129 (the PC version)
+// Whether the GPU has passed the last swap's event query; a lost device or no query counts as passed.
+int RB_SwapTimeout()
+{
+	if (!dx.swapFence)
+		return 1;
+	int data;
+	long hr = dx.swapFence->lpVtbl->GetData(dx.swapFence, &data, sizeof(data), 1);  // D3DGETDATA_FLUSH
+	if (hr == (long)0x88760868)  // D3DERR_DEVICELOST
+		return 1;
+	return hr != 1;  // S_FALSE
+}
+
+// Store 1401A91A0  gfx_d3d/rb_backend.cpp:5976
+// Draws the frame's 3D view, if it has one, updates the cinematic's images and waits for the front end.
+void RB_Draw3D()
+{
+	const GfxBackEndData *data = data_14418F0F8;
+	if (data->viewInfoCount)
+		RB_Draw3DInternal(&data->viewInfo[data->viewInfoIndex]);
+	RB_Cinematic_UpdateFrame2();
+	R_ProcessWorkerCmdsWithTimeout(RB_IsFinishReady, 1);
+}
+
+// Runs a list of render commands up to the one with id 0 (rb_backend.cpp:5933; inlined in the Store build): each
+// handler moves the list's position past its command. Then draws what the 2D batch still holds.
+static void RB_ExecuteRenderCommandsLoop(const void *cmds)
+{
+	GfxRenderCommandExecState execState;
+	execState.cmd = (const GfxCmdHeader *)cmds;
+	while (execState.cmd->id)
+		RB_RenderCommandTable[execState.cmd->id](&execState);
+	if (data_14418F0CC)
+		RB_EndTessSurface();
+}
+
+// Store 1401A8F40  gfx_d3d/rb_backend.cpp:6156 (the PC version)
+// The frame's second half, for a frame with 2D commands: waits for the front end, and unless the frame was given up
+// draws what the views share, runs the 2D commands on the frame buffer from a fresh source state, unbinds the index
+// buffer and the vertex streams, and ends the scene.
+void RB_CallExecuteRenderCommands()
+{
+	if (!(data_14418F0F8->frameFlags & 2))
+		return;
+	R_ProcessWorkerCmdsWithTimeout(RB_IsFinishReady, 1);
+	if (!data_14418F0F8->finishReady)
+		return;
+	if (data_14418F0F8->viewInfoCount || data_14418F0F8->pipInfoCount)
+		RB_Draw3DCommon();
+	R_InitCmdBufSourceState(&gfxCmdBufSourceState, gfxCmdBufInput, 0);
+	gfxCmdBufSourceState.data = data_14418F0F8;
+	memset(gfxCmdBufState.vertexShaderConstState, 0,
+		sizeof(gfxCmdBufState.vertexShaderConstState) + sizeof(gfxCmdBufState.pixelShaderConstState));
+	R_SetRenderTargetSize(&gfxCmdBufSourceState, 1);  // R_RENDERTARGET_FRAME_BUFFER
+	R_SetRenderTarget(gfxCmdBufContext, 1);
+	RB_InitSceneViewport();
+	if (data_14418F0F8->cmds)
+		RB_ExecuteRenderCommandsLoop(data_14418F0F8->cmds);
+	R_SetIndexBuffer(&gfxCmdBufState.prim, nullptr);
+	R_ClearAllStreamSources(&gfxCmdBufState.prim);
+	IDirect3DDevice9 *device = (IDirect3DDevice9 *)dx.device;
+	device->lpVtbl->EndScene(device);
+	dx.inScene = false;
+}
+
+// Store 1401ABDA0  gfx_d3d/rb_backend.cpp:5706
+// Shows a frame that had 2D commands, and sets the gamma ramp again when one of its dvars changed.
+void RB_EndFrame(unsigned int drawType)
+{
+	if (!(drawType & 2))
+		return;
+	R_RenderBegin();
+	RB_SwapBuffers();
+	R_RenderCompleted();
+	if (r_gamma->modified || r_ignoreHwGamma->modified || r_blacklevel->modified)
+	{
+		Dvar_ClearModified(r_gamma);
+		Dvar_ClearModified(r_ignoreHwGamma);
+		Dvar_ClearModified(r_blacklevel);
+		if (!r_ignoreHwGamma->current.enabled)
+			R_SetColorMappings();
+	}
+}
+
+// Store 1401AC720  gfx_d3d/rb_backend.cpp:6348 (the PC version)
+// Draws one frame the front end handed over, on the render thread: the 3D views, the 2D commands, then, with the
+// front end told it may go on and the last swap past the GPU, the swap. A lost device draws nothing.
+void RB_RenderCommandFrame(const GfxBackEndData *data)
+{
+	data_144190484 = 1;
+	if (!R_CheckLostDevice())
+	{
+		data_144190484 = 0;
+		Sys_RenderCompleted();
+		R_ProcessWorkerCmdsWithTimeout(RB_SwapTimeout, 1);
+		return;
+	}
+	RB_BeginFrame(data);
+	RB_Draw3D();
+	RB_CallExecuteRenderCommands();
+	unsigned int drawType = data_14418F0F8->finishReady ? data_14418F0F8->frameFlags : 0;
+	data_14418F0F8 = nullptr;
+	data_144190484 = 0;
+	Sys_RenderCompleted();
+	R_ProcessWorkerCmdsWithTimeout(RB_SwapTimeout, 1);
+	RB_EndFrame(drawType);
 }

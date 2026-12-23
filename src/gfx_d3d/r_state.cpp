@@ -815,3 +815,12 @@ void sub_1401B7110()
 	}
 	Sys_LeaveCriticalSection(0x26);
 }
+
+// Store 140200A80  gfx_d3d/r_state.cpp:1831
+// The source state's copy of a render target's size and how its viewport is chosen.
+void R_SetRenderTargetSize(GfxCmdBufSourceState *source, int newTargetId)
+{
+	source->viewportBehavior = data_140499608[newTargetId];
+	source->renderTargetWidth = gfxRenderTargets[newTargetId].width;
+	source->renderTargetHeight = gfxRenderTargets[newTargetId].height;
+}

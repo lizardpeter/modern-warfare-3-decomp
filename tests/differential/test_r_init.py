@@ -114,3 +114,17 @@ CASES = [
      "imports": {"kernel32.dll!Sleep": (lambda m, mu: None, 0)},
      "inputs": inputs()},
 ]
+
+
+# R_RenderBegin (1401DF8A0) and R_RenderCompleted (1401DF8D0): the pacing globals R_SyncGpu reads.
+def pacing_world(now, valid):
+    def run(w):
+        w.write(CLOCK, struct.pack("<16I", *[now & 0xFFFFFFFF] * 16))
+        w.write(G["g_beginSmpFrameTime"], struct.pack("<4i", 101, 102, valid, 104))
+    return run
+
+
+CASES += [{"name": name, "ret": "void", "builds": ["iw5mp_ship"], "fakes": {"Sys_Milliseconds": clock},
+           "observe": {"Sys_Milliseconds": ""},
+           "inputs": [{"args": [], "setup": pacing_world(now, valid)} for now in (0, 5000, -3) for valid in (0, 1)]}
+          for name in ("R_RenderBegin", "R_RenderCompleted")]

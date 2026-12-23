@@ -225,3 +225,19 @@ void R_EnumDisplayModes(unsigned int adapterIndex)
 	r_displayRefresh = Dvar_RegisterEnum("r_displayRefresh", dx.refreshRateNameTable, defaultRate, 0x4103,
 	                                     "Refresh rate");
 }
+
+// Store 1401DF8A0  gfx_d3d/r_init.cpp:3454
+// The back end's frame pacing (R_SyncGpu reads it): the swap begins.
+void R_RenderBegin()
+{
+	g_prevBeginSmpFrameTime = g_beginSmpFrameTime;
+	g_beginSmpFrameTimeValid = 0;
+	g_beginSmpFrameTime = Sys_Milliseconds();
+}
+
+// Store 1401DF8D0  gfx_d3d/r_init.cpp:3465
+void R_RenderCompleted()
+{
+	g_renderCompleteTime = Sys_Milliseconds();
+	g_beginSmpFrameTimeValid = 1;
+}

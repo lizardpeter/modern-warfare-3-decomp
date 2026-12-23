@@ -537,3 +537,13 @@ CASES += [
                "Sys_LeaveCriticalSection": crit("Sys_LeaveCriticalSection")},
      "inputs": [{"args": [], "setup": objects_world(r)} for r in (0, 0x8876086C)]},
 ]
+
+
+# R_SetRenderTargetSize (140200A80): every render target the exe has a viewport behaviour for.
+def target_size_world(w):
+    w.write(0x144760E00, b"".join(struct.pack("<QQQII", 0, 0, 0, 100 + i, 200 + i) for i in range(16)))
+    w.write(SOURCE + 0x180C, struct.pack("<4i", -1, -2, -3, -4))
+
+
+CASES += [{"name": "R_SetRenderTargetSize", "ret": "void", "builds": ["iw5mp_ship"],
+           "inputs": [{"args": [SOURCE, i], "setup": target_size_world} for i in range(16)]}]

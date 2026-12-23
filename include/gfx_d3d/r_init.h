@@ -26,6 +26,9 @@ int R_FinishGpuSync();
 int R_FinishWaitRenderer();
 
 void R_SyncGpu(WorkCallback workCallback);
+void R_RenderBegin();
+void R_RenderCompleted();
+void R_SetColorMappings();
 
 // The display modes (R_EnumDisplayModes): IW4's DxGlobals at its Store offsets, as far as they're known.
 struct IDirect3D9;
@@ -62,12 +65,14 @@ struct DxGlobals
 	unsigned int targetWindowIndex;
 	char unknown3570[0x35C4 - 0x3570];
 	unsigned int mipBias;  // a float's bits, for D3DSAMP_MIPMAPLODBIAS (R_HW_ForceSamplerState)
+	struct IDirect3DQuery9 *swapFence;  // the event query issued after the last Present (RB_SwapTimeout)
 };
 static_assert(__builtin_offsetof(DxGlobals, displayModeCount) == 0x2C, "DxGlobals::displayModeCount (Store)");
 static_assert(__builtin_offsetof(DxGlobals, resolutionNameTable) == 0x1030, "DxGlobals::resolutionNameTable");
 static_assert(__builtin_offsetof(DxGlobals, refreshRateNameTable) == 0x1838, "DxGlobals::refreshRateNameTable");
 static_assert(__builtin_offsetof(DxGlobals, modeText) == 0x2040, "DxGlobals::modeText (Store)");
 static_assert(__builtin_offsetof(DxGlobals, mipBias) == 0x35C4, "DxGlobals::mipBias (Store)");
+static_assert(__builtin_offsetof(DxGlobals, swapFence) == 0x35C8, "DxGlobals::swapFence (Store)");
 static_assert(__builtin_offsetof(DxGlobals, multiSampleType) == 0x3550, "DxGlobals::multiSampleType (Store)");
 static_assert(__builtin_offsetof(DxGlobals, singleSampleDepthStencilSurface) == 0x3560, "singleSampleDepthStencilSurface");
 static_assert(__builtin_offsetof(DxGlobals, inScene) == 0x3569, "DxGlobals::inScene (Store)");

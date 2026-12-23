@@ -174,6 +174,24 @@ struct IDirect3DDevice9
 	const IDirect3DDevice9Vtbl *lpVtbl;
 };
 
+struct IDirect3DQuery9Vtbl
+{
+	void *QueryInterface;  // 0
+	void *AddRef;  // 1
+	void *Release;  // 2
+	void *GetDevice;  // 3
+	void *GetType;  // 4
+	void *GetDataSize;  // 5
+	long(__stdcall *Issue)(IDirect3DQuery9 *query, unsigned int flags);  // 6
+	long(__stdcall *GetData)(IDirect3DQuery9 *query, void *data, unsigned int size, unsigned int flags);  // 7
+};
+struct IDirect3DQuery9
+{
+	const IDirect3DQuery9Vtbl *lpVtbl;
+};
+static_assert(__builtin_offsetof(IDirect3DQuery9Vtbl, Issue) == 0x30, "IDirect3DQuery9::Issue");
+static_assert(__builtin_offsetof(IDirect3DQuery9Vtbl, GetData) == 0x38, "IDirect3DQuery9::GetData");
+
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, SetIndices) == 0x340, "IDirect3DDevice9::SetIndices");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateVertexBuffer) == 0xD0, "IDirect3DDevice9::CreateVertexBuffer");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateIndexBuffer) == 0xD8, "IDirect3DDevice9::CreateIndexBuffer");

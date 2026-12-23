@@ -477,6 +477,16 @@ void R_SetRenderTarget(GfxCmdBufContext context, int newTargetId);
 extern unsigned int data_144432698;  // pixel samplers the device has (at most 20)
 extern unsigned int data_14443269C;  // vertex samplers the device has (4 with vertex shader 3.0, else 0)
 void R_InitCmdBufState(GfxCmdBufState *state);
+extern const int data_140499608[];  // per render target, its GfxViewportBehavior (R_ViewportBehaviorForRenderTarget)
+void R_SetRenderTargetSize(GfxCmdBufSourceState *source, int newTargetId);
+extern const unsigned char gfxCmdBufInput[];  // GfxCmdBufInput, 0x690 bytes
+void R_InitCmdBufSourceState(GfxCmdBufSourceState *source, const void *input, int cameraView);
+void R_Set2D(GfxCmdBufSourceState *source);
+void R_ClearScreen(IDirect3DDevice9 *device, unsigned char whichToClear, const float *color, float depth,
+	unsigned char stencil, const GfxViewport *viewport);
+void R_DrawQuadMesh(GfxCmdBufContext context, Material *material, const GfxMeshData *mesh);
+extern const float shadowmapClearColor[4];
+extern const float colorWhite[4];
 extern GfxCmdBufState gfxCmdBufState;
 void sub_1401B8160();
 void sub_1401B8190();
