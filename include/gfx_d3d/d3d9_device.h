@@ -17,6 +17,27 @@ struct IDirect3DQuery9;
 struct IDirect3DIndexBuffer9;
 struct IDirect3DSurface9;
 
+struct IDirect3DSwapChain9;
+
+struct D3DPRESENT_PARAMETERS
+{
+	unsigned int BackBufferWidth;
+	unsigned int BackBufferHeight;
+	unsigned int BackBufferFormat;
+	unsigned int BackBufferCount;
+	unsigned int MultiSampleType;
+	unsigned int MultiSampleQuality;
+	unsigned int SwapEffect;
+	HWND hDeviceWindow;
+	int Windowed;
+	int EnableAutoDepthStencil;
+	unsigned int AutoDepthStencilFormat;
+	unsigned int Flags;
+	unsigned int FullScreen_RefreshRateInHz;
+	unsigned int PresentationInterval;
+};
+static_assert(sizeof(D3DPRESENT_PARAMETERS) == 0x40, "D3DPRESENT_PARAMETERS (x64)");
+
 struct D3DGAMMARAMP
 {
 	unsigned short red[256];
@@ -42,8 +63,8 @@ struct IDirect3DDevice9Vtbl
 	void *QueryInterface;  // 0
 	void *AddRef;  // 1
 	void *Release;  // 2
-	void *TestCooperativeLevel;  // 3
-	void *GetAvailableTextureMem;  // 4
+	long(__stdcall *TestCooperativeLevel)(IDirect3DDevice9 *device);  // 3
+	unsigned int(__stdcall *GetAvailableTextureMem)(IDirect3DDevice9 *device);  // 4
 	void *EvictManagedResources;  // 5
 	void *GetDirect3D;  // 6
 	void *GetDeviceCaps;  // 7
@@ -53,11 +74,11 @@ struct IDirect3DDevice9Vtbl
 	void *SetCursorPosition;  // 11
 	void *ShowCursor;  // 12
 	void *CreateAdditionalSwapChain;  // 13
-	void *GetSwapChain;  // 14
+	long(__stdcall *GetSwapChain)(IDirect3DDevice9 *device, unsigned int swapChain, IDirect3DSwapChain9 **out);  // 14
 	void *GetNumberOfSwapChains;  // 15
-	void *Reset;  // 16
+	long(__stdcall *Reset)(IDirect3DDevice9 *device, D3DPRESENT_PARAMETERS *presentParameters);  // 16
 	void *Present;  // 17
-	void *GetBackBuffer;  // 18
+	long(__stdcall *GetBackBuffer)(IDirect3DDevice9 *device, unsigned int swapChain, unsigned int backBuffer, unsigned int type, IDirect3DSurface9 **out);  // 18
 	void *GetRasterStatus;  // 19
 	void *SetDialogBoxMode;  // 20
 	void(__stdcall *SetGammaRamp)(IDirect3DDevice9 *device, unsigned int swapChain, unsigned int flags, const D3DGAMMARAMP *ramp);  // 21
@@ -67,7 +88,7 @@ struct IDirect3DDevice9Vtbl
 	long(__stdcall *CreateCubeTexture)(IDirect3DDevice9 *device, unsigned int edgeLength, unsigned int levels, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DBaseTexture9 **texture, void *sharedHandle);  // 25
 	long(__stdcall *CreateVertexBuffer)(IDirect3DDevice9 *device, unsigned int length, unsigned int usage, unsigned int fvf, unsigned int pool, IDirect3DVertexBuffer9 **vb, void *sharedHandle);  // 26
 	long(__stdcall *CreateIndexBuffer)(IDirect3DDevice9 *device, unsigned int length, unsigned int usage, unsigned int format, unsigned int pool, IDirect3DIndexBuffer9 **ib, void *sharedHandle);  // 27
-	void *CreateRenderTarget;  // 28
+	long(__stdcall *CreateRenderTarget)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int format, unsigned int multiSample, unsigned int multisampleQuality, int lockable, IDirect3DSurface9 **surface, void *sharedHandle);  // 28
 	long(__stdcall *CreateDepthStencilSurface)(IDirect3DDevice9 *device, unsigned int width, unsigned int height, unsigned int format, unsigned int multiSample, unsigned int multisampleQuality, int discard, IDirect3DSurface9 **surface, void *sharedHandle);  // 29
 	void *UpdateSurface;  // 30
 	long(__stdcall *UpdateTexture)(IDirect3DDevice9 *device, IDirect3DBaseTexture9 *source, IDirect3DBaseTexture9 *dest);  // 31
@@ -82,7 +103,7 @@ struct IDirect3DDevice9Vtbl
 	void *GetDepthStencilSurface;  // 40
 	long(__stdcall *BeginScene)(IDirect3DDevice9 *device);  // 41
 	long(__stdcall *EndScene)(IDirect3DDevice9 *device);  // 42
-	void *Clear;  // 43
+	long(__stdcall *Clear)(IDirect3DDevice9 *device, unsigned int count, const RECT *rects, unsigned int flags, unsigned int color, float z, unsigned int stencil);  // 43
 	void *SetTransform;  // 44
 	void *GetTransform;  // 45
 	void *MultiplyTransform;  // 46
@@ -217,6 +238,12 @@ static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, UpdateTexture) == 0xF8, "
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, GetRenderTargetData) == 0x100, "IDirect3DDevice9::GetRenderTargetData");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateOffscreenPlainSurface) == 0x120, "IDirect3DDevice9::CreateOffscreenPlainSurface");
 static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, DrawPrimitive) == 0x288, "IDirect3DDevice9::DrawPrimitive");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, GetSwapChain) == 0x70, "IDirect3DDevice9::GetSwapChain");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, Reset) == 0x80, "IDirect3DDevice9::Reset");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, GetBackBuffer) == 0x90, "IDirect3DDevice9::GetBackBuffer");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, CreateRenderTarget) == 0xE0, "IDirect3DDevice9::CreateRenderTarget");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, Clear) == 0x158, "IDirect3DDevice9::Clear");
+static_assert(__builtin_offsetof(IDirect3DDevice9Vtbl, TestCooperativeLevel) == 0x18, "IDirect3DDevice9::TestCooperativeLevel");
 static_assert(sizeof(IDirect3DDevice9Vtbl) == 119 * 8, "IDirect3DDevice9's vtable");
 
 // The render states the reconstruction sets (D3DRENDERSTATETYPE).
@@ -277,6 +304,18 @@ struct IUnknownVtbl
 	unsigned long(__stdcall *Release)(void *object);
 };
 
+// Releases a COM object and clears the pointer to it, as the renderer's release macro does: again while the debugging
+// variable `alwaysfails` is set, which nothing does (the second Release would be on a null object).
+extern int alwaysfails;
+template <class T> static inline void R_ReleaseAndClear(T *&object)
+{
+	do
+	{
+		(*(IUnknownVtbl **)object)->Release((void *)object);
+		object = nullptr;
+	} while (alwaysfails);
+}
+
 struct D3DLOCKED_RECT
 {
 	int Pitch;
@@ -284,9 +323,33 @@ struct D3DLOCKED_RECT
 };
 static_assert(sizeof(D3DLOCKED_RECT) == 0x10, "D3DLOCKED_RECT");
 
+// D3DSURFACE_DESC and D3DVOLUME_DESC share their size and their first four fields.
+struct D3DSURFACE_DESC
+{
+	unsigned int Format;
+	unsigned int Type;
+	unsigned int Usage;
+	unsigned int Pool;
+	unsigned int MultiSampleType;
+	unsigned int MultiSampleQuality;
+	unsigned int Width;
+	unsigned int Height;
+};
+struct D3DVOLUME_DESC
+{
+	unsigned int Format;
+	unsigned int Type;
+	unsigned int Usage;
+	unsigned int Pool;
+	unsigned int Width;
+	unsigned int Height;
+	unsigned int Depth;
+};
+
 struct IDirect3DTexture9Vtbl
 {
-	void *methods[18];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
+	void *methods[17];  // IUnknown, IDirect3DResource9, IDirect3DBaseTexture9
+	long(__stdcall *GetLevelDesc)(void *texture, unsigned int level, void *desc);  // the same slot in the cube and volume textures
 	long(__stdcall *GetSurfaceLevel)(void *texture, unsigned int level, IDirect3DSurface9 **surface);
 	long(__stdcall *LockRect)(void *texture, unsigned int level, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
 	long(__stdcall *UnlockRect)(void *texture, unsigned int level);
@@ -300,7 +363,8 @@ struct IDirect3DCubeTexture9Vtbl
 
 struct IDirect3DSurface9Vtbl
 {
-	void *methods[13];  // IUnknown, IDirect3DResource9, GetContainer, GetDesc
+	void *methods[12];  // IUnknown, IDirect3DResource9, GetContainer
+	long(__stdcall *GetDesc)(void *surface, D3DSURFACE_DESC *desc);
 	long(__stdcall *LockRect)(void *surface, D3DLOCKED_RECT *lockedRect, const RECT *rect, unsigned int flags);
 	long(__stdcall *UnlockRect)(void *surface);
 };
@@ -333,3 +397,67 @@ struct IDirect3DVolumeTexture9Vtbl
 };
 static_assert(__builtin_offsetof(IDirect3DVolumeTexture9Vtbl, LockBox) == 0x98, "IDirect3DVolumeTexture9::LockBox");
 static_assert(__builtin_offsetof(IDirect3DVolumeTexture9Vtbl, AddDirtyBox) == 0xA8, "IDirect3DVolumeTexture9::AddDirtyBox");
+
+struct IDirect3DSwapChain9Vtbl
+{
+	void *methods[3];  // IUnknown
+	long(__stdcall *Present)(void *swapChain, const RECT *sourceRect, const RECT *destRect, HWND destWindowOverride, const void *dirtyRegion, unsigned int flags);
+};
+
+// IDirect3D9: what the machine's adapters can do, and the device's creation.
+struct IDirect3D9;
+struct D3DDISPLAYMODE;
+struct D3DCAPS9;
+struct IDirect3D9Vtbl
+{
+	void *methods[4];  // IUnknown, RegisterSoftwareDevice
+	unsigned int(__stdcall *GetAdapterCount)(IDirect3D9 *d3d9);  // 4
+	void *GetAdapterIdentifier;  // 5
+	unsigned int(__stdcall *GetAdapterModeCount)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int format);  // 6
+	long(__stdcall *EnumAdapterModes)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int format, unsigned int mode, D3DDISPLAYMODE *out);  // 7
+	long(__stdcall *GetAdapterDisplayMode)(IDirect3D9 *d3d9, unsigned int adapter, D3DDISPLAYMODE *out);  // 8
+	void *CheckDeviceType;  // 9
+	long(__stdcall *CheckDeviceFormat)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int deviceType, unsigned int adapterFormat, unsigned int usage, unsigned int resourceType, unsigned int checkFormat);  // 10
+	long(__stdcall *CheckDeviceMultiSampleType)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int deviceType, unsigned int surfaceFormat, int windowed, unsigned int multiSampleType, unsigned int *qualityLevels);  // 11
+	long(__stdcall *CheckDepthStencilMatch)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int deviceType, unsigned int adapterFormat, unsigned int renderTargetFormat, unsigned int depthStencilFormat);  // 12
+	void *CheckDeviceFormatConversion;  // 13
+	long(__stdcall *GetDeviceCaps)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int deviceType, D3DCAPS9 *caps);  // 14
+	HMONITOR(__stdcall *GetAdapterMonitor)(IDirect3D9 *d3d9, unsigned int adapter);  // 15
+	long(__stdcall *CreateDevice)(IDirect3D9 *d3d9, unsigned int adapter, unsigned int deviceType, HWND focusWindow, unsigned int behaviorFlags, D3DPRESENT_PARAMETERS *presentParameters, void **device);  // 16
+};
+struct IDirect3D9
+{
+	const IDirect3D9Vtbl *lpVtbl;
+};
+static_assert(__builtin_offsetof(IDirect3D9Vtbl, CheckDeviceFormat) == 0x50, "IDirect3D9::CheckDeviceFormat");
+static_assert(__builtin_offsetof(IDirect3D9Vtbl, CreateDevice) == 0x80, "IDirect3D9::CreateDevice");
+extern "C" IDirect3D9 *__stdcall Direct3DCreate9(unsigned int sdkVersion);
+
+// D3DCAPS9, as far as read.
+struct D3DCAPS9
+{
+	unsigned int DeviceType;
+	unsigned int AdapterOrdinal;
+	unsigned int Caps;
+	unsigned int Caps2;
+	char unknown10[0x24 - 0x10];
+	unsigned int RasterCaps;
+	char unknown28[0x3C - 0x28];
+	unsigned int TextureCaps;
+	unsigned int TextureFilterCaps;
+	char unknown44[0x58 - 0x44];
+	unsigned int MaxTextureWidth;
+	unsigned int MaxTextureHeight;
+	char unknown60[0x6C - 0x60];
+	unsigned int MaxAnisotropy;
+	char unknown70[0xA4 - 0x70];
+	unsigned int MaxUserClipPlanes;
+	char unknownA8[0xC4 - 0xA8];
+	unsigned int VertexShaderVersion;
+	unsigned int MaxVertexShaderConst;
+	unsigned int PixelShaderVersion;
+	char unknownD0[0x130 - 0xD0];
+};
+static_assert(__builtin_offsetof(D3DCAPS9, RasterCaps) == 0x24, "D3DCAPS9::RasterCaps");
+static_assert(__builtin_offsetof(D3DCAPS9, MaxUserClipPlanes) == 0xA4, "D3DCAPS9::MaxUserClipPlanes");
+static_assert(sizeof(D3DCAPS9) == 0x130, "D3DCAPS9");

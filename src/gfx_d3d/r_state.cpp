@@ -1,6 +1,7 @@
 // gfx_d3d/r_state.cpp: the Store build's code, as far as it is reconstructed.
 #include "gfx_d3d/r_state.h"
 
+#include <math.h>
 #include <string.h>
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
@@ -1084,4 +1085,32 @@ void R_SetRenderTargetSize(GfxCmdBufSourceState *source, int newTargetId)
 	source->viewportBehavior = data_140499608[newTargetId];
 	source->renderTargetWidth = gfxRenderTargets[newTargetId].width;
 	source->renderTargetHeight = gfxRenderTargets[newTargetId].height;
+}
+
+// One channel of a D3DCOLOR.
+static inline unsigned char R_ColorByte(float value)
+{
+	int byte = (int)floor(value * 255.0f + 0.5f);
+	if (byte > 255)
+		byte = 255;
+	return byte > 0 ? byte : 0;
+}
+
+// Store 1401FEE70  gfx_d3d/r_state.cpp (IW4 PC: R_ClearScreen)
+// Clears what whichToClear says (D3DCLEAR_TARGET 1, ZBUFFER 2, STENCIL 4) of the bound targets: all of them, or only a
+// viewport's rectangle.
+void R_ClearScreen(IDirect3DDevice9 *device, unsigned char whichToClear, const float *color, float depth,
+	unsigned char stencil, const GfxViewport *viewport)
+{
+	unsigned int packed = R_ColorByte(color[3]) << 24 | R_ColorByte(color[0]) << 16 | R_ColorByte(color[1]) << 8
+		| R_ColorByte(color[2]);
+	RECT rect;
+	if (viewport)
+	{
+		rect.left = viewport->x;
+		rect.top = viewport->y;
+		rect.right = viewport->x + viewport->width;
+		rect.bottom = viewport->y + viewport->height;
+	}
+	device->lpVtbl->Clear(device, viewport != nullptr, viewport ? &rect : nullptr, whichToClear, packed, depth, stencil);
 }

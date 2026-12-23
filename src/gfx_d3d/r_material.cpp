@@ -80,3 +80,38 @@ void sub_1401E6BE0(MaterialVertexShader *vertexShader)
 {
 	R_CreateVertexShader(&vertexShader->loadDef, vertexShader);
 }
+
+// Store 1401E6910  gfx_d3d (PC)
+void sub_1401E6910(MaterialVertexShader *vertexShader)
+{
+	if (vertexShader->vs)
+		R_ReleaseAndClear(vertexShader->vs);
+}
+
+// Store 1401E6960  gfx_d3d (PC)
+void sub_1401E6960(MaterialPixelShader *pixelShader)
+{
+	if (pixelShader->ps)
+		R_ReleaseAndClear(pixelShader->ps);
+}
+
+static inline void R_ReleaseVertexDecls(MaterialVertexDeclaration *vertexDecl)
+{
+	for (int i = 0; i < 16; ++i)
+	{
+		if (vertexDecl->routing.decl[i])
+			R_ReleaseAndClear(vertexDecl->routing.decl[i]);
+	}
+}
+
+// Store 1401E69B0  gfx_d3d (PC)
+void sub_1401E69B0(MaterialVertexDeclaration *vertexDecl)
+{
+	R_ReleaseVertexDecls(vertexDecl);
+}
+
+// Store 1401E6A10  gfx_d3d (PC)
+void sub_1401E6A10(MaterialVertexDeclaration *vertexDecl)
+{
+	R_ReleaseVertexDecls(vertexDecl);
+}

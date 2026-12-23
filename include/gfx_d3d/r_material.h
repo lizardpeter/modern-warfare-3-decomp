@@ -19,3 +19,9 @@ void Load_CreateMaterialPixelShader(const GfxShaderLoadDef *loadDef, MaterialPix
 void Load_CreateMaterialVertexShader(const GfxShaderLoadDef *loadDef, MaterialVertexShader *vertexShader);
 void sub_1401E6AC0(MaterialPixelShader *pixelShader);
 void sub_1401E6BE0(MaterialVertexShader *vertexShader);
+// The callbacks that release every shader and vertex declaration before a device reset. The Store build has each twice:
+// 1401E68C0 enumerates with the first copy (the vertex and pixel shaders share it), nothing calls the second.
+void sub_1401E6910(MaterialVertexShader *vertexShader);
+void sub_1401E6960(MaterialPixelShader *pixelShader);
+void sub_1401E69B0(MaterialVertexDeclaration *vertexDecl);
+void sub_1401E6A10(MaterialVertexDeclaration *vertexDecl);

@@ -11,6 +11,8 @@ enum FullscreenType
 };
 
 // vidConfig (vidConfig_t), as far as read.
+extern unsigned short data_144432670;  // vidConfig: a spot light's shadow map, across
+extern unsigned short data_144432672;  // ... and a sun partition's
 extern int data_144432660;  // vidConfig.sceneWidth
 extern int data_144432664;  // vidConfig.sceneHeight
 extern int data_144432668;  // vidConfig.displayWidth
@@ -22,3 +24,10 @@ void R_InitRenderTargetImage(int imageProgType, unsigned short width, unsigned s
 	GfxRenderTarget *renderTarget);
 void R_InitFullscreenRenderTargetImage(int imageProgType, FullscreenType screenType, unsigned char picmip, int format,
 	int usage, GfxRenderTarget *renderTarget);
+
+extern const dvar_t *r_floatz;
+extern const dvar_t *r_ssao;
+void R_InitShadowmapRenderTarget(int imageProgType, unsigned short tileRes, unsigned short tileCount,
+	GfxRenderTarget *renderTarget);
+void R_InitRenderTargets();
+void R_ShutdownRenderTargets();
