@@ -1071,3 +1071,4 @@ iw5mp_ship	1401B86B0	function	RB_DrawSunPostEffects		gfx_d3d/rb_sky.cpp	semantic
 iw5mp_ship	1402013D0	function	R_BeginView		gfx_d3d/r_state_utils.cpp	semantic	(source, sceneDef, viewParms): the reference's R_BeginView	0.95
 iw5mp_ship	140201200	function	R_SetViewportStruct		gfx_d3d/r_state_utils.cpp	semantic	(source, viewport): the reference's R_SetViewportStruct	0.95
 iw5mp_ship	14442F0A0	data	developer		gfx_d3d/r_dvars.cpp	semantic	registered with the name "developer" (1401D91DE)	0.9
+iw5mp_ship	14021C6D0	function	sub_14021C6D0		gfx_d3d/r_video_convert.cpp	semantic	(): frees the planes and releases the seven device objects sub_14021C3D0 makes; called by 140217ED0 when the capture ends	0.9
