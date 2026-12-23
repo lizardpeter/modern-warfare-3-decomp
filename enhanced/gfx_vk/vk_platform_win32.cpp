@@ -22,6 +22,20 @@ void GfxVkPlatform_Log(const char *text)
 	OutputDebugStringA(text);
 }
 
+void GfxVkPlatform_Fatal(const char *text)
+{
+	// not Com_Error: that shuts the renderer down, and would wait for a GPU that is gone
+	OutputDebugStringA(text);
+	MessageBoxA(nullptr, text, "Modern Warfare 3: Vulkan", MB_ICONERROR);
+	TerminateProcess(GetCurrentProcess(), 1);
+	__builtin_trap();
+}
+
+unsigned int GfxVkPlatform_ThreadId()
+{
+	return GetCurrentThreadId();
+}
+
 void *GfxVkPlatform_Alloc(unsigned long long size)
 {
 	void *block = malloc(size);

@@ -25,7 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "build" / "vulkan-tests"
-SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "sm3_spirv.cpp", "d3d9_state.cpp"]
+SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "vk_query.cpp", "gfx_copy.cpp",
+           "sm3_spirv.cpp", "d3d9_state.cpp"]
 TESTS = {"test_device": ["test_device.cpp"], "test_state": ["test_state.cpp", "sm3_asm.cpp"],
          "test_shaders": ["test_shaders.cpp", "sm3_asm.cpp", "sm3_interp.cpp"]}
 ENGINE_TESTS = sorted((HERE / "engine").glob("test_*.cpp"))

@@ -17,6 +17,7 @@ enum
 	GFXVK_UPLOAD_RING = 32 << 20,        // per frame: constants and dynamic vertex data
 	GFXVK_MAX_COLOR_TARGETS = 8,
 	GFXVK_MAX_SWAP_IMAGES = 8,
+	GFXVK_OCCLUSION_SEGMENTS = 4096,     // per frame: stretches of drawing counted for occlusion queries (vk_query.cpp)
 };
 
 // ---- memory ------------------------------------------------------------------------------------------------
@@ -89,6 +90,9 @@ struct GfxVkView
 };
 
 bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible);
+// A buffer the GPU copies into and the CPU reads: in memory the CPU caches where there is some (plain host-visible
+// memory of a graphics card is read a hundred times slower than it is written).
+bool GfxVkBuffer_CreateReadBack(GfxVkBuffer *buffer, VkDeviceSize size);
 void GfxVkBuffer_Destroy(GfxVkBuffer *buffer);       // deferred until the GPU is done with it
 bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms);
 void GfxVkImage_Destroy(GfxVkImage *image);          // deferred likewise
@@ -121,7 +125,9 @@ struct GfxVkRetired
 struct GfxVkFrame
 {
 	VkCommandPool pool;
-	VkCommandBuffer cmd;
+	VkCommandBuffer cmd;           // being recorded: the last of `commands`
+	VkCommandBuffer *commands;     // one, and one more for each GfxVk_Flush
+	u32 commandCount, commandCapacity;
 	VkFence fence;
 	VkDescriptorPool descriptors;
 	GfxVkBuffer upload;
@@ -129,6 +135,9 @@ struct GfxVkFrame
 	GfxVkRetired *retired;
 	u32 retiredCount, retiredCapacity;
 	bool submitted;
+	bool presents;                 // it has an image of the swap chain (GfxVk_AcquireBackBuffer) to present
+	VkQueryPool occlusion;         // vk_query.cpp
+	u32 occlusionUsed;
 };
 
 struct GfxVkSwapChain
@@ -138,6 +147,10 @@ struct GfxVkSwapChain
 	VkSurfaceFormatKHR format;
 	VkPresentModeKHR presentMode;
 	VkExtent2D extent;
+	u32 width, height;            // asked for: what the images are where the surface has no size of its own
+	bool vsync;
+	bool stale;                   // the surface is no longer what the swap chain was made for: made anew before the next
+	                              // image, or none while the window has no area (minimised)
 	u32 imageCount;
 	u32 current;
 	GfxVkImage images[GFXVK_MAX_SWAP_IMAGES];
@@ -174,6 +187,10 @@ struct GfxVkContext
 	GfxVkFrame frames[GFXVK_FRAMES];
 	u32 frame;                    // the frame being recorded
 	u64 frameNumber;
+	VkSemaphore timeline;         // counts the submissions finished
+	u64 position;                 // the submission being recorded, or the last one while none is (GfxVk_Position)
+	bool recording;               // between BeginFrame and EndFrame
+	bool lost;                    // the GPU is gone: nothing submitted will finish any more
 	GfxVkSwapChain swap;
 	bool hasSwapChain;
 	GfxVkImage nullImage;         // what an unbound texture slot reads: one transparent black texel
@@ -191,11 +208,52 @@ extern GfxVkContext gfxVk;
 bool GfxVk_Init(const GfxVkInitParms *parms);
 void GfxVk_Shutdown();
 // Starts recording a frame: waits for the GPU to finish the one recorded GFXVK_FRAMES ago, frees what that frame
-// retired, and returns the command buffer. With a swap chain, also acquires the image to present.
+// retired, and returns the command buffer. Null when the GPU is lost.
 VkCommandBuffer GfxVk_BeginFrame();
-// Submits the frame; with a swap chain, presents it.
+// The swap chain's next image, for the frame being recorded to draw to: GfxVk_EndFrame then presents it. Asked for as
+// late as possible, so that no image is held while the game draws. The swap chain is made anew first when the window
+// changed. *image is null, and the frame just isn't shown, without a swap chain or while the window has no area. False:
+// it failed for good.
+bool GfxVk_AcquireBackBuffer(GfxVkImage **image);
+// Submits the frame; presents it if it has an image to present.
 bool GfxVk_EndFrame();
+// Submits what the frame has recorded so far, so that the GPU starts on it and it finishes; the frame goes on in the
+// command buffer returned (null when that failed). Not inside a render pass.
+VkCommandBuffer GfxVk_Flush();
+// Whether the window's swap chain could be made; true too while the window has no area.
 bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync);
-GfxVkImage *GfxVk_BackBuffer();
+
+// A point in the GPU's work: everything recorded or submitted so far is finished when GfxVk_Reached(position) is true.
+// Both from any thread. A position in the frame being recorded is only reached after a flush or the frame's end.
+u64 GfxVk_Position();
+bool GfxVk_Reached(u64 position);
+bool GfxVk_WaitFor(u64 position);  // submitted already
+
+// ---- occlusion queries (vk_query.cpp) ---------------------------------------------------------------------------
+// Direct3D 9's counts samples from one point in the commands to another, whatever lies between: render passes, copies,
+// other queries, the ends of frames. Vulkan's lives inside one render pass and one command buffer, one at a time. So the
+// drawing done while any query is open is counted in segments, each a Vulkan query within one pass, broken wherever a
+// query opens or closes: every query is the sum of a run of segments per frame.
+struct GfxVkOcclusion
+{
+	GfxVkOcclusion *next;
+	bool linked, open;
+	u32 first[GFXVK_FRAMES], count[GFXVK_FRAMES];  // its segments in each frame slot not yet added to `samples`
+	u64 samples;
+	u64 position;                                  // where it was closed (GfxVk_Position)
+};
+// On the thread that records. GfxDevice::OpenOcclusion and CloseOcclusion break the segment in progress around them.
+void GfxVkOcclusion_Open(GfxVkOcclusion *query);
+void GfxVkOcclusion_Close(GfxVkOcclusion *query);
+void GfxVkOcclusion_Destroy(GfxVkOcclusion *query);  // forgets it, open or not
+u64 GfxVkOcclusion_Samples(GfxVkOcclusion *query);   // once its position is reached
+bool GfxVkOcclusion_AnyOpen();
+bool GfxVkOcclusion_BeginSegment(VkCommandBuffer cmd);
+void GfxVkOcclusion_EndSegment(VkCommandBuffer cmd);
+// The frame's side: its pool, what a slot still holds taken before it is used again, and the open queries' runs ended.
+bool GfxVkOcclusion_CreatePool(GfxVkFrame *frame);
+void GfxVkOcclusion_BeginFrame(u32 slot, VkCommandBuffer cmd);
+void GfxVkOcclusion_EndFrame(u32 slot);
+void GfxVkOcclusion_Shutdown();
 void GfxVk_SetError(const char *what, int result);
 bool GfxVk_DepthFormatSupported(VkFormat format);  // as a depth target that shaders can sample

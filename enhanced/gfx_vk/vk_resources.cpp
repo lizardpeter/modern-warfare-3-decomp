@@ -4,7 +4,7 @@
 
 #include "vk_device.h"
 
-bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible)
+static bool CreateBuffer(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags properties)
 {
 	memset(buffer, 0, sizeof(*buffer));
 	VkBufferCreateInfo info = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -19,9 +19,13 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 	}
 	VkMemoryRequirements requirements;
 	vk.GetBufferMemoryRequirements(gfxVk.device, buffer->buffer, &requirements);
-	const VkMemoryPropertyFlags properties = hostVisible
-		? VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-		: (VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+	// memory the CPU caches is only a wish: Vulkan promises a buffer visible and coherent memory, not that
+	bool found = false;
+	for (u32 i = 0; i < gfxVk.memory.memoryTypeCount; i++)
+		found |= requirements.memoryTypeBits >> i & 1
+			&& (gfxVk.memory.memoryTypes[i].propertyFlags & properties) == properties;
+	if (!found)
+		properties &= ~(VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
 	if (!GfxVkMemory_Alloc(&requirements, properties, &buffer->allocation))
 	{
 		vk.DestroyBuffer(gfxVk.device, buffer->buffer, nullptr);
@@ -37,6 +41,19 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 	buffer->size = size;
 	buffer->usage = usage;
 	return true;
+}
+
+static const VkMemoryPropertyFlags HOST_MEMORY = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
+bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFlags usage, bool hostVisible)
+{
+	return CreateBuffer(buffer, size, usage,
+		hostVisible ? HOST_MEMORY : (VkMemoryPropertyFlags)VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+}
+
+bool GfxVkBuffer_CreateReadBack(GfxVkBuffer *buffer, VkDeviceSize size)
+{
+	return CreateBuffer(buffer, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, HOST_MEMORY | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
 }
 
 static VkImageAspectFlags AspectOf(VkFormat format)

@@ -7,6 +7,8 @@
 void *GfxVkPlatform_OpenLoader();                             // the Vulkan loader, or null
 void *GfxVkPlatform_Symbol(void *library, const char *name);
 void GfxVkPlatform_Log(const char *text);
+[[noreturn]] void GfxVkPlatform_Fatal(const char *text);     // the renderer can't go on: says why and ends the process
+unsigned int GfxVkPlatform_ThreadId();
 void *GfxVkPlatform_Alloc(unsigned long long size);          // zeroed
 void *GfxVkPlatform_Realloc(void *block, unsigned long long size);
 void GfxVkPlatform_Free(void *block);

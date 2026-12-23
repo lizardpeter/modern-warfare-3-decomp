@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #include "vk_platform.h"
 
@@ -19,6 +20,18 @@ void *GfxVkPlatform_Symbol(void *library, const char *name)
 void GfxVkPlatform_Log(const char *text)
 {
 	fprintf(stderr, "gfx_vk: %s\n", text);
+}
+
+void GfxVkPlatform_Fatal(const char *text)
+{
+	fprintf(stderr, "gfx_vk: fatal: %s\n", text);
+	fflush(nullptr);
+	_exit(3);
+}
+
+unsigned int GfxVkPlatform_ThreadId()
+{
+	return (unsigned int)gettid();
 }
 
 void *GfxVkPlatform_Alloc(unsigned long long size)

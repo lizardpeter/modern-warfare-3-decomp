@@ -465,18 +465,21 @@ static bool CreateDevice(bool withSwapChain)
 	if (gfxVk.memoryBudget)
 		extensions[extensionCount++] = "VK_EXT_memory_budget";
 
+	VkPhysicalDeviceVulkan12Features has12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
 	VkPhysicalDeviceVulkan13Features has13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	has13.pNext = &has12;
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
-	// all three are required of a Vulkan 1.3 driver; the last is Direct3D's texkill (sm3_spirv.cpp)
+	// all four are required of a Vulkan 1.3 driver; demotion is Direct3D's texkill (sm3_spirv.cpp)
 	// Vertices keep small vectors as four bytes read as 0 to 255 (D3DDECLTYPE_UBYTE4)
 	VkFormatProperties bytes;
 	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, VK_FORMAT_R8G8B8A8_USCALED, &bytes);
 	if (!(bytes.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT))
 		return Fail("the GPU doesn't read four-byte vertex elements as floats");
-	if (!has13.dynamicRendering || !has13.synchronization2 || !has13.shaderDemoteToHelperInvocation)
-		return Fail("the GPU lacks dynamic rendering, synchronization2 or demotion to helper invocations");
+	if (!has13.dynamicRendering || !has13.synchronization2 || !has13.shaderDemoteToHelperInvocation
+		|| !has12.timelineSemaphore)
+		return Fail("the GPU lacks dynamic rendering, synchronization2, demotion to helper invocations or timeline semaphores");
 	VkPhysicalDeviceVulkan12Properties properties12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES};
 	VkPhysicalDeviceProperties2 properties = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
 	properties.pNext = &properties12;
@@ -511,7 +514,10 @@ static bool CreateDevice(bool withSwapChain)
 	e->largePoints = h->largePoints;  // Direct3D 9's point sizes
 	e->shaderTessellationAndGeometryPointSize = h->shaderTessellationAndGeometryPointSize;
 
+	VkPhysicalDeviceVulkan12Features want12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
+	want12.timelineSemaphore = VK_TRUE;
 	VkPhysicalDeviceVulkan13Features want13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+	want13.pNext = &want12;
 	want13.dynamicRendering = VK_TRUE;
 	want13.synchronization2 = VK_TRUE;
 	want13.shaderDemoteToHelperInvocation = VK_TRUE;
@@ -541,8 +547,40 @@ static bool CreateDevice(bool withSwapChain)
 	return true;
 }
 
+// A command buffer for the frame to go on in, begun: one it had in an earlier turn, or a new one.
+static bool NextCommandBuffer(GfxVkFrame *frame)
+{
+	if (frame->commandCount == frame->commandCapacity)
+	{
+		VkCommandBuffer *grown = (VkCommandBuffer *)GfxVkPlatform_Realloc(frame->commands,
+			(frame->commandCapacity + 1) * sizeof(VkCommandBuffer));
+		if (!grown)
+			return Fail("out of memory for command buffers");
+		frame->commands = grown;
+		VkCommandBufferAllocateInfo alloc = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+		alloc.commandPool = frame->pool;
+		alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		alloc.commandBufferCount = 1;
+		VkResult result = vk.AllocateCommandBuffers(gfxVk.device, &alloc, &frame->commands[frame->commandCapacity]);
+		if (result != VK_SUCCESS)
+			return Fail("vkAllocateCommandBuffers", result);
+		frame->commandCapacity++;
+	}
+	frame->cmd = frame->commands[frame->commandCount++];
+	VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+	begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+	VkResult result = vk.BeginCommandBuffer(frame->cmd, &begin);
+	return result == VK_SUCCESS ? true : Fail("vkBeginCommandBuffer", result);
+}
+
 static bool CreateFrames()
 {
+	VkSemaphoreTypeCreateInfo timeline = {VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO};
+	timeline.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+	VkSemaphoreCreateInfo semaphore = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+	semaphore.pNext = &timeline;
+	if (vk.CreateSemaphore(gfxVk.device, &semaphore, nullptr, &gfxVk.timeline) != VK_SUCCESS)
+		return Fail("vkCreateSemaphore (timeline)");
 	for (u32 i = 0; i < GFXVK_FRAMES; i++)
 	{
 		GfxVkFrame *frame = &gfxVk.frames[i];
@@ -551,13 +589,6 @@ static bool CreateFrames()
 		VkResult result = vk.CreateCommandPool(gfxVk.device, &pool, nullptr, &frame->pool);
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateCommandPool", result);
-		VkCommandBufferAllocateInfo alloc = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
-		alloc.commandPool = frame->pool;
-		alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-		alloc.commandBufferCount = 1;
-		result = vk.AllocateCommandBuffers(gfxVk.device, &alloc, &frame->cmd);
-		if (result != VK_SUCCESS)
-			return Fail("vkAllocateCommandBuffers", result);
 		VkFenceCreateInfo fence = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
 		result = vk.CreateFence(gfxVk.device, &fence, nullptr, &frame->fence);
 		if (result != VK_SUCCESS)
@@ -577,7 +608,7 @@ static bool CreateFrames()
 		const VkBufferUsageFlags usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
 			| VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
 			| VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-		if (!GfxVkBuffer_Create(&frame->upload, GFXVK_UPLOAD_RING, usage, true))
+		if (!GfxVkBuffer_Create(&frame->upload, GFXVK_UPLOAD_RING, usage, true) || !GfxVkOcclusion_CreatePool(frame))
 			return false;
 	}
 	return true;
@@ -617,33 +648,66 @@ static VkPresentModeKHR PickPresentMode(bool vsync)
 	return mailbox ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
 }
 
-bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
+// Colours are given to the display as the game made them, sRGB already: a format that converted them once more on the way
+// would be wrong, so an sRGB one is no choice at all.
+static int FormatRank(const VkSurfaceFormatKHR *format)
+{
+	if (format->colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+		return 0;
+	switch (format->format)
+	{
+	case VK_FORMAT_B8G8R8A8_UNORM:  // the back buffer's own
+		return 3;
+	case VK_FORMAT_R8G8B8A8_UNORM:
+		return 2;
+	case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
+	case VK_FORMAT_A2R10G10B10_UNORM_PACK32:
+		return 1;
+	default:
+		return 0;
+	}
+}
+
+static u32 Clamp(u32 value, u32 low, u32 high)
+{
+	return value < low ? low : value > high ? high : value;
+}
+
+// Makes the swap chain for the surface as it is now. While the window has no area there can be none: it stays stale.
+static bool RemakeSwapChain()
 {
 	GfxVkSwapChain *swap = &gfxVk.swap;
-	vk.DeviceWaitIdle(gfxVk.device);
+	swap->stale = true;
 	VkSurfaceCapabilitiesKHR caps;
 	VkResult result = vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(gfxVk.gpu, swap->surface, &caps);
 	if (result != VK_SUCCESS)
 		return Fail("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", result);
+	VkExtent2D extent = caps.currentExtent;
+	if (extent.width == 0xFFFFFFFF)
+	{
+		extent.width = Clamp(swap->width, caps.minImageExtent.width, caps.maxImageExtent.width);
+		extent.height = Clamp(swap->height, caps.minImageExtent.height, caps.maxImageExtent.height);
+	}
+	if (!extent.width || !extent.height || !caps.maxImageExtent.width || !caps.maxImageExtent.height)
+		return true;
+	vk.DeviceWaitIdle(gfxVk.device);
 	VkSurfaceFormatKHR formats[64];
 	u32 formatCount = 64;
 	vk.GetPhysicalDeviceSurfaceFormatsKHR(gfxVk.gpu, swap->surface, &formatCount, formats);
-	if (!formatCount)
-		return Fail("the surface has no formats");
-	swap->format = formats[0];
+	int best = 0;
 	for (u32 i = 0; i < formatCount; i++)
 	{
-		if (formats[i].format == VK_FORMAT_B8G8R8A8_UNORM
-			&& formats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+		const int rank = FormatRank(&formats[i]);
+		if (rank > best)
+		{
+			best = rank;
 			swap->format = formats[i];
+		}
 	}
-	swap->presentMode = PickPresentMode(vsync);
-	swap->extent = caps.currentExtent;
-	if (swap->extent.width == 0xFFFFFFFF)
-	{
-		swap->extent.width = width;
-		swap->extent.height = height;
-	}
+	if (!best)
+		return Fail("the window's surface has no format that shows colours as they are");
+	swap->presentMode = PickPresentMode(swap->vsync);
+	swap->extent = extent;
 	u32 imageCount = caps.minImageCount + 1;
 	if (caps.maxImageCount && imageCount > caps.maxImageCount)
 		imageCount = caps.maxImageCount;
@@ -657,7 +721,8 @@ bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
 	info.imageColorSpace = swap->format.colorSpace;
 	info.imageExtent = swap->extent;
 	info.imageArrayLayers = 1;
-	info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	// every surface's images can be drawn to; most can be copied to as well
+	info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
 	info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	info.preTransform = caps.currentTransform;
 	info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -702,6 +767,44 @@ bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
 		if (result != VK_SUCCESS)
 			return Fail("vkCreateSemaphore", result);
 	}
+	swap->stale = false;
+	return true;
+}
+
+bool GfxVk_ResizeSwapChain(u32 width, u32 height, bool vsync)
+{
+	gfxVk.swap.width = width;
+	gfxVk.swap.height = height;
+	gfxVk.swap.vsync = vsync;
+	return RemakeSwapChain();
+}
+
+bool GfxVk_AcquireBackBuffer(GfxVkImage **image)
+{
+	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	*image = nullptr;
+	if (!gfxVk.hasSwapChain)
+		return true;
+	// a window being dragged can change again between the new swap chain and its first image
+	for (u32 attempt = 0; attempt < 3 && !frame->presents; attempt++)
+	{
+		if (swap->stale && !RemakeSwapChain())
+			return false;
+		if (swap->stale)
+			return true;  // no area: nobody would see it
+		VkResult result = vk.AcquireNextImageKHR(gfxVk.device, swap->swapchain, ~0ull, swap->acquired[gfxVk.frame],
+			VK_NULL_HANDLE, &swap->current);
+		if (result == VK_ERROR_OUT_OF_DATE_KHR)
+			swap->stale = true;
+		else if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
+			frame->presents = true;
+		else
+			return Fail("vkAcquireNextImageKHR", result);
+	}
+	if (!frame->presents)
+		return true;
+	*image = &swap->images[swap->current];
 	return true;
 }
 
@@ -724,11 +827,6 @@ bool GfxVk_DepthFormatSupported(VkFormat format)
 	VkFormatProperties properties;
 	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, format, &properties);
 	return (properties.optimalTilingFeatures & needed) == needed;
-}
-
-GfxVkImage *GfxVk_BackBuffer()
-{
-	return gfxVk.hasSwapChain ? &gfxVk.swap.images[gfxVk.swap.current] : nullptr;
 }
 
 // ---- the null resources ------------------------------------------------------------------------------------
@@ -773,6 +871,8 @@ static bool CreateNullResources()
 		return Fail("vkCreateDescriptorSetLayout", result);
 	// clear the texel in the first frame's commands
 	VkCommandBuffer cmd = GfxVk_BeginFrame();
+	if (!cmd)
+		return false;
 	VkClearColorValue zero = {};
 	VkImageSubresourceRange range = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, VK_REMAINING_ARRAY_LAYERS};
 	GfxVkImage *const images[] = {&gfxVk.nullImage, &gfxVk.nullCube, &gfxVk.nullVolume};
@@ -815,44 +915,79 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 
 void GfxVk_Shutdown()
 {
-	if (!gfxVk.device)
-		return;
-	vk.DeviceWaitIdle(gfxVk.device);
-	GfxVkImage_Destroy(&gfxVk.nullImage);
-	GfxVkImage_Destroy(&gfxVk.nullCube);
-	GfxVkImage_Destroy(&gfxVk.nullVolume);
-	GfxVkImage_Destroy(&gfxVk.nullDepth);
-	GfxVkBuffer_Destroy(&gfxVk.nullBuffer);
-	if (gfxVk.nullSampler)
-		vk.DestroySampler(gfxVk.device, gfxVk.nullSampler, nullptr);
-	if (gfxVk.emptySetLayout)
-		vk.DestroyDescriptorSetLayout(gfxVk.device, gfxVk.emptySetLayout, nullptr);
-	for (u32 i = 0; i < GFXVK_FRAMES; i++)
-		GfxVkBuffer_Destroy(&gfxVk.frames[i].upload);
-	for (u32 i = 0; i < GFXVK_FRAMES; i++)
+	// also what a GfxVk_Init that failed half way made: the game tries other settings, on another window, after a failure
+	if (gfxVk.device)
 	{
-		GfxVkFrame *frame = &gfxVk.frames[i];
-		DestroyRetired(frame);
-		GfxVkPlatform_Free(frame->retired);
-		vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
-		vk.DestroyFence(gfxVk.device, frame->fence, nullptr);
-		vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
-		if (gfxVk.hasSwapChain)
+		vk.DeviceWaitIdle(gfxVk.device);
+		GfxVkImage_Destroy(&gfxVk.nullImage);
+		GfxVkImage_Destroy(&gfxVk.nullCube);
+		GfxVkImage_Destroy(&gfxVk.nullVolume);
+		GfxVkImage_Destroy(&gfxVk.nullDepth);
+		GfxVkBuffer_Destroy(&gfxVk.nullBuffer);
+		if (gfxVk.nullSampler)
+			vk.DestroySampler(gfxVk.device, gfxVk.nullSampler, nullptr);
+		if (gfxVk.emptySetLayout)
+			vk.DestroyDescriptorSetLayout(gfxVk.device, gfxVk.emptySetLayout, nullptr);
+		GfxVkOcclusion_Shutdown();
+		for (u32 i = 0; i < GFXVK_FRAMES; i++)
+			GfxVkBuffer_Destroy(&gfxVk.frames[i].upload);
+		for (u32 i = 0; i < GFXVK_FRAMES; i++)
+		{
+			GfxVkFrame *frame = &gfxVk.frames[i];
+			DestroyRetired(frame);
+			GfxVkPlatform_Free(frame->retired);
+			vk.DestroyDescriptorPool(gfxVk.device, frame->descriptors, nullptr);
+			vk.DestroyFence(gfxVk.device, frame->fence, nullptr);
+			vk.DestroyCommandPool(gfxVk.device, frame->pool, nullptr);
+			GfxVkPlatform_Free(frame->commands);
 			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.acquired[i], nullptr);
+		}
+		vk.DestroySemaphore(gfxVk.device, gfxVk.timeline, nullptr);
+		if (gfxVk.hasSwapChain)
+		{
+			DestroySwapChainViews();
+			vk.DestroySwapchainKHR(gfxVk.device, gfxVk.swap.swapchain, nullptr);
+		}
+		vk.DestroyDevice(gfxVk.device, nullptr);
 	}
-	if (gfxVk.hasSwapChain)
-	{
-		DestroySwapChainViews();
-		vk.DestroySwapchainKHR(gfxVk.device, gfxVk.swap.swapchain, nullptr);
-	}
-	vk.DestroyDevice(gfxVk.device, nullptr);
 	if (gfxVk.swap.surface)
 		vk.DestroySurfaceKHR(gfxVk.instance, gfxVk.swap.surface, nullptr);
-	vk.DestroyInstance(gfxVk.instance, nullptr);
+	if (gfxVk.instance)
+		vk.DestroyInstance(gfxVk.instance, nullptr);
 	memset(&gfxVk, 0, sizeof(gfxVk));
 }
 
 // ---- frames ------------------------------------------------------------------------------------------------
+u64 GfxVk_Position()
+{
+	return __atomic_load_n(&gfxVk.position, __ATOMIC_ACQUIRE);
+}
+
+bool GfxVk_Reached(u64 position)
+{
+	u64 finished = 0;
+	if (__atomic_load_n(&gfxVk.lost, __ATOMIC_ACQUIRE))
+		return true;  // nobody should wait for a GPU that is gone; the next frame's start reports it
+	const VkResult result = vk.GetSemaphoreCounterValue(gfxVk.device, gfxVk.timeline, &finished);
+	return result != VK_SUCCESS || finished >= position;
+}
+
+bool GfxVk_WaitFor(u64 position)
+{
+	VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+	wait.semaphoreCount = 1;
+	wait.pSemaphores = &gfxVk.timeline;
+	wait.pValues = &position;
+	const VkResult result = vk.WaitSemaphores(gfxVk.device, &wait, ~0ull);
+	return result == VK_SUCCESS ? true : Fail("vkWaitSemaphores", result);
+}
+
+static bool Lost(const char *what, VkResult result)
+{
+	__atomic_store_n(&gfxVk.lost, true, __ATOMIC_RELEASE);
+	return Fail(what, result);
+}
+
 VkCommandBuffer GfxVk_BeginFrame()
 {
 	gfxVk.frame = (gfxVk.frame + 1) % GFXVK_FRAMES;
@@ -860,7 +995,12 @@ VkCommandBuffer GfxVk_BeginFrame()
 	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
 	if (frame->submitted)
 	{
-		vk.WaitForFences(gfxVk.device, 1, &frame->fence, VK_TRUE, ~0ull);
+		VkResult result = vk.WaitForFences(gfxVk.device, 1, &frame->fence, VK_TRUE, ~0ull);
+		if (result != VK_SUCCESS)
+		{
+			Lost("the GPU stopped working (vkWaitForFences)", result);
+			return VK_NULL_HANDLE;
+		}
 		vk.ResetFences(gfxVk.device, 1, &frame->fence);
 		frame->submitted = false;
 	}
@@ -868,26 +1008,18 @@ VkCommandBuffer GfxVk_BeginFrame()
 	vk.ResetCommandPool(gfxVk.device, frame->pool, 0);
 	vk.ResetDescriptorPool(gfxVk.device, frame->descriptors, 0);
 	frame->uploadUsed = 0;
-	VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
-	begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-	vk.BeginCommandBuffer(frame->cmd, &begin);
-	if (gfxVk.hasSwapChain)
-	{
-		VkResult result = vk.AcquireNextImageKHR(gfxVk.device, gfxVk.swap.swapchain, ~0ull,
-			gfxVk.swap.acquired[gfxVk.frame], VK_NULL_HANDLE, &gfxVk.swap.current);
-		if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-			GfxVk_SetError("vkAcquireNextImageKHR", result);
-		// its previous contents are not kept
-		gfxVk.swap.images[gfxVk.swap.current].layout = VK_IMAGE_LAYOUT_UNDEFINED;
-	}
+	frame->commandCount = 0;
+	if (!NextCommandBuffer(frame))
+		return VK_NULL_HANDLE;
+	__atomic_store_n(&gfxVk.position, gfxVk.position + 1, __ATOMIC_RELEASE);
+	gfxVk.recording = true;
+	GfxVkOcclusion_BeginFrame(gfxVk.frame, frame->cmd);
 	return frame->cmd;
 }
 
-bool GfxVk_EndFrame()
+// Everything the frame gives the queue goes through here: a part of it (GfxVk_Flush), or the rest.
+static bool SubmitFrame(GfxVkFrame *frame, bool last)
 {
-	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
-	if (gfxVk.hasSwapChain)
-		GfxVkImage_Transition(frame->cmd, GfxVk_BackBuffer(), VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
 	VkResult result = vk.EndCommandBuffer(frame->cmd);
 	if (result != VK_SUCCESS)
 		return Fail("vkEndCommandBuffer", result);
@@ -896,34 +1028,71 @@ bool GfxVk_EndFrame()
 	VkSemaphoreSubmitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
 	wait.semaphore = gfxVk.swap.acquired[gfxVk.frame];
 	wait.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-	VkSemaphoreSubmitInfo signal = {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO};
-	signal.semaphore = gfxVk.swap.rendered[gfxVk.swap.current];
-	signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	VkSemaphoreSubmitInfo signals[2] = {{VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO}, {VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO}};
+	signals[0].semaphore = gfxVk.timeline;
+	signals[0].value = gfxVk.position;
+	signals[0].stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	signals[1].semaphore = gfxVk.swap.rendered[gfxVk.swap.current];
+	signals[1].stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+	const bool presents = last && frame->presents;
 	VkSubmitInfo2 submit = {VK_STRUCTURE_TYPE_SUBMIT_INFO_2};
 	submit.commandBufferInfoCount = 1;
 	submit.pCommandBufferInfos = &cmd;
-	if (gfxVk.hasSwapChain)
-	{
-		submit.waitSemaphoreInfoCount = 1;
-		submit.pWaitSemaphoreInfos = &wait;
-		submit.signalSemaphoreInfoCount = 1;
-		submit.pSignalSemaphoreInfos = &signal;
-	}
-	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, frame->fence);
-	if (result != VK_SUCCESS)
-		return Fail("vkQueueSubmit2", result);
-	frame->submitted = true;
-	if (gfxVk.hasSwapChain)
-	{
-		VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
-		present.waitSemaphoreCount = 1;
-		present.pWaitSemaphores = &gfxVk.swap.rendered[gfxVk.swap.current];
-		present.swapchainCount = 1;
-		present.pSwapchains = &gfxVk.swap.swapchain;
-		present.pImageIndices = &gfxVk.swap.current;
-		result = vk.QueuePresentKHR(gfxVk.queue, &present);
-		if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-			return Fail("vkQueuePresentKHR", result);
-	}
+	submit.waitSemaphoreInfoCount = presents ? 1 : 0;
+	submit.pWaitSemaphoreInfos = &wait;
+	submit.signalSemaphoreInfoCount = presents ? 2 : 1;
+	submit.pSignalSemaphoreInfos = signals;
+	result = vk.QueueSubmit2(gfxVk.queue, 1, &submit, last ? frame->fence : VK_NULL_HANDLE);
+	return result == VK_SUCCESS ? true : Lost("vkQueueSubmit2", result);
+}
+
+VkCommandBuffer GfxVk_Flush()
+{
+	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	if (!SubmitFrame(frame, false) || !NextCommandBuffer(frame))
+		return VK_NULL_HANDLE;
+	__atomic_store_n(&gfxVk.position, gfxVk.position + 1, __ATOMIC_RELEASE);
+	return frame->cmd;
+}
+
+// Whether the surface has another size than the swap chain. A present may say "suboptimal" for as long as the window is
+// on a display it isn't ideal for, which a new swap chain wouldn't change.
+static bool SurfaceResized()
+{
+	VkSurfaceCapabilitiesKHR caps;
+	return vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(gfxVk.gpu, gfxVk.swap.surface, &caps) == VK_SUCCESS
+		&& caps.currentExtent.width != 0xFFFFFFFF && (caps.currentExtent.width != gfxVk.swap.extent.width
+			|| caps.currentExtent.height != gfxVk.swap.extent.height);
+}
+
+bool GfxVk_EndFrame()
+{
+	GfxVkFrame *frame = &gfxVk.frames[gfxVk.frame];
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	GfxVkOcclusion_EndFrame(gfxVk.frame);
+	if (frame->presents)
+		GfxVkImage_Transition(frame->cmd, &swap->images[swap->current], VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+	const bool presents = frame->presents;
+	const bool submitted = SubmitFrame(frame, true);
+	gfxVk.recording = false;
+	frame->presents = false;
+	frame->submitted = submitted;
+	if (!submitted)
+		return false;
+	if (!presents)
+		return true;
+	// its contents are not kept: the next frame that gets it starts from nothing
+	swap->images[swap->current].layout = VK_IMAGE_LAYOUT_UNDEFINED;
+	VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+	present.waitSemaphoreCount = 1;
+	present.pWaitSemaphores = &swap->rendered[swap->current];
+	present.swapchainCount = 1;
+	present.pSwapchains = &swap->swapchain;
+	present.pImageIndices = &swap->current;
+	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
+	if (result == VK_ERROR_OUT_OF_DATE_KHR || (result == VK_SUBOPTIMAL_KHR && SurfaceResized()))
+		swap->stale = true;  // this frame wasn't shown, or not at the window's size; the next one will be
+	else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
+		return Lost("vkQueuePresentKHR", result);
 	return true;
 }
