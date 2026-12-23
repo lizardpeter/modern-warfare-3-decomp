@@ -80,7 +80,8 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 {
 	memset(image, 0, sizeof(*image));
 	VkImageCreateInfo info = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-	info.imageType = parms->depth > 1 ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
+	const bool volume = parms->volume || parms->depth > 1;
+	info.imageType = volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
 	info.format = parms->format;
 	info.extent.width = parms->width;
 	info.extent.height = parms->height;
@@ -123,7 +124,7 @@ bool GfxVkImage_Create(GfxVkImage *image, const GfxVkImageParms *parms)
 	image->usage = parms->usage;
 	image->layout = VK_IMAGE_LAYOUT_UNDEFINED;
 	image->ownsImage = true;
-	const VkImageViewType type = parms->depth > 1 ? VK_IMAGE_VIEW_TYPE_3D
+	const VkImageViewType type = volume ? VK_IMAGE_VIEW_TYPE_3D
 		: parms->cube ? (parms->arrayLayers > 6 ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_CUBE)
 		: parms->arrayLayers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
 	image->view = GfxVkImage_CreateView(image, type, 0, parms->mipLevels, 0, parms->arrayLayers);

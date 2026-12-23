@@ -80,7 +80,6 @@ function	site	method	this_from	evidence
 1401E6320	1401E63AE	CreateVertexShader	0x1444326c0	device
 1401E6AC0	1401E6B26	CreatePixelShader	0x1444326c0	device
 1401E6BE0	1401E6C67	CreateVertexShader	0x1444326c0	device
-1401E8E20	1401E8F81	SetGammaRamp	R15	renderer argument
 1401E8E20	1401E9310	UpdateTexture	0x1444326c0	device
 1401F5C50	1401F5D3F	CreateDepthStencilSurface	(RCX)	renderer argument
 1401FBBE0	1401FBCA6	SetIndices	RDI	renderer argument

@@ -38,6 +38,9 @@ enum
 	GFXVK_UNORDERED_SLOTS = 8,     // u0-u7  -> bindings 96-103: storage images and buffers
 	GFXVK_BINDING_SAMPLER = 16,
 	GFXVK_BINDING_RESOURCE = 32,
+	// t16-t31 of a pixel shader converted from Direct3D 9 (sm3_spirv.h): the texture at s0-s15 when it has a depth
+	// format, which Direct3D 9 compares with instead of reading. The device fills them from SetTexture's s0-s15.
+	GFXVK_BINDING_DEPTH = GFXVK_BINDING_RESOURCE + 16,
 	GFXVK_BINDING_UNORDERED = 96,
 	GFXVK_BINDINGS = 104,
 	GFXVK_VERTEX_STREAMS = 8,
@@ -48,6 +51,23 @@ struct GfxVkShaderBinding
 {
 	u32 binding;
 	VkDescriptorType type;
+	// sampled images: the kind of view the shader declares, which an unbound slot must have too. Left out (1D, which
+	// no shader here uses) it is 2D.
+	VkImageViewType viewType;
+};
+
+// What Direct3D 9 does to a pixel shader's results, or inside its texture reads, by render state, and Vulkan leaves to
+// the shader. Shaders converted from Direct3D 9 (sm3_spirv.h) take it as specialization constants, so it is part of the
+// pipeline; other shaders ignore it.
+struct GfxVkPixelVariant
+{
+	u32 alphaFunc;             // VkCompareOp (D3DRS_ALPHAFUNC - 1); VK_COMPARE_OP_ALWAYS: no alpha test
+	u32 alphaRef;              // D3DRS_ALPHAREF, 0-255
+	u32 alphaMax;              // the largest value of the colour target's alpha: 255 for 8 bits; 0 for a float target
+	u32 srgbWrite;             // D3DRS_SRGBWRITEENABLE, for a target that isn't viewed through an sRGB format
+	u32 depthTextures;         // bit n: the texture at s<n> has a depth format, so reading it compares (its sampler
+	                           // must have compareEnable, VK_COMPARE_OP_LESS_OR_EQUAL). The device sets this itself,
+	                           // from the textures bound.
 };
 
 struct GfxVkShader
@@ -59,6 +79,8 @@ struct GfxVkShader
 	u32 bindingCount;
 	GfxVkShaderBinding bindings[GFXVK_BINDINGS];
 	u32 patchControlPoints;        // hull shaders
+	bool pixelVariants;            // takes GfxVkPixelVariant
+	u32 depthSamplers;             // and these samplers may have a depth texture (GFXVK_BINDING_DEPTH)
 	VkPipelineLayout computeLayout;  // compute shaders: made with the shader
 	VkPipeline computePipeline;
 };
@@ -118,6 +140,7 @@ struct GfxVkPipelineKey
 	u32 colorFormats[GFXVK_MAX_COLOR_TARGETS];
 	u32 depthFormat;
 	u32 samples;
+	GfxVkPixelVariant pixelVariant;
 };
 
 struct GfxVkPipeline
@@ -149,9 +172,13 @@ public:
 	void ClearColor(GfxVkImage *image, const float *rgba);
 	void ClearDepthStencil(GfxVkImage *image, bool clearDepth, float depth, bool clearStencil, u8 stencil);
 	void SetViewport(const int *rect, float minDepth, float maxDepth);
+	// Where pixel centres are: at .5 (Vulkan's rule and Direct3D 10's, the default) or at whole coordinates (Direct3D
+	// 9's), which moves everything drawn half a pixel right and down. Applies from the next SetViewport.
+	void SetPixelCenters(bool whole);
 	void SetScissor(const int *rect);
 	void SetRenderStates(const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
 		const GfxVkRasterizerState *rasterizer, u8 stencilRef);
+	void SetPixelVariant(const GfxVkPixelVariant *variant);
 	void SetShader(GfxVkStage stage, const GfxVkShader *shader);
 	void SetVertexLayout(const GfxVkVertexLayout *layout);
 	void SetTopology(VkPrimitiveTopology topology);
@@ -162,6 +189,8 @@ public:
 	// Copies constants into the frame's upload ring and binds them to a slot of every stage (the game's constant
 	// buffers are shared by all stages: R_SetConstantBuffer, R_FlushConstantBuffers).
 	bool UploadConstants(u32 slot, const void *data, u32 size);
+	// The same for one stage: Direct3D 9's vertex and pixel shaders have constant registers of their own.
+	bool UploadStageConstants(GfxVkStage stage, u32 slot, const void *data, u32 size);
 	void SetSampler(GfxVkStage stage, u32 slot, VkSampler sampler);
 	void SetTexture(GfxVkStage stage, u32 slot, GfxVkImage *image, VkImageView view);
 	void SetBuffer(GfxVkStage stage, u32 slot, GfxVkBuffer *buffer, VkDeviceSize offset, VkDeviceSize range);
@@ -194,6 +223,9 @@ private:
 	const GfxVkBlendState *blend;
 	const GfxVkDepthStencilState *depthStencil;
 	const GfxVkRasterizerState *rasterizer;
+	GfxVkPixelVariant pixelVariant;
+	u32 depthTextures;             // the pixel shader's s0-s15 that have a depth format bound
+	bool wholePixelCenters;
 	VkPrimitiveTopology topology;
 	const GfxVkPipeline *pipeline;
 	VkPipeline boundPipeline;

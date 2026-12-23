@@ -46,6 +46,8 @@ CALL = re.compile(r"^(?:CALL|JMP) qword ptr \[(R[A-Z0-9]+) \+ 0x([0-9a-f]+)\]$")
 # The video memory probes (IW4 PC's R_AvailableTextureMemory and its helpers) call IDirectDraw7, not the device:
 # its GetAvailableVidMem has CreateTexture's offset (0xB8). The object comes from DirectDrawCreateEx.
 DIRECTDRAW = {"140208960", "140208AF0", "140208C30"}
+# RB_PatchModelLighting's call on a volume texture: IDirect3DVolumeTexture9::AddDirtyBox has SetGammaRamp's offset (0xA8).
+TEXTURE_SITES = {"1401E8F81"}
 
 
 def this_source(lines, vreg):
@@ -83,7 +85,7 @@ def main():
             offset = int(m.group(2), 16)
             if offset % 8 or not 0xA8 <= offset <= 0x3B0:
                 continue
-            if func in DIRECTDRAW:
+            if func in DIRECTDRAW or va in TEXTURE_SITES:
                 continue
             src = this_source(lines, m.group(1))
             device = bool(src) and (src in DEVICE_GLOBALS or src.endswith("+ 0x110"))

@@ -11,7 +11,7 @@ talks to D3D9, to talk to Vulkan, which needs that code reconstructed first. Thi
   D3D9; it stays as it is. The Xbox 360 reference's `gfx_d3d/` has 2,185 functions in 115 files, but its back end is
   Xenos-specific, so only the front end matches by name (120 Store functions matched so far, docs/matching.md).
 - **The D3D9 device boundary** (`tools/renderer/d3d9_calls.py` → `analysis/iw5mp_ship/renderer/d3d9_calls.tsv`):
-  214 device call sites in 84 functions (30,735 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
+  213 device call sites in 84 functions (30,735 bytes; `d3d9_functions.tsv` per function, `--progress` for how much
   is rebuilt and verified, as the Black Ops 3 repo's tool reports; kept current by CI). It is narrow:
   - **Draws:** one `DrawIndexedPrimitive` site (1401FF320) for everything indexed, plus five `DrawPrimitiveUP` and one
     `DrawPrimitive`.
@@ -30,14 +30,11 @@ talks to D3D9, to talk to Vulkan, which needs that code reconstructed first. Thi
 
 ## Shaders
 
-The fast files carry D3D9 shader bytecode: `code_post_gfx_mp.ff` alone holds 102 `vs_3_0` and 126 `ps_3_0`
-programs (and a few `ps_2_x`/`ps_2_0`), no DXBC. Each has a CTAB constant table (named constants and their
-registers), which gives the layout of the uniform data a Vulkan pipeline needs. Other zones carry their own techsets;
-the full count across the game isn't measured yet.
-
-The plan, as for Ghosts and BO3: our own converter from D3D9 shader model 3 to SPIR-V (offline, run on the fast
-files, cached), then the shaders decompiled and rewritten one at a time over time. D3D9's numbered constant
-registers become uniform buffers or push constants; its texture and sampler slots become descriptors.
+The fast files carry D3D9 shader bytecode: 5,168 distinct programs in the multiplayer zones (307 `vs_3_0`, 4,861
+`ps_3_0`), no DXBC. `enhanced/gfx_vk/sm3_spirv.cpp`, our own converter, turns each into SPIR-V for the device layer below;
+all of them convert and give the results of an interpreter of the original bytecode (docs/shaders.md). D3D9's numbered
+constant registers become uniform buffers, its texture and sampler slots descriptors. The shaders can then be decompiled
+and rewritten one at a time over time, as planned for Ghosts and BO3.
 
 ## The device layer (exists)
 
@@ -60,7 +57,7 @@ Written there for Direct3D 11's binding model, it takes Direct3D 9's as follows:
 | Vertex declarations, `SetStreamSource` with strides, `SetStreamSourceFreq` | Vertex layouts, vertex buffers per stream (strides dynamic), instancing from the stream frequencies |
 | `Lock`/`Unlock` with `D3DLOCK_DISCARD` | Writes into the upload ring, bound by offset; static buffers uploaded once |
 | `BeginScene`/`EndScene`, `SetRenderTarget`, `Clear`, `StretchRect` | Dynamic rendering passes, clears and copies with tracked image layouts |
-| Pixel centres at integer coordinates (the half-pixel offset) | The rebuilt functions add Direct3D 9's half-pixel offset where the original's shaders and screen-space quads expect it: checked against the original's output, not assumed |
+| Pixel centres at integer coordinates (the half-pixel offset) | `GfxDevice::SetPixelCenters` moves the viewport by half a pixel |
 | Device loss (`TestCooperativeLevel`, `Reset`) | No loss in Vulkan: a resize recreates the swap chain; the device-lost paths go |
 | Clip space y up, clockwise front | Kept: the viewport is flipped (negative height) |
 
@@ -87,7 +84,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    shader constant setters, the registers' contents; for DrawPrimitiveUP, the vertices; for viewports and rectangles,
    their contents). The interface is `include/gfx_d3d/d3d9_device.h` (methods typed as they are reconstructed).
 
-   **All 84 device-calling functions are rebuilt and match**: 214 of the 214 call sites
+   **All 84 device-calling functions are rebuilt and match**: 213 of the 213 call sites
    (`tools/renderer/d3d9_calls.py --progress`; `records/functions.tsv` has each one). By file, under `src/gfx_d3d/`:
 
    | File | What it holds |
@@ -107,7 +104,7 @@ The Khronos headers are in `include/_external/vulkan` (1.3.275, unmodified, Apac
    `R_CheckLostDevice`, `R_InitRenderTargets`, `R_InitRenderBuffers`, the draw list walk `R_DrawSurfs_Unsorted`, the
    view drawing under `RB_Draw3DInternal`), which the tests above replace with logging fakes. A match here means the
    same device calls with the same values; none of it has run on a real GPU yet.
-2. **The shader converter**, independent of stage 1: it needs only the fast files.
+2. **The shader converter** (done, docs/shaders.md), tested on a software driver; not yet on a real GPU.
 3. **The Vulkan back end** in `enhanced/`, on the device layer above: pipelines built from D3D9's loose render state (with a cache), descriptors,
    format mapping (DXT, luminance and the rest), MSAA resolves, sRGB, depth formats, queries, the video and
    screenshot paths. Switched in as a whole behind a setting, with D3D9 kept until Vulkan matches it.

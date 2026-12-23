@@ -42,7 +42,7 @@ function	size	sites	methods
 1401E6320	295	1	CreateVertexShader:1
 1401E6AC0	245	1	CreatePixelShader:1
 1401E6BE0	278	1	CreateVertexShader:1
-1401E8E20	1282	2	SetGammaRamp:1 UpdateTexture:1
+1401E8E20	1282	1	UpdateTexture:1
 1401F5C50	316	1	CreateDepthStencilSurface:1
 1401FBBE0	253	1	SetIndices:1
 1401FBD00	415	3	SetPixelShaderConstantF:3

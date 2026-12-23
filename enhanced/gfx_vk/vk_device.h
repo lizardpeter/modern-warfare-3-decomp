@@ -68,6 +68,7 @@ struct GfxVkImageParms
 	VkSampleCountFlagBits samples;
 	VkImageUsageFlags usage;
 	bool cube;
+	bool volume;                   // a 3D image even of depth 1
 };
 
 // What a shader slot holds: an image, or a range of a buffer (the engine's GfxTexture and GfxBuffer each carry one).
@@ -159,12 +160,18 @@ struct GfxVkContext
 	VkPhysicalDeviceFeatures enabled;
 	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
+	// what a shader may ask of 32-bit floats: infinities and NaN kept (shaderSignedZeroInfNanPreserveFloat32),
+	// denormals flushed to zero (shaderDenormFlushToZeroFloat32)
+	bool preserveInfNan, flushDenormals;
 	GfxVkFrame frames[GFXVK_FRAMES];
 	u32 frame;                    // the frame being recorded
 	u64 frameNumber;
 	GfxVkSwapChain swap;
 	bool hasSwapChain;
 	GfxVkImage nullImage;         // what an unbound texture slot reads: one transparent black texel
+	GfxVkImage nullCube;          // the same for a cube
+	GfxVkImage nullVolume;        // and for a volume
+	GfxVkImage nullDepth;         // a depth format, at the far plane: every comparison passes
 	GfxVkBuffer nullBuffer;
 	VkSampler nullSampler;
 	VkDescriptorSetLayout emptySetLayout;
