@@ -965,7 +965,7 @@ u64 GfxVk_Position()
 
 bool GfxVk_Reached(u64 position)
 {
-	u64 finished = 0;
+	uint64_t finished = 0;
 	if (__atomic_load_n(&gfxVk.lost, __ATOMIC_ACQUIRE))
 		return true;  // nobody should wait for a GPU that is gone; the next frame's start reports it
 	const VkResult result = vk.GetSemaphoreCounterValue(gfxVk.device, gfxVk.timeline, &finished);
@@ -977,7 +977,8 @@ bool GfxVk_WaitFor(u64 position)
 	VkSemaphoreWaitInfo wait = {VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
 	wait.semaphoreCount = 1;
 	wait.pSemaphores = &gfxVk.timeline;
-	wait.pValues = &position;
+	const uint64_t value = position;
+	wait.pValues = &value;
 	const VkResult result = vk.WaitSemaphores(gfxVk.device, &wait, ~0ull);
 	return result == VK_SUCCESS ? true : Fail("vkWaitSemaphores", result);
 }

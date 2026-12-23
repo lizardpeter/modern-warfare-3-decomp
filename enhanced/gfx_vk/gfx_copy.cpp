@@ -133,8 +133,73 @@ bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy)
 	return drawn;
 }
 
+// The rectangle of an image of several samples, resolved, at its place in an image of one sample kept for that.
+static GfxVkImage s_resolved;
+static bool s_resolvedOpaque;
+
+static GfxVkImage *Resolve(GfxDevice *device, GfxVkImage *from, const VkRect2D *rect, bool opaque)
+{
+	if (!s_resolved.image || s_resolved.format != from->format || s_resolved.extent.width != from->extent.width
+		|| s_resolved.extent.height != from->extent.height || s_resolvedOpaque != opaque)
+	{
+		GfxVkImage_Destroy(&s_resolved);
+		GfxVkImageParms parms = {};
+		parms.format = from->format;
+		parms.width = from->extent.width;
+		parms.height = from->extent.height;
+		parms.depth = parms.mipLevels = parms.arrayLayers = 1;
+		parms.samples = VK_SAMPLE_COUNT_1_BIT;
+		parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+		if (opaque)
+			parms.components.a = VK_COMPONENT_SWIZZLE_ONE;
+		if (!GfxVkImage_Create(&s_resolved, &parms))
+			return nullptr;
+		s_resolvedOpaque = opaque;
+	}
+	return device->CopyRect(from, rect, &s_resolved, rect, VK_FILTER_NEAREST) ? &s_resolved : nullptr;
+}
+
+static bool Inside(const VkRect2D *rect, const GfxVkImage *image)
+{
+	return rect->offset.x >= 0 && rect->offset.y >= 0 && rect->extent.width && rect->extent.height
+		&& (u32)rect->offset.x + rect->extent.width <= image->extent.width
+		&& (u32)rect->offset.y + rect->extent.height <= image->extent.height;
+}
+
+bool GfxVkCopy_Rect(GfxDevice *device, VkCommandBuffer cmd, const GfxVkCopy *wanted, bool drawn)
+{
+	GfxVkCopy copy = *wanted;
+	const VkFilter filter = copy.linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
+	const bool draws = drawn || copy.ramp || !(copy.to->usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+	if (copy.from == copy.to || !Inside(&copy.fromRect, copy.from) || !Inside(&copy.toRect, copy.to))
+		return false;
+	if (!draws && device->CopyRect(copy.from, &copy.fromRect, copy.to, &copy.toRect, filter))
+		return true;
+	if (copy.from->aspect != VK_IMAGE_ASPECT_COLOR_BIT || copy.to->aspect != VK_IMAGE_ASPECT_COLOR_BIT)
+		return false;
+	if (copy.from->samples != VK_SAMPLE_COUNT_1_BIT)
+	{
+		copy.from = Resolve(device, copy.from, &copy.fromRect, drawn);
+		if (!copy.from)
+			return false;
+		if (!draws && device->CopyRect(copy.from, &copy.fromRect, copy.to, &copy.toRect, filter))
+			return true;
+	}
+	if (!(copy.from->usage & VK_IMAGE_USAGE_SAMPLED_BIT) || !(copy.to->usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))
+		return false;
+	VkFormatProperties properties;
+	vk.GetPhysicalDeviceFormatProperties(gfxVk.gpu, copy.from->format, &properties);
+	if (copy.linear && !(properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))
+		return false;
+	device->EndPass();
+	const bool done = GfxVkCopy_Draw(cmd, &copy);
+	device->Continue(cmd);
+	return done;
+}
+
 void GfxVkCopy_Shutdown()
 {
+	GfxVkImage_Destroy(&s_resolved);
 	GfxVkShader *const shaders[] = {s_objects.vertex, s_objects.plain, s_objects.ramp};
 	for (GfxVkShader *shader : shaders)
 		if (shader)

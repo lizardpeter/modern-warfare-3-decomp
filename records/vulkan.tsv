@@ -1,17 +1,17 @@
 va	name	replacement	note
-1401A8B10	RB_SwapTimeout		
-1401A8B60	RB_BeginFrame		
-1401A8F40	RB_CallExecuteRenderCommands		
-1401AC720	RB_RenderCommandFrame		
-1401ACC60	RB_SaveScreenCmd		
-1401ACFA0	RB_SetGammaRamp		
-1401ADBA0	RB_StretchRawCmd		
+1401A8B10	RB_SwapTimeout	Vk_RB_SwapTimeout	
+1401A8B60	RB_BeginFrame	Vk_RB_BeginFrame	
+1401A8F40	RB_CallExecuteRenderCommands	Vk_RB_CallExecuteRenderCommands	
+1401AC720	RB_RenderCommandFrame	Vk_RB_RenderCommandFrame	
+1401ACC60	RB_SaveScreenCmd	Vk_RB_SaveScreenCmd	
+1401ACFA0	RB_SetGammaRamp	Vk_RB_SetGammaRamp	
+1401ADBA0	RB_StretchRawCmd	Vk_RB_StretchRawCmd	
 1401ADD20	RB_SwapBuffers		
 1401B00F0	sub_1401B00F0		
-1401B0120	sub_1401B0120		
+1401B0120	sub_1401B0120	Vk_sub_1401B0120	
 1401B05D0			
-1401B7110	sub_1401B7110		
-1401B72B0	RB_CalcSunSpriteSamples		
+1401B7110	sub_1401B7110	Vk_sub_1401B7110	
+1401B72B0	RB_CalcSunSpriteSamples	Vk_RB_CalcSunSpriteSamples	
 1401B7430			
 1401B7620			
 1401B8160	sub_1401B8160		
@@ -62,10 +62,10 @@ va	name	replacement	note
 1401DDE10			
 1401DDFB0			
 1401DE2A0	R_CheckLostDevice		
-1401DE540	sub_1401DE540		
+1401DE540	sub_1401DE540	Vk_sub_1401DE540	
 1401DE670			
-1401DE770	R_CreateForInitOrReset		
-1401DE9B0	R_EnumDisplayModes		
+1401DE770	R_CreateForInitOrReset	Vk_R_CreateForInitOrReset	
+1401DE9B0	R_EnumDisplayModes	-	Replaced for both renderers by P0031 (enhanced/gfx_d3d/r_init.cpp), which reads the modes from Windows when there is no IDirect3D9
 1401DEDC0	R_ErrorDescription		
 1401DF000			
 1401DF650			
@@ -85,7 +85,7 @@ va	name	replacement	note
 1401E8E20	RB_PatchModelLighting		
 1401F52B0			
 1401F5BC0			
-1401F5C50	R_InitFullscreenRenderTargetImage		
+1401F5C50	R_InitFullscreenRenderTargetImage	Vk_R_InitFullscreenRenderTargetImage	
 1401F5E40	R_InitRenderTargets		
 1401F6360			
 1401FBB40	sub_1401FBB40		
@@ -100,18 +100,18 @@ va	name	replacement	note
 1401FC840	R_SetupPass		
 1401FC9F0	R_SetupPassPerPrimArgs		
 1401FCBC0	R_UpdateVertexDecl		
-1401FE7D0	R_ChangeDepthRange		
+1401FE7D0	R_ChangeDepthRange	Vk_R_ChangeDepthRange	
 1401FE9A0	R_ChangeState_0		
 1401FEBE0	R_ChangeState_1		
 1401FEDF0	R_ClearAllStreamSources		
 1401FEE70	R_ClearScreen		
 1401FF230	R_DisableSampler		
 1401FF320	R_DrawIndexedPrimitive		
-1401FF360	sub_1401FF360		
+1401FF360	sub_1401FF360	Vk_sub_1401FF360	
 1401FF6E0	R_ForceSetPolygonOffset		
-1401FFDD0	R_HW_DisableScissor		
-1401FFE20	R_HW_EnableScissor2D		
-1401FFE60	R_HW_EnableScissor		
+1401FFDD0	R_HW_DisableScissor	Vk_R_HW_DisableScissor	
+1401FFE20	R_HW_EnableScissor2D	Vk_R_HW_EnableScissor2D	
+1401FFE60	R_HW_EnableScissor	Vk_R_HW_EnableScissor	
 1401FFEC0	R_HW_SetBackStencilOp		
 1401FFF40	R_HW_SetBlend		
 140200090	R_HW_SetFrontStencilOp		
@@ -120,9 +120,9 @@ va	name	replacement	note
 140200340	sub_140200340		
 140200660	sub_140200660		
 140200760	sub_140200760		
-1402008D0	R_SetRenderTarget		
+1402008D0	R_SetRenderTarget	Vk_R_SetRenderTarget	
 140200AC0	R_SetSampler		
-1402010F0	R_SetViewport		
+1402010F0	R_SetViewport	Vk_R_SetViewport	
 1402018B0	R_HW_ForceSamplerState		
 140201DD0	R_InitCmdBufState		
 1402023E0	Load_BuildVertexDecl		
@@ -147,5 +147,5 @@ va	name	replacement	note
 14020C220			
 14020C320			
 140217320			
-14021BF30	sub_14021BF30		
-14021C3D0	sub_14021C3D0		
+14021BF30	sub_14021BF30	Vk_sub_14021BF30	
+14021C3D0	sub_14021C3D0	Vk_sub_14021C3D0	

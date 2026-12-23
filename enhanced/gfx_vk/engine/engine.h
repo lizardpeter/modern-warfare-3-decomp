@@ -23,7 +23,7 @@ struct VkTexture
 	u32 d3dFormat;
 	u32 usage;                     // D3DUSAGE: 1 render target, 2 depth-stencil, 0x200 dynamic
 	u32 pool;                      // D3DPOOL: 0 default, 1 managed, 2 system memory
-	int references;                // AddRef and Release: 0 frees it (deferred until the GPU is done)
+	volatile int references;       // AddRef and Release: 0 frees it (deferred until the GPU is done)
 	u8 *shadow;                    // the texels on the CPU, for a texture that is locked or in system memory; or null
 };
 
@@ -63,6 +63,90 @@ inline const GfxVkVertexLayout *VkLayoutOf(IDirect3DVertexDeclaration9 *decl) { 
 GfxDevice *VkRecording();
 // The command buffer of the frame being recorded, outside any render pass: for copies and barriers.
 VkCommandBuffer VkCommands();
+// Set, from any thread, when writes wait for VkResources_Flush: the next VkRecording records them. It is set after what it
+// announces is in place.
+extern volatile bool vkResourcesWaiting;
+// Gives the GPU what the frame has recorded so far; the frame goes on. For the CPU to wait on results within a frame.
+void VkFrame_Flush();
+// Whether a point in the GPU's work (GfxVk_Position) lies in the frame this thread is recording, not yet given to the GPU.
+bool VkFrame_Holds(u64 position);
+// Ends the frame without showing it, if one is being recorded: for work that no present follows (a frame the front end gave
+// up). The next use starts another. What Direct3D keeps from call to call (the targets, viewport and scissor below) stays.
+void VkFrame_Submit();
+
+// ---- the renderer and its window (vk_frame.cpp) ----------------------------------------------------------------
+// In place of IDirect3D9::CreateDevice's D3DPRESENT_PARAMETERS.
+struct VkRendererParms
+{
+	void *window;                  // HWND
+	u32 width, height;             // the back buffer's
+	u32 d3dFormat;                 // 0x15, A8R8G8B8
+	u32 multiSampleType;           // D3DMULTISAMPLE_TYPE, one VkRenderer_SampleCount has
+	bool fullscreen;               // Direct3D's Windowed is FALSE: only then the gamma ramp is applied
+	bool vsync;
+	bool validation;               // tests
+	const char *surfaceExtension;  // tests; null: the platform's
+};
+// Starts Vulkan on a window, with a back buffer. False: nothing is left started, and *error (kept until the next call) says
+// why; other settings may be tried.
+bool VkRenderer_Start(const VkRendererParms *parms, const char **error);
+// In place of IDirect3DDevice9::Reset: another size, format, sample count, mode or V-Sync on the same window. Nothing made
+// is lost but the back buffer, its content and the targets set.
+bool VkRenderer_Reset(const VkRendererParms *parms, const char **error);
+void VkRenderer_Stop();
+// For dx.device and GfxCmdBufPrimState::device, which the engine compares with null: not null while the renderer runs, and
+// never to be called.
+IDirect3DDevice9 *VkRenderer_Device();
+// The samples a D3DMULTISAMPLE_TYPE asks for, when the GPU has them for colour (A8R8G8B8, R32F), depth and stencil; 0 when it
+// doesn't (IDirect3D9::CheckDeviceMultiSampleType). After VkRenderer_Start.
+u32 VkRenderer_SampleCount(u32 multiSampleType);
+// The game's back buffer (GetBackBuffer), with a reference more. An image of our own, of the size, format and samples asked
+// for whatever the window is; presenting brings it to the window.
+VkTexture *VkRenderer_BackBuffer();
+// Ends the frame and shows the back buffer: stretched over the window, resolved, through the gamma ramp. A minimised window
+// is just not shown to. The back buffer keeps its content.
+void VkFrame_Present();
+// IDirect3DDevice9::SetGammaRamp. Kept in windowed mode, where Direct3D 9 leaves the desktop's ramp alone.
+void VkRenderer_SetGammaRamp(const D3DGAMMARAMP *ramp);
+
+// ---- render targets (vk_frame.cpp) -----------------------------------------------------------------------------
+// What Direct3D 9 keeps of them, from call to call and frame to frame.
+// SetRenderTarget: target 0 sets the viewport and the scissor rectangle to all of it, its size as given (a depth-only pass
+// has none of its own: null, or a texture without an image). Others are used up to the first that is null.
+void VkTargets_SetColor(u32 index, VkTexture *texture, u32 width, u32 height);
+void VkTargets_SetDepthStencil(VkTexture *texture);
+void VkTargets_SetViewport(int x, int y, int width, int height, float minZ, float maxZ);
+void VkTargets_SetScissor(int x, int y, int width, int height);
+void VkTargets_SetScissorTest(bool enable);  // D3DRS_SCISSORTESTENABLE
+// Clear: `flags` D3DCLEAR (1 target, 2 z, 4 stencil), `color` a D3DCOLOR (A8R8G8B8), stored as sRGB with srgbWrite
+// (D3DRS_SRGBWRITEENABLE). Rectangles, or all with null; only within the viewport and, with its test on, the scissor
+// rectangle. False, and nothing cleared, when a depth or stencil asked for isn't there, as in Direct3D 9.
+bool VkTargets_Clear(u32 flags, const RECT *rects, u32 count, u32 color, float z, u32 stencil, bool srgbWrite);
+// A texture that is about to be freed is a target no more (VkTexture_Release calls it).
+void VkTargets_Forget(const VkTexture *texture);
+
+// ---- copies (vk_copies.cpp) ------------------------------------------------------------------------------------
+inline void VkTexture_AddRef(VkTexture *texture) { __atomic_add_fetch(&texture->references, 1, __ATOMIC_RELAXED); }
+// StretchRect between level 0 of two textures; null rectangles are whole. `d3dFilter`: 0 none, 1 point, 2 linear. Resolves,
+// scales and converts; depth only whole and unscaled. False, and nothing copied, where Direct3D 9 fails (a rectangle outside
+// its surface, the same surface twice) or the GPU can't. Render targets are made with VK_IMAGE_USAGE_TRANSFER_SRC,
+// TRANSFER_DST and SAMPLED besides the attachment's, other textures with the first and last.
+bool VkTexture_StretchRect(VkTexture *from, const RECT *fromRect, VkTexture *to, const RECT *toRect, u32 d3dFilter);
+// GetRenderTargetData, then LockRect: the texels of a render target of one sample, rows `rowPitch` bytes apart. Waits for the
+// GPU to finish everything recorded so far.
+bool VkTexture_ReadBack(VkTexture *from, void *texels, u32 rowPitch);
+
+// ---- queries (vk_queries.cpp) ----------------------------------------------------------------------------------
+// Behind IDirect3DQuery9 *. Issue and Release belong to the thread that records; GetData to any.
+struct VkQuery;
+inline VkQuery *VkQueryOf(IDirect3DQuery9 *query) { return (VkQuery *)query; }
+VkQuery *VkQuery_Create(u32 d3dQueryType);  // 8 event, 9 occlusion; null: another type, or out of memory
+void VkQuery_Issue(VkQuery *query, u32 flags);  // D3DISSUE: 1 end, 2 begin
+// 0 (S_OK) with the event's TRUE or the samples counted in *data (null: not wanted), or 1 (S_FALSE) while the GPU isn't there
+// yet. Never a lost device. With D3DGETDATA_FLUSH (1) on the thread that records the frame, what is recorded is given to the
+// GPU, so that polling ends; without, a query in a frame not yet ended stays unfinished.
+long VkQuery_GetData(VkQuery *query, void *data, u32 size, u32 flags);
+void VkQuery_Release(VkQuery *query);
 
 // ---- resources (vk_resources_engine.cpp) -----------------------------------------------------------------------
 struct VkTextureParms

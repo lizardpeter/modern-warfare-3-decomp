@@ -1,0 +1,189 @@
+// Vulkan's versions of gfx_d3d/rb_backend.cpp's functions (engine.h): the render thread's frame, its copies and the gamma ramp.
+//
+// Vulkan has no scene to begin or end: a frame starts by itself with its first use (VkRecording) and ends as it is shown.
+// dx.inScene stays the engine's own record.
+
+#include <string.h>
+
+#include "engine.h"
+#include "vk_platform.h"
+#include "gfx_d3d/rb_backend.h"
+#include "qcommon/dvar.h"
+
+// For RB_SwapTimeout (Store 1401A8B10).
+extern "C" int Vk_RB_SwapTimeout()
+{
+	if (!dx.swapFence)
+		return 1;
+	int data;
+	return VkQuery_GetData(VkQueryOf(dx.swapFence), &data, sizeof(data), 1) != 1;
+}
+
+// For RB_BeginFrame (Store 1401A8B60).
+extern "C" void Vk_RB_BeginFrame(const GfxBackEndData *data)
+{
+	if (!(data->frameFlags & 1))
+	{
+		data_14418F0F8 = data;
+		return;
+	}
+	if (!data_1444324F0)
+		++data_14442F454;
+	data_14418F0F8 = data;
+	if (!dx.stopUpdatingSamplers)
+	{
+		if (R_CheckDvarModified(r_texFilterAnisoMax) || R_CheckDvarModified(r_texFilterDisable)
+			|| R_CheckDvarModified(r_texFilterAnisoMin) || R_CheckDvarModified(r_texFilterMipMode)
+			|| R_CheckDvarModified(r_texFilterMipBias))
+			R_SetTexFilter();
+		data_14418F160 = r_scaleViewport->current.value;
+	}
+	dx.inScene = true;
+	sub_1401BC8F0();
+	sub_1401C2DB0(0);
+	data_14418F0C8 = 0;
+	data_14418F0CC = 0;
+}
+
+// For sub_1401DE540.
+extern "C" void Vk_sub_1401DE540(int force)
+{
+	if (!force && (!data_144440B80 || !data_144440B80->abortReady))
+		return;
+	sub_1401F3630();
+	sub_1401F5560();
+	dx.inScene = false;
+	if (!dx.device)
+		return;
+	sub_1401FBB30();
+	sub_1401FBB40();
+	sub_1401B00F0();
+	sub_1401FBB40();
+	sub_1401FBB80();
+	sub_1401E04D0();
+	data_144435C9C = g_frontEndSwapFrame;
+	g_gpuSwapFrame = g_frontEndSwapFrame;
+}
+
+static const GfxCmdHeader *NextCommand(const GfxCmdHeader *cmd)
+{
+	return (const GfxCmdHeader *)((const char *)cmd + cmd->byteCount);
+}
+
+// For RB_SaveScreenCmd (Store 1401ACC60).
+extern "C" void Vk_RB_SaveScreenCmd(GfxRenderCommandExecState *execState)
+{
+	const GfxCmdHeader *cmd = execState->cmd;
+	if (data_14418F0CC)
+		RB_EndTessSurface();
+	const int *slot = (const int *)(cmd + 1);
+	if (data_144431D48[*slot] != gfxCmdBufSourceState.sceneTime)
+		sub_1401B0120(gfxCmdBufContext, gfxRenderTargets[0].image);
+	data_144431D48[*slot] = gfxCmdBufSourceState.sceneTime;
+	execState->cmd = NextCommand(execState->cmd);
+}
+
+// For sub_1401B0120 (r_state.cpp): the render target in force, copied into an image.
+extern "C" void Vk_sub_1401B0120(GfxCmdBufContext context, const GfxImage *image)
+{
+	VkTexture *to = VkTextureOf(Image_GetSurface(image));
+	VkTexture_StretchRect(VkTextureOf(gfxRenderTargets[context.state->renderTargetId].color), nullptr, to, nullptr, 2);
+	VkTexture_Release(to);
+}
+
+// For RB_SetGammaRamp (Store 1401ACFA0).
+extern "C" void Vk_RB_SetGammaRamp(const unsigned short *ramp)
+{
+	D3DGAMMARAMP gamma;
+	memcpy(gamma.red, ramp, sizeof(gamma.red));
+	memcpy(gamma.green, ramp, sizeof(gamma.green));
+	memcpy(gamma.blue, ramp, sizeof(gamma.blue));
+	VkRenderer_SetGammaRamp(&gamma);
+}
+
+// For RB_CallExecuteRenderCommands (Store 1401A8F40).
+extern "C" void Vk_RB_CallExecuteRenderCommands()
+{
+	if (!(data_14418F0F8->frameFlags & 2))
+		return;
+	R_ProcessWorkerCmdsWithTimeout(RB_IsFinishReady, 1);
+	if (!data_14418F0F8->finishReady)
+		return;
+	if (data_14418F0F8->viewInfoCount || data_14418F0F8->pipInfoCount)
+		RB_Draw3DCommon();
+	R_InitCmdBufSourceState(&gfxCmdBufSourceState, gfxCmdBufInput, 0);
+	gfxCmdBufSourceState.data = data_14418F0F8;
+	memset(gfxCmdBufState.vertexShaderConstState, 0,
+		sizeof(gfxCmdBufState.vertexShaderConstState) + sizeof(gfxCmdBufState.pixelShaderConstState));
+	R_SetRenderTargetSize(&gfxCmdBufSourceState, 1);  // R_RENDERTARGET_FRAME_BUFFER
+	R_SetRenderTarget(gfxCmdBufContext, 1);
+	RB_InitSceneViewport();
+	if (data_14418F0F8->cmds)
+	{
+		GfxRenderCommandExecState execState;
+		execState.cmd = (const GfxCmdHeader *)data_14418F0F8->cmds;
+		while (execState.cmd->id)
+			RB_RenderCommandTable[execState.cmd->id](&execState);
+		if (data_14418F0CC)
+			RB_EndTessSurface();
+	}
+	gfxCmdBufState.prim.indexBuffer = nullptr;
+	R_ClearAllStreamSources(&gfxCmdBufState.prim);
+	dx.inScene = false;
+}
+
+// For RB_RenderCommandFrame (Store 1401AC720).
+extern "C" void Vk_RB_RenderCommandFrame(const GfxBackEndData *data)
+{
+	data_144190484 = 1;
+	if (!R_CheckLostDevice())
+	{
+		data_144190484 = 0;
+		Sys_RenderCompleted();
+		R_ProcessWorkerCmdsWithTimeout(RB_SwapTimeout, 1);
+		return;
+	}
+	RB_BeginFrame(data);
+	RB_Draw3D();
+	RB_CallExecuteRenderCommands();
+	const unsigned int drawType = data_14418F0F8->finishReady ? data_14418F0F8->frameFlags : 0;
+	data_14418F0F8 = nullptr;
+	data_144190484 = 0;
+	Sys_RenderCompleted();
+	R_ProcessWorkerCmdsWithTimeout(RB_SwapTimeout, 1);
+	RB_EndFrame(drawType);
+	// A frame the front end gave up, or without 2D commands, isn't shown. Direct3D's driver gave the GPU such work when it
+	// had gathered enough; here nothing else would, and the main thread may be waiting for an event in it (sub_1401DE540).
+	VkFrame_Submit();
+}
+
+// For RB_StretchRawCmd (Store 1401ADBA0).
+extern "C" void Vk_RB_StretchRawCmd(GfxRenderCommandExecState *execState)
+{
+	const GfxCmdStretchRaw *cmd = (const GfxCmdStretchRaw *)execState->cmd;
+	RECT destRect;
+	destRect.left = cmd->x;
+	destRect.top = cmd->y;
+	destRect.right = cmd->x + cmd->w;
+	destRect.bottom = cmd->y + cmd->h;
+	VkTextureParms parms = {};
+	parms.width = cmd->cols;
+	parms.height = cmd->rows;
+	parms.depth = parms.levels = 1;
+	parms.d3dFormat = 0x16;  // X8R8G8B8
+	const bool any = cmd->cols > 0 && cmd->rows > 0;
+	unsigned int *texels = any ? (unsigned int *)GfxVkPlatform_Alloc((unsigned long long)cmd->cols * cmd->rows * 4) : nullptr;
+	VkTexture *texture = texels ? VkTexture_Create(&parms) : nullptr;
+	if (texture)
+	{
+		const unsigned char *source = cmd->data;
+		const size_t count = (size_t)cmd->cols * cmd->rows;
+		for (size_t i = 0; i < count; i++, source += 4)
+			texels[i] = (unsigned int)source[3] << 24 | source[0] << 16 | source[1] << 8 | source[2];
+		if (VkTexture_Write(texture, 0, 0, 0, 0, 0, cmd->cols, cmd->rows, 1, texels, cmd->cols * 4, cmd->cols * cmd->rows * 4))
+			VkTexture_StretchRect(texture, nullptr, VkTextureOf(gfxRenderTargets[1].color), &destRect, 2);
+		VkTexture_Release(texture);
+	}
+	GfxVkPlatform_Free(texels);
+	execState->cmd = NextCommand(execState->cmd);
+}

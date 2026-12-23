@@ -13,7 +13,11 @@ struct GfxVkCopy
 	bool linear;                   // scaled with a linear filter instead of the nearest texel
 	GfxVkImage *ramp;              // 256 x 1: what each 8-bit red, green and blue becomes (in its own component); or null
 };
-// Records the copy, outside a render pass. Whoever records in the same command buffer has its bindings to give again
+// The copy with the commands there are for it where they do, resolving several samples first, and drawn otherwise. `drawn`
+// asks for that: for what shaders see of `from` rather than what it holds. `device` records in `cmd` and goes on after.
+// False, with nothing recorded, when a rectangle is empty or reaches outside its image, or the images don't allow it.
+bool GfxVkCopy_Rect(GfxDevice *device, VkCommandBuffer cmd, const GfxVkCopy *copy, bool drawn);
+// Records the copy as a draw, outside a render pass. Whoever records in the same command buffer has its bindings to give again
 // (GfxDevice::Continue).
 bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy);
 void GfxVkCopy_Shutdown();
