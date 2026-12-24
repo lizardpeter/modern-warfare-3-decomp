@@ -243,6 +243,9 @@ format): "Pipelines" below says how they are known ahead.
 
 `tests/vulkan/engine/test_hdr.cpp`: the 8 bits are the same to the bit with HDR on and off, with 1 and 4 samples, with and without post
 effects; the output is within 0.75 of a 10-bit step of the formulas worked out in doubles (rounding alone is 0.5).
+A match on Seatown with the PQ picture taken from the screen and decoded: the median difference to the same view without HDR is
+0.8 of 255 (what moves between the two pictures is the rest), 0.5% of it is brighter than white (the sun, its glow, glints), up
+to 670 nits of a monitor's 1,000.
 
 ## Pipelines
 
@@ -288,6 +291,10 @@ Seatown with the zones it needs gives 2,009 different pipelines, about 900 of th
 offline, about 100 fewer); a short match draws with about 190. No list comes with the build: the materials cover what one would hold. Of the 190 pipelines of the first Seatown match
 measured, 189 follow from the zones' own data by the rules as first written, and the other one gave the float Z rule for
 type 4.
+
+With HDR on (a build that takes the window's for an HDR one, Seatown, Wine): 4 pipelines were made by draws, all as the game
+starts (three of them the renderer's own passes), none in the match, with and without a list; the materials cover the rest.
+HDR switched off in the match queued the other 684 at once, and no draw had to make one that wasn't queued.
 
 **When.** `Material_OverrideTechniqueSets` (1401E7D60) remaps the technique sets after zones were loaded; its two calls are
 hooked, and when it had something to do every material there is goes through 2 and 3 (in passes shared by thousands of
