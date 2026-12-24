@@ -1,0 +1,931 @@
+build	va	library	file	name	method	evidence	confidence
+iw5mp_ship	140002A50	speex	libspeex/bits.c	speex_bits_init	callee	tools/external/identify.py: its calls and neighbours, similarity 0.9	0.93
+iw5mp_ship	140002A90	speex	libspeex/bits.c	speex_bits_destroy	callee	tools/external/identify.py: its calls and neighbours, similarity 0.78	0.91
+iw5mp_ship	140002AA0	speex	libspeex/bits.c	speex_bits_reset	callee	tools/external/identify.py: its calls and neighbours, similarity 0.95	0.94
+iw5mp_ship	140002AC0	speex	libspeex/bits.c	speex_bits_read_from	content	tools/external/identify.py: a constant only this function uses, similarity 0.81	0.91
+iw5mp_ship	140002BA0	speex	libspeex/bits.c	speex_bits_write	semantic	read against upstream: bits.c's own warnings, in file order; the voice encoder calls the first to take its packet, the codebook search the second	0.9
+iw5mp_ship	140002D20	speex	libspeex/bits.c	speex_bits_pack	semantic	read against upstream: bits.c's own warnings, in file order; the voice encoder calls the first to take its packet, the codebook search the second	0.9
+iw5mp_ship	140002E10	speex	libspeex/bits.c	speex_bits_unpack_unsigned	callee	tools/external/identify.py: its calls and neighbours, similarity 0.93	0.94
+iw5mp_ship	140002EA0	speex	libspeex/bits.c	speex_bits_remaining	callee	tools/external/identify.py: its calls and neighbours, similarity 0.92	0.93
+iw5mp_ship	140002EC0	speex	libspeex/speex.c	speex_encoder_init	semantic	read against upstream: a jump through the mode's slot of that name (speex_encode_int converts to float first), in file order; groupvoice's code calls each	0.9
+iw5mp_ship	140002ED0	speex	libspeex/speex.c	speex_decoder_init	semantic	read against upstream: a jump through the mode's slot of that name (speex_encode_int converts to float first), in file order; groupvoice's code calls each	0.9
+iw5mp_ship	140002EE0	speex	libspeex/speex.c	speex_encoder_destroy	semantic	read against upstream: a jump through the mode's slot of that name (speex_encode_int converts to float first), in file order; groupvoice's code calls each	0.9
+iw5mp_ship	140002EF0	speex	libspeex/speex.c	speex_decoder_destroy	semantic	read against upstream: a jump through the mode's slot of that name (speex_encode_int converts to float first), in file order; groupvoice's code calls each	0.9
+iw5mp_ship	140002F00	speex	libspeex/speex.c	speex_encode_int	semantic	read against upstream: a jump through the mode's slot of that name (speex_encode_int converts to float first), in file order; groupvoice's code calls each	0.9
+iw5mp_ship	140003050	speex	libspeex/speex.c	speex_decode	semantic	read against upstream: a jump through the mode's slot of that name (speex_encode_int converts to float first), in file order; groupvoice's code calls each	0.9
+iw5mp_ship	140003060	speex	libspeex/speex.c	speex_encoder_ctl	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	140003070	speex	libspeex/speex.c	speex_decoder_ctl	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	140003080	speex	libspeex/speex.c	nb_mode_query	content	tools/external/identify.py: a constant only this function uses, similarity 0.57	0.86
+iw5mp_ship	140003110	speex	libspeex/speex.c	wb_mode_query	content	tools/external/identify.py: a constant only this function uses, similarity 0.57	0.86
+iw5mp_ship	140003260	speex	libspeex/misc.c	speex_error	content	tools/external/identify.py: a constant only this function uses, similarity 0.98	0.95
+iw5mp_ship	1400032A0	speex	libspeex/misc.c	speex_rand_vec	content	tools/external/identify.py: its constants and structure offsets, similarity 0.7	0.89
+iw5mp_ship	140003350	speex	libspeex/nb_celp.c	nb_encoder_init	callee	tools/external/identify.py: its calls and neighbours, similarity 0.73	0.9
+iw5mp_ship	140003920	speex	libspeex/nb_celp.c	nb_encoder_destroy	content	tools/external/identify.py: its constants and structure offsets, similarity 0.96	0.94
+iw5mp_ship	140003A60	speex	libspeex/nb_celp.c	nb_encode	content	tools/external/identify.py: a constant only this function uses, similarity 0.64	0.88
+iw5mp_ship	140005FA0	speex	libspeex/nb_celp.c	nb_decoder_init	callee	tools/external/identify.py: its calls and neighbours, similarity 0.53	0.86
+iw5mp_ship	140006260	speex	libspeex/nb_celp.c	nb_decoder_destroy	callee	tools/external/identify.py: its calls and neighbours, similarity 0.88	0.93
+iw5mp_ship	1400062E0	speex	libspeex/nb_celp.c	nb_decode_lost	semantic	read against upstream: in the narrowband mode's table or called by nb_decode for a lost frame	0.9
+iw5mp_ship	140006820	speex	libspeex/nb_celp.c	nb_decode	callee	tools/external/identify.py: its calls and neighbours, similarity 0.56	0.86
+iw5mp_ship	140008570	speex	libspeex/nb_celp.c	nb_encoder_ctl	semantic	read against upstream: in the narrowband mode's table or called by nb_decode for a lost frame	0.9
+iw5mp_ship	140008C40	speex	libspeex/nb_celp.c	nb_decoder_ctl	semantic	read against upstream: in the narrowband mode's table or called by nb_decode for a lost frame	0.9
+iw5mp_ship	140009130	speex	libspeex/cb_search.c	compute_weighted_codebook	semantic	read against upstream: file order after nb_celp.c, and the calls of each: the two searches share the weighting and vq.c's functions, the noise one the zero-memory filters	0.9
+iw5mp_ship	140009470	speex	libspeex/cb_search.c	split_cb_search_shape_sign_N1	semantic	read against upstream: file order after nb_celp.c, and the calls of each: the two searches share the weighting and vq.c's functions, the noise one the zero-memory filters	0.9
+iw5mp_ship	140009F80	speex	libspeex/cb_search.c	split_cb_search_shape_sign	semantic	read against upstream: file order after nb_celp.c, and the calls of each: the two searches share the weighting and vq.c's functions, the noise one the zero-memory filters	0.9
+iw5mp_ship	14000B5A0	speex	libspeex/cb_search.c	split_cb_shape_sign_unquant	semantic	read against upstream: file order after nb_celp.c, and the calls of each: the two searches share the weighting and vq.c's functions, the noise one the zero-memory filters	0.9
+iw5mp_ship	14000B930	speex	libspeex/cb_search.c	noise_codebook_quant	semantic	read against upstream: file order after nb_celp.c, and the calls of each: the two searches share the weighting and vq.c's functions, the noise one the zero-memory filters	0.9
+iw5mp_ship	14000BBA0	speex	libspeex/vbr.c	vbr_analysis	callee	tools/external/identify.py: its calls and neighbours, similarity 0.55	0.86
+iw5mp_ship	14000C3A0	speex	libspeex/sb_celp.c	mix_and_saturate	semantic	read against upstream: in the wideband mode's table or called by sb_decode and sb_decode_lost	0.9
+iw5mp_ship	14000C550	speex	libspeex/sb_celp.c	sb_encoder_init	content	tools/external/identify.py: its constants and structure offsets, similarity 0.83	0.92
+iw5mp_ship	14000CB00	speex	libspeex/sb_celp.c	sb_encoder_destroy	semantic	read against upstream: in the wideband mode's table or called by sb_decode and sb_decode_lost	0.9
+iw5mp_ship	14000CB20	speex	libspeex/sb_celp.c	sb_encode	content	tools/external/identify.py: its constants and structure offsets, similarity 0.72	0.89
+iw5mp_ship	14000E580	speex	libspeex/sb_celp.c	sb_decoder_init	content	tools/external/identify.py: its constants and structure offsets, similarity 0.83	0.92
+iw5mp_ship	14000E750	speex	libspeex/sb_celp.c	sb_decoder_destroy	semantic	read against upstream: in the wideband mode's table or called by sb_decode and sb_decode_lost	0.9
+iw5mp_ship	14000E770	speex	libspeex/sb_celp.c	sb_decode_lost	content	tools/external/identify.py: a constant only this function uses, similarity 0.84	0.92
+iw5mp_ship	14000EA70	speex	libspeex/sb_celp.c	sb_decode	content	tools/external/identify.py: a constant only this function uses, similarity 0.66	0.88
+iw5mp_ship	14000FA50	speex	libspeex/sb_celp.c	sb_encoder_ctl	semantic	read against upstream: in the wideband mode's table or called by sb_decode and sb_decode_lost	0.9
+iw5mp_ship	1400105B0	speex	libspeex/sb_celp.c	sb_decoder_ctl	semantic	read against upstream: in the wideband mode's table or called by sb_decode and sb_decode_lost	0.9
+iw5mp_ship	140010BB0	speex	libspeex/ltp.c	open_loop_nbest_pitch	semantic	read against upstream: file order and call graph of the pitch search; two of them in the submode tables	0.9
+iw5mp_ship	1400116A0	speex	libspeex/ltp.c	pitch_gain_search_3tap	semantic	read against upstream: file order and call graph of the pitch search; two of them in the submode tables	0.9
+iw5mp_ship	1400124F0	speex	libspeex/ltp.c	pitch_search_3tap	semantic	read against upstream: file order and call graph of the pitch search; two of them in the submode tables	0.9
+iw5mp_ship	140012A40	speex	libspeex/ltp.c	pitch_unquant_3tap	semantic	read against upstream: file order and call graph of the pitch search; two of them in the submode tables	0.9
+iw5mp_ship	140013280	speex	libspeex/ltp.c	forced_pitch_quant	semantic	read against upstream: file order and call graph of the pitch search; two of them in the submode tables	0.9
+iw5mp_ship	140013470	speex	libspeex/quant_lsp.c	compute_quant_weights	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	1400136E0	speex	libspeex/quant_lsp.c	lsp_quant	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140013920	speex	libspeex/quant_lsp.c	lsp_weight_quant	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140013BA0	speex	libspeex/quant_lsp.c	lsp_quant_nb	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140014DF0	speex	libspeex/quant_lsp.c	lsp_unquant_nb	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140015BE0	speex	libspeex/quant_lsp.c	lsp_quant_lbr	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140016930	speex	libspeex/quant_lsp.c	lsp_unquant_lbr	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140017270	speex	libspeex/quant_lsp.c	lsp_quant_high	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	140017DC0	speex	libspeex/quant_lsp.c	lsp_unquant_high	semantic	read against upstream: three quantisers share the first three and pack bits; the unquantisers alternate with them, in file order	0.9
+iw5mp_ship	1400184F0	speex	libspeex/filters.c	bw_lpc	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	1400185B0	speex	libspeex/filters.c	signal_mul	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	140018700	speex	libspeex/filters.c	signal_div	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	140018850	speex	libspeex/filters.c	compute_rms	callee	tools/external/identify.py: its calls and neighbours, similarity 0.54	0.86
+iw5mp_ship	140018950	speex	libspeex/filters.c	filter_mem2	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	140018C80	speex	libspeex/filters.c	iir_mem2	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	140018EB0	speex	libspeex/filters.c	fir_mem2	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	1400190C0	speex	libspeex/filters.c	syn_percep_zero	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	1400191C0	speex	libspeex/filters.c	compute_impulse_response	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	140019670	speex	libspeex/filters.c	qmf_decomp	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	140019FC0	speex	libspeex/filters.c	fir_mem_up	semantic	read against upstream: file order, loop shapes and callers (qmf_decomp in the encoder, fir_mem_up in the decoder)	0.9
+iw5mp_ship	14001A400	speex	libspeex/filters.c	comb_filter	callee	tools/external/identify.py: its calls and neighbours, similarity 0.51	0.85
+iw5mp_ship	14001AB30	speex	libspeex/lsp.c	cheb_poly_eva	callee	tools/external/identify.py: its calls and neighbours, similarity 0.43	0.84
+iw5mp_ship	14001ACA0	speex	libspeex/lsp.c	lpc_to_lsp	callee	tools/external/identify.py: its calls and neighbours, similarity 0.43	0.84
+iw5mp_ship	14001B2D0	speex	libspeex/lsp.c	lsp_to_lpc	semantic	read against upstream: file order around lpc_to_lsp and lsp_enforce_margin	0.9
+iw5mp_ship	14001B900	speex	libspeex/lsp.c	lsp_enforce_margin	callee	tools/external/identify.py: its calls and neighbours, similarity 0.55	0.86
+iw5mp_ship	14001BB50	speex	libspeex/lsp.c	lsp_interpolate	semantic	read against upstream: file order around lpc_to_lsp and lsp_enforce_margin	0.9
+iw5mp_ship	14001BDA0	speex	libspeex/speex_callbacks.c	speex_inband_handler	semantic	read against upstream: nb_decode calls the first for an in-band message, nb_decoder_init installs the second	0.9
+iw5mp_ship	14001BFB0	speex	libspeex/speex_callbacks.c	speex_default_user_handler	semantic	read against upstream: nb_decode calls the first for an in-band message, nb_decoder_init installs the second	0.9
+iw5mp_ship	14001C150	speex	libspeex/lpc.c	_spx_lpc	semantic	read against upstream: sb_encode and nb_encode call the second, then the first, then lpc_to_lsp	0.9
+iw5mp_ship	14001C440	speex	libspeex/lpc.c	_spx_autocorr	semantic	read against upstream: sb_encode and nb_encode call the second, then the first, then lpc_to_lsp	0.9
+iw5mp_ship	14001C580	speex	libspeex/vq.c	vq_nbest	semantic	read against upstream: called by both codebook searches, the second for signed codebooks	0.9
+iw5mp_ship	14001C810	speex	libspeex/vq.c	vq_nbest_sign	semantic	read against upstream: called by both codebook searches, the second for signed codebooks	0.9
+iw5mp_ship	1401114D0	zlib	adler32.c	adler32	semantic	read against upstream: inflateInit2_ passes it to inflate_blocks_new as the check function; read_buf, inlined in fill_window, calls it	0.9
+iw5mp_ship	140111640	zlib	infblock.c	inflate_blocks	callee	tools/external/identify.py: its calls and neighbours, similarity 0.79	0.91
+iw5mp_ship	140111FE0	zlib	infblock.c	inflate_blocks_free	semantic	read against upstream: inflate.c's calls (inflateInit2_ makes, resets and frees the blocks)	0.9
+iw5mp_ship	140112080	zlib	infblock.c	inflate_blocks_new	semantic	read against upstream: inflate.c's calls (inflateInit2_ makes, resets and frees the blocks)	0.9
+iw5mp_ship	140112160	zlib	infblock.c	inflate_blocks_reset	callee	tools/external/identify.py: its calls and neighbours, similarity 0.79	0.91
+iw5mp_ship	1401121E0	zlib	infcodes.c	inflate_codes	callee	tools/external/identify.py: its calls and neighbours, similarity 0.77	0.9
+iw5mp_ship	1401127C0	zlib	infcodes.c	inflate_codes_free	callee	tools/external/identify.py: its calls and neighbours, similarity 0.93	0.94
+iw5mp_ship	1401127D0	zlib	infcodes.c	inflate_codes_new	callee	tools/external/identify.py: its calls and neighbours, similarity 0.69	0.89
+iw5mp_ship	140112840	zlib	inffast.c	inflate_fast	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	140112C20	zlib	inflate.c	inflate	callee	tools/external/identify.py: its calls and neighbours, similarity 0.84	0.92
+iw5mp_ship	140113070	zlib	inflate.c	inflateEnd	callee	tools/external/identify.py: its calls and neighbours, similarity 0.96	0.94
+iw5mp_ship	1401130D0	zlib	inflate.c	inflateInit2_	content	tools/external/identify.py: its constants and structure offsets, similarity 0.81	0.91
+iw5mp_ship	140113290	zlib	inflate.c	inflateInit_	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	1401132A0	zlib	inftrees.c	huft_build	callee	tools/external/identify.py: its calls and neighbours, similarity 0.48	0.85
+iw5mp_ship	140113740	zlib	inftrees.c	inflate_trees_bits	content	tools/external/identify.py: a constant only this function uses, similarity 0.81	0.91
+iw5mp_ship	140113820	zlib	inftrees.c	inflate_trees_dynamic	callee	tools/external/identify.py: its calls and neighbours, similarity 0.89	0.93
+iw5mp_ship	1401139E0	zlib	inftrees.c	inflate_trees_fixed	callee	tools/external/identify.py: its calls and neighbours, similarity 0.74	0.9
+iw5mp_ship	140113A10	zlib	infutil.c	inflate_flush	callee	tools/external/identify.py: its calls and neighbours, similarity 0.84	0.92
+iw5mp_ship	140113BA0	zlib	zutil.c	zcalloc	semantic	read against upstream: inflateInit2_ and deflateInit2_ install them as zalloc and zfree	0.9
+iw5mp_ship	140113BE0	zlib	zutil.c	zcfree	semantic	read against upstream: inflateInit2_ and deflateInit2_ install them as zalloc and zfree	0.9
+iw5mp_ship	1403598C0	zlib	crc32.c	crc32	callee	tools/external/identify.py: its calls and neighbours, similarity 0.54	0.86
+iw5mp_ship	1403599E0	zlib	deflate.c	deflate_stored	content	tools/external/identify.py: its constants and structure offsets, similarity 0.76	0.9
+iw5mp_ship	140359C90	zlib	deflate.c	deflate_fast	callee	tools/external/identify.py: its calls and neighbours, similarity 0.8	0.91
+iw5mp_ship	14035A040	zlib	deflate.c	deflate_slow	content	tools/external/identify.py: its constants and structure offsets, similarity 0.84	0.92
+iw5mp_ship	14035A570	zlib	deflate.c	deflate	callee	tools/external/identify.py: its calls and neighbours, similarity 0.71	0.89
+iw5mp_ship	14035A8C0	zlib	deflate.c	deflateEnd	content	tools/external/identify.py: its constants and structure offsets, similarity 0.87	0.92
+iw5mp_ship	14035A990	zlib	deflate.c	deflateInit2_	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	14035ACE0	zlib	deflate.c	deflateInit_	callee	tools/external/identify.py: its calls and neighbours, similarity 0.78	0.91
+iw5mp_ship	14035AD20	zlib	deflate.c	fill_window	callee	tools/external/identify.py: its calls and neighbours, similarity 0.66	0.88
+iw5mp_ship	14035AEF0	zlib	deflate.c	flush_pending	callee	tools/external/identify.py: its calls and neighbours, similarity 0.91	0.93
+iw5mp_ship	14035AF60	zlib	deflate.c	longest_match	callee	tools/external/identify.py: its calls and neighbours, similarity 0.53	0.86
+iw5mp_ship	14035B090	zlib	infblock.c	inflate_blocks	semantic	read against upstream: inflate.c's calls (inflateInit2_ makes, resets and frees the blocks)	0.9
+iw5mp_ship	14035BA30	zlib	infcodes.c	inflate_codes	semantic	read against upstream: the second copy's, called by its inflate_blocks	0.9
+iw5mp_ship	14035C010	zlib	inffast.c	inflate_fast	semantic	read against upstream: the second copy's, called by its inflate_codes	0.9
+iw5mp_ship	14035C3F0	zlib	inflate.c	inflate	semantic	read against upstream: the second copy's, called by unzReadCurrentFile	0.9
+iw5mp_ship	14035C840	zlib	inftrees.c	inflate_trees_dynamic	semantic	read against upstream: the second copy's, called by its inflate_blocks	0.9
+iw5mp_ship	14035CA00	zlib	inftrees.c	inflate_trees_fixed	semantic	read against upstream: the second copy's, called by its inflate_blocks	0.9
+iw5mp_ship	14035CA30	zlib	trees.c	_tr_align	content	tools/external/identify.py: its constants and structure offsets, similarity 0.76	0.9
+iw5mp_ship	14035CC40	zlib	trees.c	_tr_flush_block	content	tools/external/identify.py: a constant only this function uses, similarity 0.62	0.87
+iw5mp_ship	14035D030	zlib	trees.c	_tr_init	semantic	read against upstream: file order and the calls of _tr_flush_block, build_tree and _tr_init	0.9
+iw5mp_ship	14035D0B0	zlib	trees.c	_tr_stored_block	content	tools/external/identify.py: its constants and structure offsets, similarity 0.85	0.92
+iw5mp_ship	14035D200	zlib	trees.c	bi_flush	callee	tools/external/identify.py: its calls and neighbours, similarity 0.82	0.91
+iw5mp_ship	14035D290	zlib	trees.c	bi_windup	content	tools/external/identify.py: its constants and structure offsets, similarity 0.95	0.94
+iw5mp_ship	14035D300	zlib	trees.c	build_tree	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	14035D690	zlib	trees.c	compress_block	callee	tools/external/identify.py: its calls and neighbours, similarity 0.67	0.88
+iw5mp_ship	14035DB30	zlib	trees.c	gen_bitlen	semantic	read against upstream: file order and the calls of _tr_flush_block, build_tree and _tr_init	0.9
+iw5mp_ship	14035DD40	zlib	trees.c	init_block	semantic	read against upstream: file order and the calls of _tr_flush_block, build_tree and _tr_init	0.9
+iw5mp_ship	14035DF10	zlib	trees.c	pqdownheap	content	tools/external/identify.py: its constants and structure offsets, similarity 0.82	0.91
+iw5mp_ship	14035E000	zlib	trees.c	scan_tree	content	tools/external/identify.py: its constants and structure offsets, similarity 0.73	0.9
+iw5mp_ship	14035E110	zlib	trees.c	send_all_trees	semantic	read against upstream: file order and the calls of _tr_flush_block, build_tree and _tr_init	0.9
+iw5mp_ship	14035E3C0	zlib	trees.c	send_tree	content	tools/external/identify.py: its constants and structure offsets, similarity 0.74	0.9
+iw5mp_ship	14035E950	zlib	trees.c	set_data_type	semantic	read against upstream: file order and the calls of _tr_flush_block, build_tree and _tr_init	0.9
+iw5mp_ship	14035EC60	zlib	contrib/minizip/unzip.c	unzClose	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	14035ECA0	zlib	contrib/minizip/unzip.c	unzCloseCurrentFile	content	tools/external/identify.py: its constants and structure offsets, similarity 0.69	0.89
+iw5mp_ship	14035ED40	zlib	contrib/minizip/unzip.c	unzGetCurrentFileInfo	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	14035ED90	zlib	contrib/minizip/unzip.c	unzeof	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	14035EDB0	zlib	contrib/minizip/unzip.c	unzGetGlobalInfo	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	14035EDD0	zlib	contrib/minizip/unzip.c	unzGoToFirstFile	callee	tools/external/identify.py: its calls and neighbours, similarity 0.71	0.89
+iw5mp_ship	14035EE30	zlib	contrib/minizip/unzip.c	unzGoToNextFile	content	tools/external/identify.py: its constants and structure offsets, similarity 0.73	0.9
+iw5mp_ship	14035EEC0	zlib	contrib/minizip/unzip.c	unzOpen	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	14035F230	zlib	contrib/minizip/unzip.c	unzOpenCurrentFile	callee	tools/external/identify.py: its calls and neighbours, similarity 0.55	0.86
+iw5mp_ship	14035F420	zlib	contrib/minizip/unzip.c	unzReadCurrentFile	callee	tools/external/identify.py: its calls and neighbours, similarity 0.43	0.84
+iw5mp_ship	14035F6B0	zlib	contrib/minizip/unzip.c	unzlocal_CheckCurrentFileCoherencyHeader	callee	tools/external/identify.py: its calls and neighbours, similarity 0.52	0.85
+iw5mp_ship	14035F8B0	zlib	contrib/minizip/unzip.c	unzlocal_GetCurrentFileInfoInternal	semantic	read against upstream: the four functions that move to a file call it	0.9
+iw5mp_ship	14035FC90	zlib	contrib/minizip/unzip.c	unztell	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	140372850	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_info.cpp	multiplayer_activity::ActivityInfo::Deserialize	string	the only function here, and the only one in its source, with "userActivities" and 1 more	0.85
+iw5mp_ship	140375970	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::FlushRecentPlayers	string	the only function here, and the only one in its source, with "encounterType" and 1 more	0.85
+iw5mp_ship	1403763C0	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::GetActivity	string	the only function here, and the only one in its source, with "/activities/query"	0.8
+iw5mp_ship	140376EA0	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::GetLocalPlatform	string	the only function here, and the only one in its source, with "Unable to detect GDK device type"	0.8
+iw5mp_ship	140377D40	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::SendInvites	string	the only function here, and the only one in its source, with "/invites" and 1 more	0.85
+iw5mp_ship	140382200	xbox-live-api	Source/Services/Presence/presence_user_batch_request.cpp	UserBatchRequest::Serialize	string	the only function here, and the only one in its source, with "groupXuid" and 3 more	0.85
+iw5mp_ship	140385B80	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::GetBatchPresence	string	the only function here, and the only one in its source, with "/users/batch"	0.8
+iw5mp_ship	140386160	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::GetPresence	string	the only function here, and the only one in its source, with ")?level=all"	0.8
+iw5mp_ship	140386A60	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::HandleRTAResync	string	the only function here, and the only one in its source, with "Resyncing " and 1 more	0.85
+iw5mp_ship	140387620	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::SetPresence	string	the only function here, and the only one in its source, with ")/devices/current/titles/current"	0.8
+iw5mp_ship	14038A760	xbox-live-api	Source/Shared/user.cpp	User::Copy	string	the only function here, and the only one in its source, with "FAULT INJECTION: User::Copy ID:"	0.8
+iw5mp_ship	14038AAC0	xbox-live-api	Source/Shared/user.cpp	User::GetGamertagComponent	string	the only function here, and the only one in its source, with "Getting Gamertag failed with HR: "	0.8
+iw5mp_ship	14038AD70	xbox-live-api	Source/Shared/user.cpp	User::GetTokenAndSignature	string	the only function here, and the only one in its source, with "FAULT INJECTION: User::GetTokenAndSignature ID:"	0.8
+iw5mp_ship	14038B220	xbox-live-api	Source/Shared/user.cpp	User::InitializeUser	string	the only function here, and the only one in its source, with "Failed to get User ID with HRESULT: " and 3 more	0.85
+iw5mp_ship	14038BB60	xbox-live-api	Source/Shared/user.cpp	User::WrapHandle	string	the only function here, and the only one in its source, with "FAULT INJECTION: User::WrapHandle ID:"	0.8
+iw5mp_ship	14038C7F0	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::AddLocalUser	string	the only function here, and the only one in its source, with " already added to SocialManager"	0.8
+iw5mp_ship	14038CFB0	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::DestroyUserGroup	string	the only function here, and the only one in its source, with "Group handle provided is invalid."	0.8
+iw5mp_ship	14038D660	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::GetUserGroup	string	the only function here, and the only one in its source, with "Group is not valid. It was destroyed with XblSocialManagerDestroyUserG"	0.8
+iw5mp_ship	14038D900	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::RemoveLocalUser	string	the only function here, and the only one in its source, with " was not added to SocialManager"	0.8
+iw5mp_ship	140394160	xbox-live-api	Source/Services/Stats/user_statistics_service.cpp	UserStatisticsService::GetMultipleUserStatisticsForMultipleServiceConfigurations	string	the only function here, and the only one in its source, with "requestedusers" and 3 more	0.85
+iw5mp_ship	140397820	xbox-live-api	Source/Services/Privacy/permission_check_result.cpp	PermissionCheckResult::BatchDeserialize	string	the only function here, and the only one in its source, with "responses" and 1 more	0.85
+iw5mp_ship	140398290	xbox-live-api	Source/Services/Privacy/permission_check_result.cpp	PermissionCheckResult::Deserialize	string	the only function here, and the only one in its source, with "isAllowed"	0.8
+iw5mp_ship	1403A6E40	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	XblHttpCall::BuildUrl	string	the only function here, and the only one in its source, with "https://" and 1 more	0.85
+iw5mp_ship	1403A7D70	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	XblHttpCall::HandleThrottleError	string	the only function here, and the only one in its source, with "Xbox Live service call to " and 4 more	0.85
+iw5mp_ship	1403A82B0	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	XblHttpCall::Init	string	the only function here, and the only one in its source, with "application/json; charset=utf-8"	0.8
+iw5mp_ship	1403A8C60	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	HttpCall::Perform	string	the only function here, and the only one in its source, with "FAULT INJECTION: HttpCall::Perform ID:"	0.8
+iw5mp_ship	1403A91E0	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	HttpCall::Result	string	the only function here, and the only one in its source, with "FAULT INJECTION: HttpCall::Result" and 1 more	0.85
+iw5mp_ship	1403AABD0	xbox-live-api	Source/Services/Stats/title_managed_statistics_service.cpp	TitleManagedStatisticsService::TitleManagedStatisticsService	string	the only function here, and the only one in its source, with "/stats/users/"	0.8
+iw5mp_ship	1403ACC80	xbox-live-api	Source/System/local_storage.cpp	LocalStorage::DefaultClear	string	the only function here, and the only one in its source, with "Failed to delete file in LocalStorageService::DeleteAsync, errno = "	0.8
+iw5mp_ship	1403ACE30	xbox-live-api	Source/System/local_storage.cpp	LocalStorage::DefaultRead	string	the only function here, and the only one in its source, with "Failed to open file during LocalStorageService::ReadAsync, errno = " and 2 more	0.85
+iw5mp_ship	1403AD500	xbox-live-api	Source/System/local_storage.cpp	LocalStorage::DefaultWrite	string	the only function here, and the only one in its source, with "Failed to open file during LocalStorageService::WriteAsync, errno = " and 1 more	0.85
+iw5mp_ship	1403AF6F0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_manager.cpp	RealTimeActivityManager::Deactivate	string	the only function here, and the only one in its source, with ": No remaining activations tearing down connection"	0.8
+iw5mp_ship	1403B1550	xbox-live-api	Source/Services/Presence/presence_device_record.cpp	DeviceRecord::DeserializeTitleRecord	string	the only function here, and the only one in its source, with "lastModified" and 2 more	0.85
+iw5mp_ship	1403B1D80	xbox-live-api	Source/Services/Presence/presence_device_record.cpp	DeviceRecord::TitleViewStateFromString	string	the only function here, and the only one in its source, with "background"	0.8
+iw5mp_ship	1403B1F70	xbox-live-api	Source/Services/Presence/title_presence_change_subscription.cpp	TitlePresenceChangeSubscription::TitlePresenceChangeSubscription	string	the only function here, and the only one in its source, with ")/titles/"	0.8
+iw5mp_ship	1403B2790	xbox-live-api	Source/Services/Presence/device_presence_change_subscription.cpp	DevicePresenceChangeSubscription::DevicePresenceChangeSubscription	string	the only function here, and the only one in its source, with ")/devices"	0.8
+iw5mp_ship	1403BA170	xbox-live-api	Source/Services/Social/Manager/social_graph.cpp	SocialGraph::RegisterGroup	string	the only function here, and the only one in its source, with "TitleOffline, TitleOnlineOutsideTitle, and AllTitle filters require Xb"	0.8
+iw5mp_ship	1403BA4A0	xbox-live-api	Source/Services/Social/Manager/social_graph.cpp	SocialGraph::SocialRelationshipChangedHandler	string	the only function here, and the only one in its source, with "Unknown social notification received and ignored."	0.8
+iw5mp_ship	1403BC9F0	xbox-live-api	Source/Services/Stats/statistic_change_subscription.cpp	StatisticChangeSubscription::StatisticChangeSubscription	string	the only function here, and the only one in its source, with "https://userstats.xboxlive.com/users/xuid("	0.8
+iw5mp_ship	1403BDF10	xbox-live-api	Source/Services/Social/social_relationship_change_subscription.cpp	SocialRelationshipChangeSubscription::SocialRelationshipChangeSubscription	string	the only function here, and the only one in its source, with "http://social.xboxlive.com/users/xuid(" and 1 more	0.85
+iw5mp_ship	1403BE3D0	xbox-live-api	Source/Services/Social/social_relationship_change_subscription.cpp	SocialRelationshipChangeSubscription::OnEvent	string	the only function here, and the only one in its source, with "NotificationType"	0.8
+iw5mp_ship	1403C1B20	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::ConnectCompleteHandler	string	the only function here, and the only one in its source, with ": WebsocketResult ["	0.8
+iw5mp_ship	1403C25C0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::DisconnectHandler	string	the only function here, and the only one in its source, with ": WebocketCloseStatus ["	0.8
+iw5mp_ship	1403C4800	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::SubscribeResponseHandler	string	the only function here, and the only one in its source, with ": Failed with [" and 1 more	0.85
+iw5mp_ship	1403C53E0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::UnsubscribeResponseHandler	string	the only function here, and the only one in its source, with ": Failed with error code [" and 1 more	0.85
+iw5mp_ship	1403C5B20	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::WebsocketMessageReceived	string	the only function here, and the only one in its source, with "Received unrecognized RTA payload, ignoring"	0.8
+iw5mp_ship	1403C7670	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializePreferredColor	string	the only function here, and the only one in its source, with "primaryColor" and 2 more	0.85
+iw5mp_ship	1403C78C0	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializePresenceRecord	string	the only function here, and the only one in its source, with "presenceState" and 1 more	0.85
+iw5mp_ship	1403C7CA0	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializePresenceTitleRecord	string	the only function here, and the only one in its source, with "PresenceText" and 1 more	0.85
+iw5mp_ship	1403C8380	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializeTitleHistory	string	the only function here, and the only one in its source, with "lastTimePlayed" and 1 more	0.85
+iw5mp_ship	1403C8640	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializeUser	string	the only function here, and the only one in its source, with "isFollowedByCaller" and 5 more	0.85
+iw5mp_ship	1403C91E0	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::MakeServiceCall	string	the only function here, and the only one in its source, with "/decoration/presenceDetail" and 3 more	0.85
+iw5mp_ship	1403CBE50	libHttpClient	Source/Logger/trace.cpp	FormatTrace	string	the only function here, and the only one in its source, with "[%04llX][%s][%02d:%02d:%02d.%03u][%s] %s"	0.8
+iw5mp_ship	1403CC5A0	libHttpClient	Source/HTTP/httpcall_publics.cpp	CATCH_RETURN_WITH	string	the only function here, and the only one in its source, with "HCHttpCallCloseHandle [ID %llu]"	0.8
+iw5mp_ship	1403CC7F0	libHttpClient	Source/HTTP/httpcall_publics.cpp	STDAPI_	string	the only function here, and the only one in its source, with "HCHttpCallDuplicateHandle [ID %llu]"	0.8
+iw5mp_ship	1403CDC90	libHttpClient	Source/HTTP/httpcall_request.cpp	HCHttpCallRequestSetUrl	string	the only function here, and the only one in its source, with "HCHttpCallRequestSetUrl [ID %llu]: method=%s url=%s"	0.8
+iw5mp_ship	1403CEC20	libHttpClient	Source/HTTP/httpcall_response.cpp	HCHttpCallResponseSetHeaderWithLength	string	the only function here, and the only one in its source, with "HCHttpCallResponseSetResponseHeader [ID %llu]: Duplicated header %s=%s" and 1 more	0.85
+iw5mp_ship	1403CF1B0	libHttpClient	Source/WebSocket/websocket_publics.cpp	CATCH_RETURN_WITH	string	the only function here, and the only one in its source, with "HCWebSocketCloseHandle [ID %llu]"	0.8
+iw5mp_ship	1403D06A0	libHttpClient	Source/Global/global.cpp	http_singleton::CleanupAsyncProvider	string	the only function here, and the only one in its source, with "libHttpClient cleanup complete, returning to client"	0.8
+iw5mp_ship	1403D1B00	libHttpClient	Source/Common/utils.cpp	StdBadAllocToResult	string	the only function here, and the only one in its source, with "[%d] std::bad_alloc reached api boundary: %s\n    %s:%u"	0.8
+iw5mp_ship	1403D1B60	libHttpClient	Source/Common/utils.cpp	StdExceptionToResult	string	the only function here, and the only one in its source, with "[%d] std::exception reached api boundary: %s\n    %s:%u"	0.8
+iw5mp_ship	1403D1C50	libHttpClient	Source/Common/utils.cpp	UnknownExceptionToResult	string	the only function here, and the only one in its source, with "[%d] unknown exception reached api boundary\n    %s:%u"	0.8
+iw5mp_ship	1403D21A0	libHttpClient	Source/Global/NetworkState.cpp	NetworkState::CleanupAsyncProvider	string	the only function here, and the only one in its source, with "NetworkState::CleanupAsyncProvider::Begin: HTTP active=%llu, WebSocket"	0.8
+iw5mp_ship	1403D29D0	libHttpClient	Source/Global/NetworkState.cpp	NetworkState::ScheduleCleanup	string	the only function here, and the only one in its source, with "HC_PERFORM_ENV::Cleaning up, HTTP=%llu, WebSocket Connecting=%llu, Web"	0.8
+iw5mp_ship	1403D40A0	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::PerfomAsyncProvider	string	the only function here, and the only one in its source, with "HC_CALL::PerfomAsyncProvider [ID %llu] Fast fail %d" and 2 more	0.85
+iw5mp_ship	1403D43D0	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::PerformSingleRequest	string	the only function here, and the only one in its source, with "HC_CALL::PerformSingleRequest [ID %llu] Iteration %d"	0.8
+iw5mp_ship	1403D46A0	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::PerformSingleRequestComplete	string	the only function here, and the only one in its source, with "HC_CALL::PerformSingleRequestComplete [ID %llu] (hr=0x%08x)" and 1 more	0.85
+iw5mp_ship	1403D4BA0	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::ShouldRetry	string	the only function here, and the only one in its source, with "HC_CALL::ShouldRetry [ID %llu] remainingTimeBeforeTimeout %lld ms" and 1 more	0.85
+iw5mp_ship	1403D7D80	libHttpClient	Source/HTTP/Curl/CurlProvider.cpp	CurlProvider::CleanupAsyncProvider	string	the only function here, and the only one in its source, with "CurlMulti::CleanupAsync failed, continuing cleanup" and 1 more	0.85
+iw5mp_ship	1403D8320	libHttpClient	Source/HTTP/Curl/CurlProvider.cpp	CurlProvider::MultiCleanupComplete	string	the only function here, and the only one in its source, with "CurlProvider::MultiCleanupComplete, cleanupTasksRemaining=%llu"	0.8
+iw5mp_ship	1403D8D90	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::~WinHttpProvider	string	the only function here, and the only one in its source, with "WinHttpProvider::CloseAllConnections failed during shutdown"	0.8
+iw5mp_ship	1403D9300	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::CloseAllConnections	string	the only function here, and the only one in its source, with "WinHttpConnection::Close failed"	0.8
+iw5mp_ship	1403D9BF0	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::GetHSession	string	the only function here, and the only one in its source, with "WinHttpProvider WinHttpOpen" and 1 more	0.85
+iw5mp_ship	1403DA570	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	GetWinHttpWebSocketExportsHelper	string	the only function here, and the only one in its source, with "Winhttp.dll" and 6 more	0.85
+iw5mp_ship	1403DA9A0	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::NetworkConnectivityChangedCallback	string	the only function here, and the only one in its source, with "NetworkConnectivityChangedCallback, hint.networkInitialized=%d" and 1 more	0.85
+iw5mp_ship	1403DAC70	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::SetGlobalProxyForHSession	string	the only function here, and the only one in its source, with "Internal_SetGlobalProxy [TID %ul] reseting proxy" and 2 more	0.85
+iw5mp_ship	1403DB960	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::Complete	string	the only function here, and the only one in its source, with "CurlEasyRequest::Complete: CURLCode=%ul" and 1 more	0.85
+iw5mp_ship	1403DBA70	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::DebugCallback	string	the only function here, and the only one in its source, with "<unknown>" and 4 more	0.85
+iw5mp_ship	1403DCA10	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::ReadCallback	string	the only function here, and the only one in its source, with "CurlEasyRequest::ReadCallback: reading body data (%zu items of size %z" and 2 more	0.85
+iw5mp_ship	1403DCB30	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::WriteDataCallback	string	the only function here, and the only one in its source, with "CurlEasyRequest::WriteDataCallback: received data (%zu bytes)" and 2 more	0.85
+iw5mp_ship	1403DCC40	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::WriteHeaderCallback	string	the only function here, and the only one in its source, with "CurlEasyRequest::WriteHeaderCallback: received header (%zu items of si"	0.8
+iw5mp_ship	1403DD130	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::AddRequest	string	the only function here, and the only one in its source, with "XCurlMulti::AddRequest: curl_multi_add_handle failed with CURLCode=%u"	0.8
+iw5mp_ship	1403DD4A0	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::FailAllRequests	string	the only function here, and the only one in its source, with "XCurlMulti::FailAllRequests: curl_multi_remove_handle failed with CURL"	0.8
+iw5mp_ship	1403DD620	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::Initialize	string	the only function here, and the only one in its source, with "XCurlMulti::Initialize: curl_multi_init failed"	0.8
+iw5mp_ship	1403DD7B0	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::Perform	string	the only function here, and the only one in its source, with "XCurlMulti::Perform: curl_multi_perform failed with CURLCode=%u" and 3 more	0.85
+iw5mp_ship	1403DDA10	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::TaskQueueCallback	string	the only function here, and the only one in its source, with "XCurlMulti::Perform failed. Failing all active requests."	0.8
+iw5mp_ship	1403DE280	libHttpClient	Source/Common/uri.cpp	Uri::ParseHost	string	the only function here, and the only one in its source, with "Missing host in URI." and 5 more	0.85
+iw5mp_ship	1403DEF50	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::~WinHttpConnection	string	the only function here, and the only one in its source, with "WinHttpConnection destroyed in unexpected state (%lu)"	0.8
+iw5mp_ship	1403DF410	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpCallbackContext::~WinHttpCallbackContext	string	the only function here, and the only one in its source, with "~WinHttpCallbackContext"	0.8
+iw5mp_ship	1403DF500	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::Close	string	the only function here, and the only one in its source, with "WinHttpConnection::Close: ConnectionState=WebSocketConnected, Closing "	0.8
+iw5mp_ship	1403E0510	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::SendRequest	string	the only function here, and the only one in its source, with "WinHttpConnection [%llu] SendRequest" and 2 more	0.85
+iw5mp_ship	1403E07B0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::StartWinHttpClose	string	the only function here, and the only one in its source, with "WinHttpConnection::StartWinHttpClose called while already closing, ign" and 2 more	0.85
+iw5mp_ship	1403E0EE0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::WebSocketReadAsync	string	the only function here, and the only one in its source, with "[WinHttp] websocket_read_message [ID %llu] [TID %ul] errorcode %d"	0.8
+iw5mp_ship	1403E1880	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::_multiple_segment_write_data	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] WinHttpWriteData errorcode %d"	0.8
+iw5mp_ship	1403E1DD0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_status_data_available	string	the only function here, and the only one in its source, with "WinHttpConnection [ID %llu] [TID %ul] WINHTTP_CALLBACK_STATUS_DATA_AVA" and 1 more	0.85
+iw5mp_ship	1403E1FC0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_status_headers_available	string	the only function here, and the only one in its source, with "WinHttpConnection [ID %llu] [TID %ul] WINHTTP_CALLBACK_STATUS_HEADERS_" and 1 more	0.85
+iw5mp_ship	1403E2260	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_status_request_error	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] WINHTTP_CALLBACK_STATUS_REQUEST_" and 3 more	0.85
+iw5mp_ship	1403E2530	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_websocket_status_headers_available	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] Websocket WINHTTP_CALLBACK_STATU" and 1 more	0.85
+iw5mp_ship	1403E30F0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	flatten_http_headers	string	the only function here, and the only one in its source, with "User-Agent:libHttpClient/1.0.0.0\r\n"	0.8
+iw5mp_ship	1403E3B60	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::read_next_response_chunk	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] WinHttpQueryDataAvailable errorc"	0.8
+iw5mp_ship	140429670	libtomcrypt	src/hashes/sha2/sha256.c	sha256_init	structure	its slot in the exe's descriptor table at 1404DBD00	0.99
+iw5mp_ship	1404296B0	libtomcrypt	src/hashes/sha2/sha256.c	sha256_process	structure	its slot in the exe's descriptor table at 1404DBD00	0.99
+iw5mp_ship	140429790	libtomcrypt	src/hashes/sha2/sha256.c	sha256_done	structure	its slot in the exe's descriptor table at 1404DBD00	0.99
+iw5mp_ship	140429960	libtomcrypt	src/hashes/sha2/sha256.c	sha256_compress	semantic	read against upstream: called by sha256_process and sha256_done	0.9
+iw5mp_ship	14042B680	libtomcrypt	src/misc/crypt/crypt_find_hash.c	find_hash	semantic	read against upstream: strcmp over hash_descriptor's 32 entries	0.9
+iw5mp_ship	14042B6D0	libtomcrypt	src/misc/crypt/crypt_register_hash.c	register_hash	callee	tools/external/identify.py: its calls and neighbours, similarity 0.89	0.93
+iw5mp_ship	14042B7B0	libtomcrypt	src/pk/rsa/rsa_free.c	rsa_free	semantic	read against upstream: the eight big integers of an rsa_key to ltc_deinit_multi	0.9
+iw5mp_ship	14042B800	libtomcrypt	src/pk/rsa/rsa_verify_hash.c	rsa_verify_hash_ex	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	14042BB00	libtomcrypt	src/pk/rsa/rsa_import.c	rsa_import	callee	tools/external/identify.py: its calls and neighbours, similarity 0.61	0.87
+iw5mp_ship	14042BF90	libtomcrypt	src/math/ltm_desc.c	init	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042BFF0	libtomcrypt	src/math/ltm_desc.c	deinit	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C010	libtomcrypt	src/math/ltm_desc.c	neg	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C030	libtomcrypt	src/math/ltm_desc.c	copy	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C050	libtomcrypt	src/math/ltm_desc.c	init_copy	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C090	libtomcrypt	src/math/ltm_desc.c	set_int	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C0B0	libtomcrypt	src/math/ltm_desc.c	get_int	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C0C0	libtomcrypt	src/math/ltm_desc.c	get_digit	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C0E0	libtomcrypt	src/math/ltm_desc.c	compare	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C110	libtomcrypt	src/math/ltm_desc.c	compare_d	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C140	libtomcrypt	src/math/ltm_desc.c	count_bits	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C150	libtomcrypt	src/math/ltm_desc.c	count_lsb_bits	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C160	libtomcrypt	src/math/ltm_desc.c	twoexpt	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C180	libtomcrypt	src/math/ltm_desc.c	read_radix	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C1A0	libtomcrypt	src/math/ltm_desc.c	write_radix	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C1C0	libtomcrypt	src/math/ltm_desc.c	unsigned_size	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C1D0	libtomcrypt	src/math/ltm_desc.c	unsigned_write	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C1F0	libtomcrypt	src/math/ltm_desc.c	unsigned_read	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C210	libtomcrypt	src/math/ltm_desc.c	add	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C230	libtomcrypt	src/math/ltm_desc.c	addi	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C250	libtomcrypt	src/math/ltm_desc.c	sub	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C270	libtomcrypt	src/math/ltm_desc.c	subi	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C290	libtomcrypt	src/math/ltm_desc.c	mul	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C2B0	libtomcrypt	src/math/ltm_desc.c	muli	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C2D0	libtomcrypt	src/math/ltm_desc.c	sqr	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C2F0	libtomcrypt	src/math/ltm_desc.c	divide	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C310	libtomcrypt	src/math/ltm_desc.c	div_2	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C330	libtomcrypt	src/math/ltm_desc.c	modi	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C360	libtomcrypt	src/math/ltm_desc.c	gcd	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C380	libtomcrypt	src/math/ltm_desc.c	lcm	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C3A0	libtomcrypt	src/math/ltm_desc.c	mulmod	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C3C0	libtomcrypt	src/math/ltm_desc.c	sqrmod	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C3E0	libtomcrypt	src/math/ltm_desc.c	invmod	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C400	libtomcrypt	src/math/ltm_desc.c	montgomery_setup	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C470	libtomcrypt	src/math/ltm_desc.c	montgomery_normalization	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C490	libtomcrypt	src/math/ltm_desc.c	montgomery_reduce	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C4B0	libtomcrypt	src/math/ltm_desc.c	montgomery_deinit	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C4C0	libtomcrypt	src/math/ltm_desc.c	exptmod	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C4E0	libtomcrypt	src/math/ltm_desc.c	isprime	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	14042C510	libtomcrypt	src/math/ltm_desc.c	mpi_to_ltc_error	semantic	read against upstream: every wrapper of the descriptor ends in it	0.9
+iw5mp_ship	14042C550	libtomcrypt	src/modes/ctr/ctr_start.c	ctr_start	callee	tools/external/identify.py: its calls and neighbours, similarity 0.77	0.9
+iw5mp_ship	14042C6E0	libtomcrypt	src/modes/ctr/ctr_encrypt.c	ctr_encrypt	content	tools/external/identify.py: its constants and structure offsets, similarity 0.77	0.9
+iw5mp_ship	14042C870	libtomcrypt	src/modes/ctr/ctr_done.c	ctr_done	callee	tools/external/identify.py: its calls and neighbours, similarity 0.65	0.88
+iw5mp_ship	14042C8B0	libtomcrypt	src/misc/crypt/crypt_register_cipher.c	register_cipher	callee	tools/external/identify.py: its calls and neighbours, similarity 0.9	0.93
+iw5mp_ship	14042C9A0	libtomcrypt	src/hashes/helper/hash_memory.c	hash_memory	callee	tools/external/identify.py: its calls and neighbours, similarity 0.74	0.9
+iw5mp_ship	14042CA80	libtomcrypt	src/misc/crypt/crypt_find_prng.c	find_prng	semantic	read against upstream: strcmp over prng_descriptor's 32 entries	0.9
+iw5mp_ship	14042CAD0	libtomcrypt	src/misc/crypt/crypt_register_prng.c	register_prng	semantic	read against upstream: memcmp over prng_descriptor, then a copy into a free entry	0.9
+iw5mp_ship	14042CBA0	libtomcrypt	src/misc/error_to_string.c	error_to_string	content	tools/external/identify.py: a constant only this function uses, similarity 0.7	0.89
+iw5mp_ship	14042CBC0	libtomcrypt	src/ciphers/aes/aes.c	aes_setup	structure	its slot in the exe's descriptor table at 1404DC2C0	0.99
+iw5mp_ship	14042D6D0	libtomcrypt	src/ciphers/aes/aes.c	aes_ecb_encrypt	structure	its slot in the exe's descriptor table at 1404DC2C0	0.99
+iw5mp_ship	14042DC70	libtomcrypt	src/ciphers/aes/aes.c	aes_ecb_decrypt	structure	its slot in the exe's descriptor table at 1404DC2C0	0.99
+iw5mp_ship	14042E250	libtomcrypt	src/ciphers/aes/aes.c	aes_keysize	structure	its slot in the exe's descriptor table at 1404DC2C0	0.99
+iw5mp_ship	14042E290	libtomcrypt	src/ciphers/aes/aes.c	setup_mix	semantic	read against upstream: called throughout the AES key schedule	0.9
+iw5mp_ship	14042E2E0	libtomcrypt	src/prngs/fortuna.c	fortuna_start	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E400	libtomcrypt	src/prngs/fortuna.c	fortuna_add_entropy	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E4B0	libtomcrypt	src/prngs/fortuna.c	fortuna_ready	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E4C0	libtomcrypt	src/prngs/fortuna.c	fortuna_read	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E620	libtomcrypt	src/prngs/fortuna.c	fortuna_done	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E680	libtomcrypt	src/prngs/fortuna.c	fortuna_export	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E7C0	libtomcrypt	src/prngs/fortuna.c	fortuna_import	structure	its slot in the exe's descriptor table at 1404E0780	0.99
+iw5mp_ship	14042E840	libtomcrypt	src/prngs/fortuna.c	fortuna_reseed	semantic	read against upstream: called by fortuna_read	0.9
+iw5mp_ship	14042E9D0	libtomcrypt	src/prngs/fortuna.c	fortuna_update_iv	semantic	read against upstream: called by fortuna_read	0.9
+iw5mp_ship	14042EA10	libtomcrypt	src/hashes/sha1.c	sha1_init	structure	its slot in the exe's descriptor table at 1404E07D0	0.99
+iw5mp_ship	14042EA40	libtomcrypt	src/hashes/sha1.c	sha1_process	structure	its slot in the exe's descriptor table at 1404E07D0	0.99
+iw5mp_ship	14042EB20	libtomcrypt	src/hashes/sha1.c	sha1_done	structure	its slot in the exe's descriptor table at 1404E07D0	0.99
+iw5mp_ship	14042EC90	libtomcrypt	src/hashes/sha1.c	sha1_compress	semantic	read against upstream: called by sha1_process and sha1_done	0.9
+iw5mp_ship	14042F460	libtomcrypt	src/hashes/tiger.c	tiger_init	structure	its slot in the exe's descriptor table at 1404E0860	0.99
+iw5mp_ship	14042F4A0	libtomcrypt	src/hashes/tiger.c	tiger_process	structure	its slot in the exe's descriptor table at 1404E0860	0.99
+iw5mp_ship	14042F580	libtomcrypt	src/hashes/tiger.c	tiger_done	structure	its slot in the exe's descriptor table at 1404E0860	0.99
+iw5mp_ship	14042F710	libtomcrypt	src/hashes/tiger.c	key_schedule	content	tools/external/identify.py: its constants and structure offsets, similarity 0.92	0.93
+iw5mp_ship	14042F800	libtomcrypt	src/hashes/tiger.c	pass	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	14042F8F0	libtomcrypt	src/hashes/tiger.c	tiger_compress	callee	tools/external/identify.py: its calls and neighbours, similarity 0.47	0.84
+iw5mp_ship	14042FC80	libtomcrypt	src/hashes/tiger.c	tiger_round	content	tools/external/identify.py: a constant only this function uses, similarity 1.0	0.95
+iw5mp_ship	14042FD70	libtomcrypt	src/math/multi.c	ltc_deinit_multi	semantic	read against upstream: walks a null-terminated argument list through ltc_mp's init and deinit	0.9
+iw5mp_ship	14042FDB0	libtomcrypt	src/math/multi.c	ltc_init_multi	semantic	read against upstream: walks a null-terminated argument list through ltc_mp's init and deinit	0.9
+iw5mp_ship	14042FE40	libtomcrypt	src/misc/crypt/crypt_hash_is_valid.c	hash_is_valid	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	14042FE70	libtomcrypt	src/pk/asn1/der/sequence/der_decode_sequence_ex.c	der_decode_sequence_ex	callee	tools/external/identify.py: its calls and neighbours, similarity 0.7	0.89
+iw5mp_ship	140430390	libtomcrypt	src/pk/pkcs1/pkcs_1_v1_5_decode.c	pkcs_1_v1_5_decode	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	1404304B0	libtomcrypt	src/pk/pkcs1/pkcs_1_pss_decode.c	pkcs_1_pss_decode	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	1404308E0	libtomcrypt	src/pk/asn1/der/sequence/der_decode_sequence_multi.c	der_decode_sequence_multi	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	140430A90	libtomcrypt	src/pk/rsa/rsa_make_key.c	rsa_make_key	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	140430E70	libtomcrypt	src/pk/rsa/rsa_exptmod.c	rsa_exptmod	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	140431090	libtomcrypt	src/pk/ecc/ltc_ecc_projective_dbl_point.c	ltc_ecc_projective_dbl_point	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	1404315E0	libtomcrypt	src/pk/ecc/ltc_ecc_projective_add_point.c	ltc_ecc_projective_add_point	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	140431E00	libtomcrypt	src/pk/ecc/ltc_ecc_mulmod.c	ltc_ecc_mulmod	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	1404323A0	libtomcrypt	src/pk/ecc/ltc_ecc_map.c	ltc_ecc_map	structure	its slot in the exe's descriptor table at 1404DBD80	0.99
+iw5mp_ship	140432520	libtomcrypt	src/misc/crypt/crypt_cipher_is_valid.c	cipher_is_valid	callee	tools/external/identify.py: its calls and neighbours, similarity 0.61	0.87
+iw5mp_ship	140432550	libtomcrypt	src/misc/crypt/crypt_prng_is_valid.c	prng_is_valid	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	140432580	libtomcrypt	src/misc/zeromem.c	zeromem	callee	tools/external/identify.py: its calls and neighbours, similarity 0.79	0.91
+iw5mp_ship	140432590	libtomcrypt	src/pk/asn1/der/sequence/der_length_sequence.c	der_length_sequence	callee	tools/external/identify.py: its calls and neighbours, similarity 0.57	0.86
+iw5mp_ship	140432770	libtomcrypt	src/pk/asn1/der/boolean/der_length_boolean.c	der_length_boolean	callee	tools/external/identify.py: its calls and neighbours, similarity 0.83	0.92
+iw5mp_ship	140432780	libtomcrypt	src/pk/asn1/der/boolean/der_decode_boolean.c	der_decode_boolean	callee	tools/external/identify.py: its calls and neighbours, similarity 0.73	0.9
+iw5mp_ship	1404327B0	libtomcrypt	src/pk/asn1/der/integer/der_decode_integer.c	der_decode_integer	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	140432920	libtomcrypt	src/pk/asn1/der/integer/der_length_integer.c	der_length_integer	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	140432A00	libtomcrypt	src/pk/asn1/der/short_integer/der_decode_short_integer.c	der_decode_short_integer	callee	tools/external/identify.py: its calls and neighbours, similarity 0.73	0.9
+iw5mp_ship	140432A60	libtomcrypt	src/pk/asn1/der/short_integer/der_length_short_integer.c	der_length_short_integer	callee	tools/external/identify.py: its calls and neighbours, similarity 0.93	0.94
+iw5mp_ship	140432AB0	libtomcrypt	src/pk/asn1/der/bit/der_decode_bit_string.c	der_decode_bit_string	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	140432BE0	libtomcrypt	src/pk/asn1/der/bit/der_length_bit_string.c	der_length_bit_string	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	140432C40	libtomcrypt	src/pk/asn1/der/octet/der_decode_octet_string.c	der_decode_octet_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.86	0.92
+iw5mp_ship	140432D40	libtomcrypt	src/pk/asn1/der/octet/der_length_octet_string.c	der_length_octet_string	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	140432DA0	libtomcrypt	src/pk/asn1/der/object_identifier/der_decode_object_identifier.c	der_decode_object_identifier	content	tools/external/identify.py: its constants and structure offsets, similarity 0.78	0.91
+iw5mp_ship	140432EF0	libtomcrypt	src/pk/asn1/der/object_identifier/der_length_object_identifier.c	der_length_object_identifier	content	tools/external/identify.py: its constants and structure offsets, similarity 0.69	0.89
+iw5mp_ship	140433010	libtomcrypt	src/pk/asn1/der/object_identifier/der_length_object_identifier.c	der_object_identifier_bits	callee	tools/external/identify.py: its calls and neighbours, similarity 0.79	0.91
+iw5mp_ship	140433020	libtomcrypt	src/pk/asn1/der/ia5/der_decode_ia5_string.c	der_decode_ia5_string	content	tools/external/identify.py: its constants and structure offsets, similarity 0.86	0.92
+iw5mp_ship	140433120	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	der_ia5_char_encode	callee	tools/external/identify.py: its calls and neighbours, similarity 0.59	0.87
+iw5mp_ship	140433160	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	der_ia5_value_decode	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	1404331A0	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	der_length_ia5_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.61	0.87
+iw5mp_ship	140433250	libtomcrypt	src/pk/asn1/der/printable_string/der_decode_printable_string.c	der_decode_printable_string	content	tools/external/identify.py: its constants and structure offsets, similarity 0.86	0.92
+iw5mp_ship	140433350	libtomcrypt	src/pk/asn1/der/printable_string/der_length_printable_string.c	der_length_printable_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.61	0.87
+iw5mp_ship	140433400	libtomcrypt	src/pk/asn1/der/printable_string/der_length_printable_string.c	der_printable_char_encode	callee	tools/external/identify.py: its calls and neighbours, similarity 0.58	0.87
+iw5mp_ship	140433440	libtomcrypt	src/pk/asn1/der/printable_string/der_length_printable_string.c	der_printable_value_decode	callee	tools/external/identify.py: its calls and neighbours, similarity 0.84	0.92
+iw5mp_ship	140433480	libtomcrypt	src/pk/asn1/der/utf8/der_decode_utf8_string.c	der_decode_utf8_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	140433600	libtomcrypt	src/pk/asn1/der/utf8/der_length_utf8_string.c	der_length_utf8_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.56	0.86
+iw5mp_ship	1404336C0	libtomcrypt	src/pk/asn1/der/utf8/der_length_utf8_string.c	der_utf8_charsize	callee	tools/external/identify.py: its calls and neighbours, similarity 0.93	0.94
+iw5mp_ship	1404336E0	libtomcrypt	src/pk/asn1/der/choice/der_decode_choice.c	der_decode_choice	callee	tools/external/identify.py: its calls and neighbours, similarity 0.65	0.88
+iw5mp_ship	140433A30	libtomcrypt	src/pk/asn1/der/utctime/der_decode_utctime.c	char_to_int	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	140433AC0	libtomcrypt	src/pk/asn1/der/utctime/der_decode_utctime.c	der_decode_utctime	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	140433D20	libtomcrypt	src/pk/pkcs1/pkcs_1_mgf1.c	pkcs_1_mgf1	semantic	read against upstream: called by pkcs_1_pss_decode; hash_is_valid, then a hash per counter value	0.9
+iw5mp_ship	140433EC0	libtomcrypt	src/math/rand_prime.c	rand_prime	callee	tools/external/identify.py: its calls and neighbours, similarity 0.72	0.89
+iw5mp_ship	140433FE0	libtomcrypt	src/pk/ecc/ltc_ecc_points.c	ltc_ecc_del_point	callee	tools/external/identify.py: its calls and neighbours, similarity 0.88	0.93
+iw5mp_ship	140434010	libtomcrypt	src/pk/ecc/ltc_ecc_points.c	ltc_ecc_new_point	callee	tools/external/identify.py: its calls and neighbours, similarity 0.49	0.85
+iw5mp_ship	140434060	libtomcrypt	src/pk/asn1/der/utctime/der_length_utctime.c	der_length_utctime	callee	tools/external/identify.py: its calls and neighbours, similarity 0.59	0.87
+iw5mp_ship	140434080	libtommath	bn_mp_init.c	mp_init	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140434140	libtommath	bn_mp_clear.c	mp_clear	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	1404341A0	libtommath	bn_mp_set_int.c	mp_set_int	callee	tools/external/identify.py: its calls and neighbours, similarity 0.71	0.89
+iw5mp_ship	140434250	libtommath	bn_mp_copy.c	mp_copy	callee	tools/external/identify.py: its calls and neighbours, similarity 0.78	0.91
+iw5mp_ship	1404342E0	libtommath	bn_mp_div_2.c	mp_div_2	callee	tools/external/identify.py: its calls and neighbours, similarity 0.73	0.9
+iw5mp_ship	1404343C0	libtommath	bn_mp_2expt.c	mp_2expt	content	tools/external/identify.py: its constants and structure offsets, similarity 0.86	0.92
+iw5mp_ship	140434440	libtommath	bn_mp_cnt_lsb.c	mp_cnt_lsb	callee	tools/external/identify.py: its calls and neighbours, similarity 0.71	0.89
+iw5mp_ship	1404344B0	libtommath	bn_mp_neg.c	mp_neg	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	1404344F0	libtommath	bn_mp_cmp.c	mp_cmp	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140434520	libtommath	bn_mp_add.c	mp_add	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	1404345A0	libtommath	bn_mp_sub.c	mp_sub	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140434620	libtommath	bn_mp_mul.c	mp_mul	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	1404346D0	libtommath	bn_mp_sqr.c	mp_sqr	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	140434760	libtommath	bn_mp_div.c	mp_div	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	140434C90	libtommath	bn_mp_cmp_d.c	mp_cmp_d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.98	0.95
+iw5mp_ship	140434CC0	libtommath	bn_mp_add_d.c	mp_add_d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.75	0.9
+iw5mp_ship	140434E10	libtommath	bn_mp_sub_d.c	mp_sub_d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.82	0.91
+iw5mp_ship	140434F50	libtommath	bn_mp_mul_d.c	mp_mul_d	content	tools/external/identify.py: its constants and structure offsets, similarity 0.79	0.91
+iw5mp_ship	140435010	libtommath	bn_mp_mod_d.c	mp_mod_d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.9	0.93
+iw5mp_ship	140435020	libtommath	bn_mp_mulmod.c	mp_mulmod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.54	0.86
+iw5mp_ship	1404350A0	libtommath	bn_mp_sqrmod.c	mp_sqrmod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.54	0.86
+iw5mp_ship	140435110	libtommath	bn_mp_invmod.c	mp_invmod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.77	0.9
+iw5mp_ship	140435140	libtommath	bn_mp_gcd.c	mp_gcd	callee	tools/external/identify.py: its calls and neighbours, similarity 0.57	0.86
+iw5mp_ship	140435320	libtommath	bn_mp_lcm.c	mp_lcm	callee	tools/external/identify.py: its calls and neighbours, similarity 0.59	0.87
+iw5mp_ship	1404353F0	libtommath	bn_mp_montgomery_setup.c	mp_montgomery_setup	content	tools/external/identify.py: its constants and structure offsets, similarity 1.0	0.95
+iw5mp_ship	140435450	libtommath	bn_mp_montgomery_calc_normalization.c	mp_montgomery_calc_normalization	callee	tools/external/identify.py: its calls and neighbours, similarity 0.8	0.91
+iw5mp_ship	140435510	libtommath	bn_mp_montgomery_reduce.c	mp_montgomery_reduce	content	tools/external/identify.py: its constants and structure offsets, similarity 0.77	0.9
+iw5mp_ship	140435670	libtommath	bn_mp_exptmod.c	mp_exptmod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	1404357D0	libtommath	bn_mp_prime_is_prime.c	mp_prime_is_prime	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	1404358F0	libtommath	bn_mp_count_bits.c	mp_count_bits	callee	tools/external/identify.py: its calls and neighbours, similarity 0.72	0.89
+iw5mp_ship	140435920	libtommath	bn_mp_unsigned_bin_size.c	mp_unsigned_bin_size	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	140435950	libtommath	bn_mp_read_unsigned_bin.c	mp_read_unsigned_bin	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	1404359E0	libtommath	bn_mp_to_unsigned_bin.c	mp_to_unsigned_bin	callee	tools/external/identify.py: its calls and neighbours, similarity 0.57	0.86
+iw5mp_ship	140435A90	libtommath	bn_mp_read_radix.c	mp_read_radix	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	140435BC0	libtommath	bn_mp_toradix.c	mp_toradix	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140435CB0	libtommath	bn_mp_zero.c	mp_zero	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140435CE0	libtommath	bn_mp_clamp.c	mp_clamp	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	140435D10	libtommath	bn_mp_mul_2d.c	mp_mul_2d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.78	0.91
+iw5mp_ship	140435E10	libtommath	bn_mp_grow.c	mp_grow	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140435EB0	libtommath	bn_mp_cmp_mag.c	mp_cmp_mag	callee	tools/external/identify.py: its calls and neighbours, similarity 0.56	0.86
+iw5mp_ship	140435F00	libtommath	bn_s_mp_add.c	s_mp_add	content	tools/external/identify.py: its constants and structure offsets, similarity 0.82	0.91
+iw5mp_ship	140436030	libtommath	bn_s_mp_sub.c	s_mp_sub	callee	tools/external/identify.py: its calls and neighbours, similarity 0.89	0.93
+iw5mp_ship	140436130	libtommath	bn_fast_s_mp_mul_digs.c	fast_s_mp_mul_digs	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	1404362C0	libtommath	bn_s_mp_mul_digs.c	s_mp_mul_digs	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140436420	libtommath	bn_mp_karatsuba_mul.c	mp_karatsuba_mul	callee	tools/external/identify.py: its calls and neighbours, similarity 0.57	0.86
+iw5mp_ship	1404366F0	libtommath	bn_mp_toom_mul.c	mp_toom_mul	callee	tools/external/identify.py: its calls and neighbours, similarity 0.61	0.87
+iw5mp_ship	140436E90	libtommath	bn_fast_s_mp_sqr.c	fast_s_mp_sqr	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140437140	libtommath	bn_s_mp_sqr.c	s_mp_sqr	callee	tools/external/identify.py: its calls and neighbours, similarity 0.8	0.91
+iw5mp_ship	1404372B0	libtommath	bn_mp_karatsuba_sqr.c	mp_karatsuba_sqr	callee	tools/external/identify.py: its calls and neighbours, similarity 0.57	0.86
+iw5mp_ship	1404374F0	libtommath	bn_mp_toom_sqr.c	mp_toom_sqr	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	140437AA0	libtommath	bn_mp_exch.c	mp_exch	callee	tools/external/identify.py: its calls and neighbours, similarity 0.81	0.91
+iw5mp_ship	140437AD0	libtommath	bn_mp_init_size.c	mp_init_size	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140437BD0	libtommath	bn_mp_init_copy.c	mp_init_copy	callee	tools/external/identify.py: its calls and neighbours, similarity 0.76	0.9
+iw5mp_ship	140437C00	libtommath	bn_mp_rshd.c	mp_rshd	callee	tools/external/identify.py: its calls and neighbours, similarity 0.83	0.92
+iw5mp_ship	140437C90	libtommath	bn_mp_lshd.c	mp_lshd	callee	tools/external/identify.py: its calls and neighbours, similarity 0.64	0.88
+iw5mp_ship	140437D20	libtommath	bn_mp_div_2d.c	mp_div_2d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.56	0.86
+iw5mp_ship	140437E90	libtommath	bn_mp_div_d.c	mp_div_d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.66	0.88
+iw5mp_ship	140438010	libtommath	bn_mp_div_d.c	s_is_power_of_two	callee	tools/external/identify.py: its calls and neighbours, similarity 0.83	0.92
+iw5mp_ship	140438040	libtommath	bn_mp_mod.c	mp_mod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.94	0.94
+iw5mp_ship	1404380F0	libtommath	bn_fast_mp_invmod.c	fast_mp_invmod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.58	0.87
+iw5mp_ship	1404383C0	libtommath	bn_mp_invmod_slow.c	mp_invmod_slow	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	140438810	libtommath	bn_mp_abs.c	mp_abs	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	140438840	libtommath	bn_mp_init_multi.c	mp_init_multi	callee	tools/external/identify.py: its calls and neighbours, similarity 0.59	0.87
+iw5mp_ship	1404388D0	libtommath	bn_mp_clear_multi.c	mp_clear_multi	callee	tools/external/identify.py: its calls and neighbours, similarity 0.56	0.86
+iw5mp_ship	140438910	libtommath	bn_mp_set.c	mp_set	callee	tools/external/identify.py: its calls and neighbours, similarity 0.67	0.88
+iw5mp_ship	140438950	libtommath	bn_mp_mul_2.c	mp_mul_2	content	tools/external/identify.py: its constants and structure offsets, similarity 0.95	0.94
+iw5mp_ship	140438A20	libtommath	bn_fast_mp_montgomery_reduce.c	fast_mp_montgomery_reduce	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	140438D60	libtommath	bn_mp_dr_is_modulus.c	mp_dr_is_modulus	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140438DA0	libtommath	bn_mp_reduce_is_2k.c	mp_reduce_is_2k	content	tools/external/identify.py: its constants and structure offsets, similarity 0.72	0.89
+iw5mp_ship	140438E10	libtommath	bn_mp_reduce_is_2k_l.c	mp_reduce_is_2k_l	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	140438F40	libtommath	bn_mp_exptmod_fast.c	mp_exptmod_fast	callee	tools/external/identify.py: its calls and neighbours, similarity 0.72	0.89
+iw5mp_ship	140439540	libtommath	bn_s_mp_exptmod.c	s_mp_exptmod	callee	tools/external/identify.py: its calls and neighbours, similarity 0.74	0.9
+iw5mp_ship	140439AD0	libtommath	bn_mp_prime_is_divisible.c	mp_prime_is_divisible	callee	tools/external/identify.py: its calls and neighbours, similarity 0.53	0.86
+iw5mp_ship	140439B50	libtommath	bn_mp_prime_miller_rabin.c	mp_prime_miller_rabin	callee	tools/external/identify.py: its calls and neighbours, similarity 0.56	0.86
+iw5mp_ship	140439D10	libtommath	bn_reverse.c	bn_reverse	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	140439D60	libtommath	bn_mp_mod_2d.c	mp_mod_2d	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	140439E50	libtommath	bn_mp_div_3.c	mp_div_3	callee	tools/external/identify.py: its calls and neighbours, similarity 0.75	0.9
+iw5mp_ship	140439F40	libtommath	bn_mp_dr_setup.c	mp_dr_setup	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
+iw5mp_ship	140439F50	libtommath	bn_mp_dr_reduce.c	mp_dr_reduce	callee	tools/external/identify.py: its calls and neighbours, similarity 0.81	0.91
+iw5mp_ship	14043A060	libtommath	bn_mp_reduce_2k_setup.c	mp_reduce_2k_setup	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	14043A100	libtommath	bn_mp_reduce_2k.c	mp_reduce_2k	callee	tools/external/identify.py: its calls and neighbours, similarity 0.62	0.87
+iw5mp_ship	14043A1F0	libtommath	bn_mp_reduce_setup.c	mp_reduce_setup	callee	tools/external/identify.py: its calls and neighbours, similarity 0.67	0.88
+iw5mp_ship	14043A230	libtommath	bn_mp_reduce.c	mp_reduce	callee	tools/external/identify.py: its calls and neighbours, similarity 0.74	0.9
+iw5mp_ship	14043A3B0	libtommath	bn_mp_reduce_2k_setup_l.c	mp_reduce_2k_setup_l	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	14043A420	libtommath	bn_mp_reduce_2k_l.c	mp_reduce_2k_l	callee	tools/external/identify.py: its calls and neighbours, similarity 0.58	0.87
+iw5mp_ship	14043A510	libtommath	bn_s_mp_mul_high_digs.c	s_mp_mul_high_digs	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	14043A690	libtommath	bn_fast_s_mp_mul_high_digs.c	fast_s_mp_mul_high_digs	semantic	read against upstream: the LibTomCrypt wrapper that calls it, or its place among the calls of the functions around it	0.9
+iw5mp_ship	14044A030	libtomcrypt	src/hashes/md5.c	md5_init	structure	its slot in the exe's descriptor table at 1404E5A60	0.99
+iw5mp_ship	14044A060	libtomcrypt	src/hashes/md5.c	md5_process	structure	its slot in the exe's descriptor table at 1404E5A60	0.99
+iw5mp_ship	14044A140	libtomcrypt	src/hashes/md5.c	md5_done	structure	its slot in the exe's descriptor table at 1404E5A60	0.99
+iw5mp_ship	14044A290	libtomcrypt	src/hashes/md5.c	md5_compress	semantic	read against upstream: called by md5_process and md5_done	0.9
+iw5mp_ship	14044AC70	libtomcrypt	src/prngs/yarrow.c	yarrow_start	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044ACD0	libtomcrypt	src/prngs/yarrow.c	yarrow_add_entropy	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044ADB0	libtomcrypt	src/prngs/yarrow.c	yarrow_ready	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044AE40	libtomcrypt	src/prngs/yarrow.c	yarrow_read	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044AE90	libtomcrypt	src/prngs/yarrow.c	yarrow_done	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044AEA0	libtomcrypt	src/prngs/yarrow.c	yarrow_export	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044AEF0	libtomcrypt	src/prngs/yarrow.c	yarrow_import	structure	its slot in the exe's descriptor table at 1404E5AE0	0.99
+iw5mp_ship	14044AF40	libtomcrypt	src/pk/ecc/ecc_make_key.c	ecc_make_key	callee	tools/external/identify.py: its calls and neighbours, similarity 0.64	0.88
+iw5mp_ship	14044AFC0	libtomcrypt	src/pk/ecc/ecc_make_key.c	ecc_make_key_ex	callee	tools/external/identify.py: its calls and neighbours, similarity 0.71	0.89
+iw5mp_ship	14044B230	libtomcrypt	src/pk/ecc/ecc_free.c	ecc_free	semantic	read against upstream: the four big integers of an ecc_key to ltc_deinit_multi	0.9
+iw5mp_ship	14044B260	libtomcrypt	src/pk/ecc/ecc_export.c	ecc_export	semantic	read against upstream: the index check, then der_encode_sequence_multi; bdECCKey exports with it	0.9
+iw5mp_ship	14044B400	libtomcrypt	src/pk/ecc/ecc_import.c	ecc_import	callee	tools/external/identify.py: its calls and neighbours, similarity 0.9	0.93
+iw5mp_ship	14044B410	libtomcrypt	src/pk/ecc/ecc_import.c	ecc_import_ex	callee	tools/external/identify.py: its calls and neighbours, similarity 0.69	0.89
+iw5mp_ship	14044B6B0	libtomcrypt	src/pk/ecc/ecc_import.c	is_point	callee	tools/external/identify.py: its calls and neighbours, similarity 0.44	0.84
+iw5mp_ship	14044B8E0	libtomcrypt	src/pk/ecc/ecc_shared_secret.c	ecc_shared_secret	callee	tools/external/identify.py: its calls and neighbours, similarity 0.66	0.88
+iw5mp_ship	14044BA80	libtomcrypt	src/pk/ecc/ltc_ecc_is_valid_idx.c	ltc_ecc_is_valid_idx	semantic	read against upstream: the index check of ecc_export and ecc_shared_secret	0.9
+iw5mp_ship	14044BAB0	libtomcrypt	src/pk/asn1/der/sequence/der_encode_sequence_multi.c	der_encode_sequence_multi	callee	tools/external/identify.py: its calls and neighbours, similarity 0.59	0.87
+iw5mp_ship	14044BC60	libtomcrypt	src/pk/asn1/der/sequence/der_encode_sequence_ex.c	der_encode_sequence_ex	callee	tools/external/identify.py: its calls and neighbours, similarity 0.61	0.87
+iw5mp_ship	14044C150	libtomcrypt	src/pk/asn1/der/set/der_encode_set.c	der_encode_set	callee	tools/external/identify.py: its calls and neighbours, similarity 0.64	0.88
+iw5mp_ship	14044C230	libtomcrypt	src/pk/asn1/der/set/der_encode_set.c	ltc_to_asn1	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	14044C2E0	libtomcrypt	src/pk/asn1/der/set/der_encode_set.c	qsort_helper	callee	tools/external/identify.py: its calls and neighbours, similarity 0.86	0.92
+iw5mp_ship	14044C320	libtomcrypt	src/pk/asn1/der/set/der_encode_setof.c	der_encode_setof	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
+iw5mp_ship	14044C550	libtomcrypt	src/pk/asn1/der/set/der_encode_setof.c	qsort_helper	callee	tools/external/identify.py: its calls and neighbours, similarity 0.65	0.88
+iw5mp_ship	14044C5E0	libtomcrypt	src/pk/asn1/der/boolean/der_encode_boolean.c	der_encode_boolean	callee	tools/external/identify.py: its calls and neighbours, similarity 0.73	0.9
+iw5mp_ship	14044C610	libtomcrypt	src/pk/asn1/der/integer/der_encode_integer.c	der_encode_integer	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	14044C880	libtomcrypt	src/pk/asn1/der/short_integer/der_encode_short_integer.c	der_encode_short_integer	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	14044C970	libtomcrypt	src/pk/asn1/der/bit/der_encode_bit_string.c	der_encode_bit_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
+iw5mp_ship	14044CAA0	libtomcrypt	src/pk/asn1/der/octet/der_encode_octet_string.c	der_encode_octet_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.64	0.88
+iw5mp_ship	14044CBA0	libtomcrypt	src/pk/asn1/der/object_identifier/der_encode_object_identifier.c	der_encode_object_identifier	callee	tools/external/identify.py: its calls and neighbours, similarity 0.66	0.88
+iw5mp_ship	14044CDC0	libtomcrypt	src/pk/asn1/der/ia5/der_encode_ia5_string.c	der_encode_ia5_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.66	0.88
+iw5mp_ship	14044CED0	libtomcrypt	src/pk/asn1/der/printable_string/der_encode_printable_string.c	der_encode_printable_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.76	0.9
+iw5mp_ship	14044CFE0	libtomcrypt	src/pk/asn1/der/utf8/der_encode_utf8_string.c	der_encode_utf8_string	callee	tools/external/identify.py: its calls and neighbours, similarity 0.51	0.85
+iw5mp_ship	14044D210	libtomcrypt	src/pk/asn1/der/utctime/der_encode_utctime.c	der_encode_utctime	semantic	read against upstream: its place among the calls of the sequence functions, one per DER type, and its checks	0.9
+iw5mp_ship	14044E610	xbox-live-api	Source/Shared/internal_mem.cpp	_Post_writable_byte_size_	string	the only function here, and the only one in its source, with "Caught exception in MemAlloc hook!"	0.8
+iw5mp_ship	14044E6D0	xbox-live-api	Source/Shared/internal_mem.cpp	Free	string	the only function here, and the only one in its source, with "Caught exception in MemFree hook!"	0.8
+iw5mp_ship	14044EEF0	xbox-live-api	Source/Shared/async_helpers.cpp	PeriodicTask::Run	string	the only function here, and the only one in its source, with " Failed unexpectedly with exception!"	0.8
+iw5mp_ship	140451460	libHttpClient	Source/Global/mem.cpp	_Post_writable_byte_size_	string	the only function here, and the only one in its source, with "mem_alloc callback failed"	0.8
+iw5mp_ship	1404514A0	libHttpClient	Source/Global/mem.cpp	http_memory::mem_free	string	the only function here, and the only one in its source, with "mem_free callback failed"	0.8
+iw5mp_ship	1404543A0	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::BinaryMessageFunc	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketBinaryMessageFunction"	0.8
+iw5mp_ship	140454440	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::ConnectAsyncProvider	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketConnectFunction [ID %llu]"	0.8
+iw5mp_ship	140454490	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::Disconnect	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketDisconnectFunction [ID %llu]"	0.8
+iw5mp_ship	140454520	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::MessageFunc	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketMessageFunction"	0.8
+iw5mp_ship	140454580	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::SendAsync	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketSendMessageFunction [ID %llu]"	0.8
+iw5mp_ship	140454D50	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::WebSocketReadComplete	string	the only function here, and the only one in its source, with "[WinHttp] Caught unhandled exception from client message handler"	0.8
+iw5sp_ship	1400AAA50	zlib	adler32.c	adler32	code	the same instructions as multiplayer's 1401114D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AABC0	zlib	infblock.c	inflate_blocks	code	called at the same places as multiplayer's 140111640 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1400AB560	zlib	infblock.c	inflate_blocks_free	code	the same instructions as multiplayer's 140111FE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AB600	zlib	infblock.c	inflate_blocks_new	code	the same instructions as multiplayer's 140112080, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AB6E0	zlib	infblock.c	inflate_blocks_reset	code	the same instructions as multiplayer's 140112160, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AB760	zlib	infcodes.c	inflate_codes	code	the same instructions as multiplayer's 1401121E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ABD40	zlib	infcodes.c	inflate_codes_free	code	the same instructions as multiplayer's 1401127C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ABD50	zlib	infcodes.c	inflate_codes_new	code	the same instructions as multiplayer's 1401127D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ABDC0	zlib	inffast.c	inflate_fast	code	the same instructions as multiplayer's 140112840, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AC1A0	zlib	inflate.c	inflate	code	the same instructions as multiplayer's 140112C20, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AC5F0	zlib	inflate.c	inflateEnd	code	the same instructions as multiplayer's 140113070, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AC650	zlib	inflate.c	inflateInit2_	code	the same instructions as multiplayer's 1401130D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AC810	zlib	inflate.c	inflateInit_	code	the same instructions as multiplayer's 140113290, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AC820	zlib	inftrees.c	huft_build	code	the same instructions as multiplayer's 1401132A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ACCC0	zlib	inftrees.c	inflate_trees_bits	code	the same instructions as multiplayer's 140113740, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ACDA0	zlib	inftrees.c	inflate_trees_dynamic	code	the same instructions as multiplayer's 140113820, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ACF60	zlib	inftrees.c	inflate_trees_fixed	code	the same instructions as multiplayer's 1401139E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400ACF90	zlib	infutil.c	inflate_flush	code	the same instructions as multiplayer's 140113A10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AD120	zlib	zutil.c	zcalloc	code	the same instructions as multiplayer's 140113BA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1400AD160	zlib	zutil.c	zcfree	code	the same instructions as multiplayer's 140113BE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	14030FAA0	zlib	deflate.c	deflate_stored	code	the same instructions as multiplayer's 1403599E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140310630	zlib	deflate.c	deflate	code	the same instructions as multiplayer's 14035A570, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140310980	zlib	deflate.c	deflateEnd	code	the same instructions as multiplayer's 14035A8C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140310A50	zlib	deflate.c	deflateInit2_	code	the same instructions as multiplayer's 14035A990, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140310DA0	zlib	deflate.c	deflateInit_	code	the same instructions as multiplayer's 14035ACE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140310DE0	zlib	deflate.c	fill_window	code	the same instructions as multiplayer's 14035AD20, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140310FB0	zlib	deflate.c	flush_pending	code	the same instructions as multiplayer's 14035AEF0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140311020	zlib	deflate.c	longest_match	code	the same instructions as multiplayer's 14035AF60, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140311150	zlib	infblock.c	inflate_blocks	code	called at the same places as multiplayer's 14035B090 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	140311AF0	zlib	infcodes.c	inflate_codes	code	called at the same places as multiplayer's 14035BA30 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1403120D0	zlib	inffast.c	inflate_fast	code	the same instructions as multiplayer's 14035C010, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403124B0	zlib	inflate.c	inflate	code	the same instructions as multiplayer's 14035C3F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140312900	zlib	inftrees.c	inflate_trees_dynamic	code	the same instructions as multiplayer's 14035C840, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140312AC0	zlib	inftrees.c	inflate_trees_fixed	code	the same instructions as multiplayer's 14035CA00, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140312AF0	zlib	trees.c	_tr_align	code	the same instructions as multiplayer's 14035CA30, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140312D00	zlib	trees.c	_tr_flush_block	code	the same instructions as multiplayer's 14035CC40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403130F0	zlib	trees.c	_tr_init	code	the same instructions as multiplayer's 14035D030, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140313170	zlib	trees.c	_tr_stored_block	code	the same instructions as multiplayer's 14035D0B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403132C0	zlib	trees.c	bi_flush	code	the same instructions as multiplayer's 14035D200, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140313350	zlib	trees.c	bi_windup	code	the same instructions as multiplayer's 14035D290, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403133C0	zlib	trees.c	build_tree	code	called at the same places as multiplayer's 14035D300 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	140313750	zlib	trees.c	compress_block	code	called at the same places as multiplayer's 14035D690 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	140313BF0	zlib	trees.c	gen_bitlen	code	the same instructions as multiplayer's 14035DB30, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140313E00	zlib	trees.c	init_block	code	the same instructions as multiplayer's 14035DD40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403140C0	zlib	trees.c	scan_tree	code	the same instructions as multiplayer's 14035E000, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403141D0	zlib	trees.c	send_all_trees	code	the same instructions as multiplayer's 14035E110, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314480	zlib	trees.c	send_tree	code	the same instructions as multiplayer's 14035E3C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314A10	zlib	trees.c	set_data_type	code	the same instructions as multiplayer's 14035E950, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314E20	zlib	contrib/minizip/unzip.c	unzGetCurrentFileInfo	code	the same instructions as multiplayer's 14035ED40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314E70	zlib	contrib/minizip/unzip.c	unzeof	code	the same instructions as multiplayer's 14035ED90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314E90	zlib	contrib/minizip/unzip.c	unzGetGlobalInfo	code	the same instructions as multiplayer's 14035EDB0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314EB0	zlib	contrib/minizip/unzip.c	unzGoToFirstFile	code	the same instructions as multiplayer's 14035EDD0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314F10	zlib	contrib/minizip/unzip.c	unzGoToNextFile	code	the same instructions as multiplayer's 14035EE30, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314FA0	zlib	contrib/minizip/unzip.c	unzOpen	code	the same instructions as multiplayer's 14035EEC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140315720	zlib	contrib/minizip/unzip.c	unzlocal_CheckCurrentFileCoherencyHeader	code	the same instructions as multiplayer's 14035F6B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140315920	zlib	contrib/minizip/unzip.c	unzlocal_GetCurrentFileInfoInternal	code	the same instructions as multiplayer's 14035F8B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140315D00	zlib	contrib/minizip/unzip.c	unztell	code	the same instructions as multiplayer's 14035FC90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	14032F070	xbox-live-api	Source/Services/Achievements/achievement_service_internal.cpp	AchievementsService::UpdateAchievement	string	the only function here, and the only one in its source, with "percentComplete" and 1 more	0.85
+iw5sp_ship	140330250	xbox-live-api	Source/Services/Achievements/achievement_service_internal.cpp	AchievementsService::WriteOfflineUpdateAchievement	string	the only function here, and the only one in its source, with "AchievementId" and 2 more	0.85
+iw5sp_ship	140333AB0	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_info.cpp	multiplayer_activity::ActivityInfo::Deserialize	string	the only function here, and the only one in its source, with "userActivities" and 1 more	0.85
+iw5sp_ship	1403366D0	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::FlushRecentPlayers	string	the only function here, and the only one in its source, with "encounterType" and 1 more	0.85
+iw5sp_ship	140337120	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::GetActivity	string	the only function here, and the only one in its source, with "/activities/query"	0.8
+iw5sp_ship	140337C00	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::GetLocalPlatform	string	the only function here, and the only one in its source, with "Unable to detect GDK device type"	0.8
+iw5sp_ship	140338AA0	xbox-live-api	Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp	multiplayer_activity::MultiplayerActivityService::SendInvites	string	the only function here, and the only one in its source, with "/invites" and 1 more	0.85
+iw5sp_ship	14033BA30	xbox-live-api	Source/Services/Presence/presence_user_batch_request.cpp	UserBatchRequest::Serialize	string	the only function here, and the only one in its source, with "groupXuid" and 3 more	0.85
+iw5sp_ship	14033F370	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::GetBatchPresence	string	the only function here, and the only one in its source, with "/users/batch"	0.8
+iw5sp_ship	14033F950	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::GetPresence	string	the only function here, and the only one in its source, with ")?level=all"	0.8
+iw5sp_ship	140340250	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::HandleRTAResync	string	the only function here, and the only one in its source, with "Resyncing " and 1 more	0.85
+iw5sp_ship	140340E10	xbox-live-api	Source/Services/Presence/presence_service.cpp	PresenceService::SetPresence	string	the only function here, and the only one in its source, with ")/devices/current/titles/current"	0.8
+iw5sp_ship	140343F50	xbox-live-api	Source/Shared/user.cpp	User::Copy	string	the only function here, and the only one in its source, with "FAULT INJECTION: User::Copy ID:"	0.8
+iw5sp_ship	1403442B0	xbox-live-api	Source/Shared/user.cpp	User::GetGamertagComponent	string	the only function here, and the only one in its source, with "Getting Gamertag failed with HR: "	0.8
+iw5sp_ship	140344560	xbox-live-api	Source/Shared/user.cpp	User::GetTokenAndSignature	string	the only function here, and the only one in its source, with "FAULT INJECTION: User::GetTokenAndSignature ID:"	0.8
+iw5sp_ship	140344A10	xbox-live-api	Source/Shared/user.cpp	User::InitializeUser	string	the only function here, and the only one in its source, with "Failed to get User ID with HRESULT: " and 3 more	0.85
+iw5sp_ship	140345350	xbox-live-api	Source/Shared/user.cpp	User::WrapHandle	string	the only function here, and the only one in its source, with "FAULT INJECTION: User::WrapHandle ID:"	0.8
+iw5sp_ship	140345FE0	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::AddLocalUser	string	the only function here, and the only one in its source, with " already added to SocialManager"	0.8
+iw5sp_ship	1403467A0	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::DestroyUserGroup	string	the only function here, and the only one in its source, with "Group handle provided is invalid."	0.8
+iw5sp_ship	140346E50	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::GetUserGroup	string	the only function here, and the only one in its source, with "Group is not valid. It was destroyed with XblSocialManagerDestroyUserG"	0.8
+iw5sp_ship	1403470F0	xbox-live-api	Source/Services/Social/Manager/social_manager.cpp	SocialManager::RemoveLocalUser	string	the only function here, and the only one in its source, with " was not added to SocialManager"	0.8
+iw5sp_ship	14034D890	xbox-live-api	Source/Services/Stats/user_statistics_service.cpp	UserStatisticsService::GetMultipleUserStatisticsForMultipleServiceConfigurations	string	the only function here, and the only one in its source, with "requestedusers" and 3 more	0.85
+iw5sp_ship	140350D70	xbox-live-api	Source/Services/Privacy/permission_check_result.cpp	PermissionCheckResult::BatchDeserialize	string	the only function here, and the only one in its source, with "responses" and 1 more	0.85
+iw5sp_ship	1403517E0	xbox-live-api	Source/Services/Privacy/permission_check_result.cpp	PermissionCheckResult::Deserialize	string	the only function here, and the only one in its source, with "isAllowed"	0.8
+iw5sp_ship	14035AE10	xbox-live-api	Source/System/local_storage.cpp	LocalStorage::DefaultClear	string	the only function here, and the only one in its source, with "Failed to delete file in LocalStorageService::DeleteAsync, errno = "	0.8
+iw5sp_ship	14035AFC0	xbox-live-api	Source/System/local_storage.cpp	LocalStorage::DefaultRead	string	the only function here, and the only one in its source, with "Failed to open file during LocalStorageService::ReadAsync, errno = " and 2 more	0.85
+iw5sp_ship	14035B690	xbox-live-api	Source/System/local_storage.cpp	LocalStorage::DefaultWrite	string	the only function here, and the only one in its source, with "Failed to open file during LocalStorageService::WriteAsync, errno = " and 1 more	0.85
+iw5sp_ship	14035D880	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_manager.cpp	RealTimeActivityManager::Deactivate	string	the only function here, and the only one in its source, with ": No remaining activations tearing down connection"	0.8
+iw5sp_ship	1403652F0	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	XblHttpCall::BuildUrl	string	the only function here, and the only one in its source, with "https://" and 1 more	0.85
+iw5sp_ship	140366220	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	XblHttpCall::HandleThrottleError	string	the only function here, and the only one in its source, with "Xbox Live service call to " and 4 more	0.85
+iw5sp_ship	140366760	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	XblHttpCall::Init	string	the only function here, and the only one in its source, with "application/json; charset=utf-8"	0.8
+iw5sp_ship	140367110	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	HttpCall::Perform	string	the only function here, and the only one in its source, with "FAULT INJECTION: HttpCall::Perform ID:"	0.8
+iw5sp_ship	140367690	xbox-live-api	Source/Shared/http_call_wrapper_internal.cpp	HttpCall::Result	string	the only function here, and the only one in its source, with "FAULT INJECTION: HttpCall::Result" and 1 more	0.85
+iw5sp_ship	140368CE0	xbox-live-api	Source/Services/Stats/title_managed_statistics_service.cpp	TitleManagedStatisticsService::TitleManagedStatisticsService	string	the only function here, and the only one in its source, with "/stats/users/"	0.8
+iw5sp_ship	14036A5F0	xbox-live-api	Source/Services/Presence/presence_device_record.cpp	DeviceRecord::DeserializeTitleRecord	string	the only function here, and the only one in its source, with "lastModified" and 2 more	0.85
+iw5sp_ship	14036AE20	xbox-live-api	Source/Services/Presence/presence_device_record.cpp	DeviceRecord::TitleViewStateFromString	string	the only function here, and the only one in its source, with "background"	0.8
+iw5sp_ship	14036B010	xbox-live-api	Source/Services/Presence/title_presence_change_subscription.cpp	TitlePresenceChangeSubscription::TitlePresenceChangeSubscription	string	the only function here, and the only one in its source, with ")/titles/"	0.8
+iw5sp_ship	14036B830	xbox-live-api	Source/Services/Presence/device_presence_change_subscription.cpp	DevicePresenceChangeSubscription::DevicePresenceChangeSubscription	string	the only function here, and the only one in its source, with ")/devices"	0.8
+iw5sp_ship	140373210	xbox-live-api	Source/Services/Social/Manager/social_graph.cpp	SocialGraph::RegisterGroup	string	the only function here, and the only one in its source, with "TitleOffline, TitleOnlineOutsideTitle, and AllTitle filters require Xb"	0.8
+iw5sp_ship	140373540	xbox-live-api	Source/Services/Social/Manager/social_graph.cpp	SocialGraph::SocialRelationshipChangedHandler	string	the only function here, and the only one in its source, with "Unknown social notification received and ignored."	0.8
+iw5sp_ship	140375A90	xbox-live-api	Source/Services/Stats/statistic_change_subscription.cpp	StatisticChangeSubscription::StatisticChangeSubscription	string	the only function here, and the only one in its source, with "https://userstats.xboxlive.com/users/xuid("	0.8
+iw5sp_ship	140379F40	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::ConnectCompleteHandler	string	the only function here, and the only one in its source, with ": WebsocketResult ["	0.8
+iw5sp_ship	14037A9E0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::DisconnectHandler	string	the only function here, and the only one in its source, with ": WebocketCloseStatus ["	0.8
+iw5sp_ship	14037CCD0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::SubscribeResponseHandler	string	the only function here, and the only one in its source, with ": Failed with [" and 1 more	0.85
+iw5sp_ship	14037D8B0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::UnsubscribeResponseHandler	string	the only function here, and the only one in its source, with ": Failed with error code [" and 1 more	0.85
+iw5sp_ship	14037DFF0	xbox-live-api	Source/Services/RealTimeActivityManager/real_time_activity_connection.cpp	Connection::WebsocketMessageReceived	string	the only function here, and the only one in its source, with "Received unrecognized RTA payload, ignoring"	0.8
+iw5sp_ship	14037EC10	xbox-live-api	Source/Services/Social/social_relationship_change_subscription.cpp	SocialRelationshipChangeSubscription::SocialRelationshipChangeSubscription	string	the only function here, and the only one in its source, with "http://social.xboxlive.com/users/xuid(" and 1 more	0.85
+iw5sp_ship	14037F0D0	xbox-live-api	Source/Services/Social/social_relationship_change_subscription.cpp	SocialRelationshipChangeSubscription::OnEvent	string	the only function here, and the only one in its source, with "NotificationType"	0.8
+iw5sp_ship	140380720	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializePreferredColor	string	the only function here, and the only one in its source, with "primaryColor" and 2 more	0.85
+iw5sp_ship	140380970	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializePresenceRecord	string	the only function here, and the only one in its source, with "presenceState" and 1 more	0.85
+iw5sp_ship	140380D50	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializePresenceTitleRecord	string	the only function here, and the only one in its source, with "PresenceText" and 1 more	0.85
+iw5sp_ship	140381430	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializeTitleHistory	string	the only function here, and the only one in its source, with "lastTimePlayed" and 1 more	0.85
+iw5sp_ship	1403816F0	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::DeserializeUser	string	the only function here, and the only one in its source, with "isFollowedByCaller" and 5 more	0.85
+iw5sp_ship	140382290	xbox-live-api	Source/Services/Social/Manager/peoplehub_service.cpp	PeoplehubService::MakeServiceCall	string	the only function here, and the only one in its source, with "/decoration/presenceDetail" and 3 more	0.85
+iw5sp_ship	1403C73B0	libtomcrypt	src/hashes/sha2/sha256.c	sha256_init	code	the same instructions as multiplayer's 140429670, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C73F0	libtomcrypt	src/hashes/sha2/sha256.c	sha256_process	code	the same instructions as multiplayer's 1404296B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C74D0	libtomcrypt	src/hashes/sha2/sha256.c	sha256_done	code	the same instructions as multiplayer's 140429790, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C76A0	libtomcrypt	src/hashes/sha2/sha256.c	sha256_compress	code	the same instructions as multiplayer's 140429960, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C93C0	libtomcrypt	src/misc/crypt/crypt_find_hash.c	find_hash	code	the same instructions as multiplayer's 14042B680, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9410	libtomcrypt	src/misc/crypt/crypt_register_hash.c	register_hash	code	the same instructions as multiplayer's 14042B6D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C94F0	libtomcrypt	src/pk/rsa/rsa_free.c	rsa_free	code	the same instructions as multiplayer's 14042B7B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9540	libtomcrypt	src/pk/rsa/rsa_verify_hash.c	rsa_verify_hash_ex	code	the same instructions as multiplayer's 14042B800, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9840	libtomcrypt	src/pk/rsa/rsa_import.c	rsa_import	code	the same instructions as multiplayer's 14042BB00, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9CD0	libtomcrypt	src/math/ltm_desc.c	init	code	the same instructions as multiplayer's 14042BF90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9D30	libtomcrypt	src/math/ltm_desc.c	deinit	code	the same instructions as multiplayer's 14042BFF0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9D50	libtomcrypt	src/math/ltm_desc.c	neg	code	the same instructions as multiplayer's 14042C010, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9D70	libtomcrypt	src/math/ltm_desc.c	copy	code	the same instructions as multiplayer's 14042C030, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9D90	libtomcrypt	src/math/ltm_desc.c	init_copy	code	the same instructions as multiplayer's 14042C050, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9DD0	libtomcrypt	src/math/ltm_desc.c	set_int	code	the same instructions as multiplayer's 14042C090, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9DF0	libtomcrypt	src/math/ltm_desc.c	get_int	code	the same instructions as multiplayer's 14042C0B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9E00	libtomcrypt	src/math/ltm_desc.c	get_digit	code	the same instructions as multiplayer's 14042C0C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9E20	libtomcrypt	src/math/ltm_desc.c	compare	code	the same instructions as multiplayer's 14042C0E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9E50	libtomcrypt	src/math/ltm_desc.c	compare_d	code	the same instructions as multiplayer's 14042C110, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9E80	libtomcrypt	src/math/ltm_desc.c	count_bits	code	the same instructions as multiplayer's 14042C140, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9E90	libtomcrypt	src/math/ltm_desc.c	count_lsb_bits	code	the same instructions as multiplayer's 14042C150, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9EA0	libtomcrypt	src/math/ltm_desc.c	twoexpt	code	the same instructions as multiplayer's 14042C160, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9EC0	libtomcrypt	src/math/ltm_desc.c	read_radix	code	the same instructions as multiplayer's 14042C180, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9EE0	libtomcrypt	src/math/ltm_desc.c	write_radix	code	the same instructions as multiplayer's 14042C1A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9F00	libtomcrypt	src/math/ltm_desc.c	unsigned_size	code	the same instructions as multiplayer's 14042C1C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9F10	libtomcrypt	src/math/ltm_desc.c	unsigned_write	code	the same instructions as multiplayer's 14042C1D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9F30	libtomcrypt	src/math/ltm_desc.c	unsigned_read	code	the same instructions as multiplayer's 14042C1F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9F50	libtomcrypt	src/math/ltm_desc.c	add	code	the same instructions as multiplayer's 14042C210, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9F70	libtomcrypt	src/math/ltm_desc.c	addi	code	the same instructions as multiplayer's 14042C230, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9F90	libtomcrypt	src/math/ltm_desc.c	sub	code	the same instructions as multiplayer's 14042C250, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9FB0	libtomcrypt	src/math/ltm_desc.c	subi	code	the same instructions as multiplayer's 14042C270, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9FD0	libtomcrypt	src/math/ltm_desc.c	mul	code	the same instructions as multiplayer's 14042C290, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403C9FF0	libtomcrypt	src/math/ltm_desc.c	muli	code	the same instructions as multiplayer's 14042C2B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA010	libtomcrypt	src/math/ltm_desc.c	sqr	code	the same instructions as multiplayer's 14042C2D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA030	libtomcrypt	src/math/ltm_desc.c	divide	code	the same instructions as multiplayer's 14042C2F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA050	libtomcrypt	src/math/ltm_desc.c	div_2	code	the same instructions as multiplayer's 14042C310, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA070	libtomcrypt	src/math/ltm_desc.c	modi	code	the same instructions as multiplayer's 14042C330, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA0A0	libtomcrypt	src/math/ltm_desc.c	gcd	code	the same instructions as multiplayer's 14042C360, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA0C0	libtomcrypt	src/math/ltm_desc.c	lcm	code	the same instructions as multiplayer's 14042C380, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA0E0	libtomcrypt	src/math/ltm_desc.c	mulmod	code	the same instructions as multiplayer's 14042C3A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA100	libtomcrypt	src/math/ltm_desc.c	sqrmod	code	the same instructions as multiplayer's 14042C3C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA120	libtomcrypt	src/math/ltm_desc.c	invmod	code	the same instructions as multiplayer's 14042C3E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA140	libtomcrypt	src/math/ltm_desc.c	montgomery_setup	code	the same instructions as multiplayer's 14042C400, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA1B0	libtomcrypt	src/math/ltm_desc.c	montgomery_normalization	code	the same instructions as multiplayer's 14042C470, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA1D0	libtomcrypt	src/math/ltm_desc.c	montgomery_reduce	code	the same instructions as multiplayer's 14042C490, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA1F0	libtomcrypt	src/math/ltm_desc.c	montgomery_deinit	code	the same instructions as multiplayer's 14042C4B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA200	libtomcrypt	src/math/ltm_desc.c	exptmod	code	the same instructions as multiplayer's 14042C4C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA220	libtomcrypt	src/math/ltm_desc.c	isprime	code	the same instructions as multiplayer's 14042C4E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA250	libtomcrypt	src/math/ltm_desc.c	mpi_to_ltc_error	code	the same instructions as multiplayer's 14042C510, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA290	libtomcrypt	src/hashes/sha1.c	sha1_init	code	the same instructions as multiplayer's 14042EA10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA2C0	libtomcrypt	src/hashes/sha1.c	sha1_process	code	the same instructions as multiplayer's 14042EA40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA3A0	libtomcrypt	src/hashes/sha1.c	sha1_done	code	the same instructions as multiplayer's 14042EB20, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CA510	libtomcrypt	src/hashes/sha1.c	sha1_compress	code	the same instructions as multiplayer's 14042EC90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CACE0	libtomcrypt	src/hashes/helper/hash_memory.c	hash_memory	code	the same instructions as multiplayer's 14042C9A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CADC0	libtomcrypt	src/hashes/tiger.c	tiger_init	code	the same instructions as multiplayer's 14042F460, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CAE00	libtomcrypt	src/hashes/tiger.c	tiger_process	code	the same instructions as multiplayer's 14042F4A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CAEE0	libtomcrypt	src/hashes/tiger.c	tiger_done	code	the same instructions as multiplayer's 14042F580, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB070	libtomcrypt	src/hashes/tiger.c	key_schedule	code	the same instructions as multiplayer's 14042F710, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB160	libtomcrypt	src/hashes/tiger.c	pass	code	the same instructions as multiplayer's 14042F800, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB250	libtomcrypt	src/hashes/tiger.c	tiger_compress	code	the same instructions as multiplayer's 14042F8F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB5E0	libtomcrypt	src/hashes/tiger.c	tiger_round	code	called at the same places as multiplayer's 14042FC80 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1403CB6D0	libtomcrypt	src/math/multi.c	ltc_deinit_multi	code	the same instructions as multiplayer's 14042FD70, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB710	libtomcrypt	src/math/multi.c	ltc_init_multi	code	the same instructions as multiplayer's 14042FDB0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB7A0	libtomcrypt	src/misc/crypt/crypt_hash_is_valid.c	hash_is_valid	code	the same instructions as multiplayer's 14042FE40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CB7D0	libtomcrypt	src/pk/asn1/der/sequence/der_decode_sequence_ex.c	der_decode_sequence_ex	code	the same instructions as multiplayer's 14042FE70, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CBCF0	libtomcrypt	src/pk/pkcs1/pkcs_1_v1_5_decode.c	pkcs_1_v1_5_decode	code	the same instructions as multiplayer's 140430390, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CBE10	libtomcrypt	src/pk/pkcs1/pkcs_1_pss_decode.c	pkcs_1_pss_decode	code	the same instructions as multiplayer's 1404304B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CC240	libtomcrypt	src/pk/asn1/der/sequence/der_decode_sequence_multi.c	der_decode_sequence_multi	code	the same instructions as multiplayer's 1404308E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CC3F0	libtomcrypt	src/pk/rsa/rsa_make_key.c	rsa_make_key	code	the same instructions as multiplayer's 140430A90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CC7D0	libtomcrypt	src/pk/rsa/rsa_exptmod.c	rsa_exptmod	code	the same instructions as multiplayer's 140430E70, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CC9F0	libtomcrypt	src/pk/ecc/ltc_ecc_projective_dbl_point.c	ltc_ecc_projective_dbl_point	code	the same instructions as multiplayer's 140431090, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CCF40	libtomcrypt	src/pk/ecc/ltc_ecc_projective_add_point.c	ltc_ecc_projective_add_point	code	the same instructions as multiplayer's 1404315E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CD760	libtomcrypt	src/pk/ecc/ltc_ecc_mulmod.c	ltc_ecc_mulmod	code	the same instructions as multiplayer's 140431E00, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CDD00	libtomcrypt	src/pk/ecc/ltc_ecc_map.c	ltc_ecc_map	code	the same instructions as multiplayer's 1404323A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CDE80	libtomcrypt	src/pk/asn1/der/sequence/der_length_sequence.c	der_length_sequence	code	the same instructions as multiplayer's 140432590, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE060	libtomcrypt	src/pk/asn1/der/boolean/der_length_boolean.c	der_length_boolean	code	the same instructions as multiplayer's 140432770, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE070	libtomcrypt	src/pk/asn1/der/boolean/der_decode_boolean.c	der_decode_boolean	code	the same instructions as multiplayer's 140432780, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE0A0	libtomcrypt	src/pk/asn1/der/integer/der_decode_integer.c	der_decode_integer	code	the same instructions as multiplayer's 1404327B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE210	libtomcrypt	src/pk/asn1/der/integer/der_length_integer.c	der_length_integer	code	the same instructions as multiplayer's 140432920, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE2F0	libtomcrypt	src/pk/asn1/der/short_integer/der_decode_short_integer.c	der_decode_short_integer	code	the same instructions as multiplayer's 140432A00, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE350	libtomcrypt	src/pk/asn1/der/short_integer/der_length_short_integer.c	der_length_short_integer	code	the same instructions as multiplayer's 140432A60, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE3A0	libtomcrypt	src/pk/asn1/der/bit/der_decode_bit_string.c	der_decode_bit_string	code	the same instructions as multiplayer's 140432AB0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE4D0	libtomcrypt	src/pk/asn1/der/bit/der_length_bit_string.c	der_length_bit_string	code	the same instructions as multiplayer's 140432BE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE530	libtomcrypt	src/pk/asn1/der/octet/der_decode_octet_string.c	der_decode_octet_string	code	the same instructions as multiplayer's 140432C40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE630	libtomcrypt	src/pk/asn1/der/octet/der_length_octet_string.c	der_length_octet_string	code	the same instructions as multiplayer's 140432D40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE690	libtomcrypt	src/pk/asn1/der/object_identifier/der_decode_object_identifier.c	der_decode_object_identifier	code	the same instructions as multiplayer's 140432DA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE7E0	libtomcrypt	src/pk/asn1/der/object_identifier/der_length_object_identifier.c	der_length_object_identifier	code	the same instructions as multiplayer's 140432EF0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE900	libtomcrypt	src/pk/asn1/der/object_identifier/der_length_object_identifier.c	der_object_identifier_bits	code	the same instructions as multiplayer's 140433010, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CE910	libtomcrypt	src/pk/asn1/der/ia5/der_decode_ia5_string.c	der_decode_ia5_string	code	the same instructions as multiplayer's 140433020, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEA10	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	der_ia5_char_encode	code	the same instructions as multiplayer's 140433120, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEA50	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	der_ia5_value_decode	code	the same instructions as multiplayer's 140433160, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEA90	libtomcrypt	src/pk/asn1/der/ia5/der_length_ia5_string.c	der_length_ia5_string	code	the same instructions as multiplayer's 1404331A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEB40	libtomcrypt	src/pk/asn1/der/printable_string/der_decode_printable_string.c	der_decode_printable_string	code	the same instructions as multiplayer's 140433250, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEC40	libtomcrypt	src/pk/asn1/der/printable_string/der_length_printable_string.c	der_length_printable_string	code	the same instructions as multiplayer's 140433350, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CECF0	libtomcrypt	src/pk/asn1/der/printable_string/der_length_printable_string.c	der_printable_char_encode	code	the same instructions as multiplayer's 140433400, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CED30	libtomcrypt	src/pk/asn1/der/printable_string/der_length_printable_string.c	der_printable_value_decode	code	the same instructions as multiplayer's 140433440, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CED70	libtomcrypt	src/pk/asn1/der/utf8/der_decode_utf8_string.c	der_decode_utf8_string	code	the same instructions as multiplayer's 140433480, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEEF0	libtomcrypt	src/pk/asn1/der/utf8/der_length_utf8_string.c	der_length_utf8_string	code	the same instructions as multiplayer's 140433600, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEFB0	libtomcrypt	src/pk/asn1/der/utf8/der_length_utf8_string.c	der_utf8_charsize	code	the same instructions as multiplayer's 1404336C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CEFD0	libtomcrypt	src/pk/asn1/der/choice/der_decode_choice.c	der_decode_choice	code	the same instructions as multiplayer's 1404336E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF320	libtomcrypt	src/pk/asn1/der/utctime/der_decode_utctime.c	char_to_int	code	the same instructions as multiplayer's 140433A30, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF3B0	libtomcrypt	src/pk/asn1/der/utctime/der_decode_utctime.c	der_decode_utctime	code	the same instructions as multiplayer's 140433AC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF610	libtomcrypt	src/misc/zeromem.c	zeromem	code	the same instructions as multiplayer's 140432580, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF620	libtomcrypt	src/pk/pkcs1/pkcs_1_mgf1.c	pkcs_1_mgf1	code	the same instructions as multiplayer's 140433D20, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF7C0	libtomcrypt	src/misc/crypt/crypt_prng_is_valid.c	prng_is_valid	code	the same instructions as multiplayer's 140432550, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF7F0	libtomcrypt	src/math/rand_prime.c	rand_prime	code	the same instructions as multiplayer's 140433EC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF910	libtomcrypt	src/pk/ecc/ltc_ecc_points.c	ltc_ecc_del_point	code	the same instructions as multiplayer's 140433FE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF940	libtomcrypt	src/pk/ecc/ltc_ecc_points.c	ltc_ecc_new_point	code	the same instructions as multiplayer's 140434010, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF990	libtomcrypt	src/pk/asn1/der/utctime/der_length_utctime.c	der_length_utctime	code	the same instructions as multiplayer's 140434060, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CF9B0	libtommath	bn_mp_init.c	mp_init	code	the same instructions as multiplayer's 140434080, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFA70	libtommath	bn_mp_clear.c	mp_clear	code	the same instructions as multiplayer's 140434140, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFAD0	libtommath	bn_mp_set_int.c	mp_set_int	code	the same instructions as multiplayer's 1404341A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFB80	libtommath	bn_mp_copy.c	mp_copy	code	the same instructions as multiplayer's 140434250, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFC10	libtommath	bn_mp_div_2.c	mp_div_2	code	the same instructions as multiplayer's 1404342E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFCF0	libtommath	bn_mp_2expt.c	mp_2expt	code	the same instructions as multiplayer's 1404343C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFD70	libtommath	bn_mp_cnt_lsb.c	mp_cnt_lsb	code	the same instructions as multiplayer's 140434440, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFDE0	libtommath	bn_mp_neg.c	mp_neg	code	the same instructions as multiplayer's 1404344B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFE20	libtommath	bn_mp_cmp.c	mp_cmp	code	the same instructions as multiplayer's 1404344F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFE50	libtommath	bn_mp_add.c	mp_add	code	the same instructions as multiplayer's 140434520, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFED0	libtommath	bn_mp_sub.c	mp_sub	code	the same instructions as multiplayer's 1404345A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403CFF50	libtommath	bn_mp_mul.c	mp_mul	code	the same instructions as multiplayer's 140434620, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0000	libtommath	bn_mp_sqr.c	mp_sqr	code	the same instructions as multiplayer's 1404346D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0090	libtommath	bn_mp_div.c	mp_div	code	the same instructions as multiplayer's 140434760, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D05C0	libtommath	bn_mp_cmp_d.c	mp_cmp_d	code	the same instructions as multiplayer's 140434C90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D05F0	libtommath	bn_mp_add_d.c	mp_add_d	code	the same instructions as multiplayer's 140434CC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0740	libtommath	bn_mp_sub_d.c	mp_sub_d	code	the same instructions as multiplayer's 140434E10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0880	libtommath	bn_mp_mul_d.c	mp_mul_d	code	the same instructions as multiplayer's 140434F50, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0940	libtommath	bn_mp_mod_d.c	mp_mod_d	code	the same instructions as multiplayer's 140435010, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0950	libtommath	bn_mp_mulmod.c	mp_mulmod	code	the same instructions as multiplayer's 140435020, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D09D0	libtommath	bn_mp_sqrmod.c	mp_sqrmod	code	the same instructions as multiplayer's 1404350A0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0A40	libtommath	bn_mp_invmod.c	mp_invmod	code	the same instructions as multiplayer's 140435110, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0A70	libtommath	bn_mp_gcd.c	mp_gcd	code	the same instructions as multiplayer's 140435140, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0C50	libtommath	bn_mp_lcm.c	mp_lcm	code	the same instructions as multiplayer's 140435320, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0D20	libtommath	bn_mp_montgomery_setup.c	mp_montgomery_setup	code	the same instructions as multiplayer's 1404353F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0D80	libtommath	bn_mp_montgomery_calc_normalization.c	mp_montgomery_calc_normalization	code	the same instructions as multiplayer's 140435450, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0E40	libtommath	bn_mp_montgomery_reduce.c	mp_montgomery_reduce	code	the same instructions as multiplayer's 140435510, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D0FA0	libtommath	bn_mp_exptmod.c	mp_exptmod	code	the same instructions as multiplayer's 140435670, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1100	libtommath	bn_mp_prime_is_prime.c	mp_prime_is_prime	code	the same instructions as multiplayer's 1404357D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1220	libtommath	bn_mp_count_bits.c	mp_count_bits	code	the same instructions as multiplayer's 1404358F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1250	libtommath	bn_mp_unsigned_bin_size.c	mp_unsigned_bin_size	code	the same instructions as multiplayer's 140435920, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1280	libtommath	bn_mp_read_unsigned_bin.c	mp_read_unsigned_bin	code	the same instructions as multiplayer's 140435950, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1310	libtommath	bn_mp_to_unsigned_bin.c	mp_to_unsigned_bin	code	the same instructions as multiplayer's 1404359E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D13C0	libtommath	bn_mp_read_radix.c	mp_read_radix	code	the same instructions as multiplayer's 140435A90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D14F0	libtommath	bn_mp_toradix.c	mp_toradix	code	the same instructions as multiplayer's 140435BC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D15E0	libtommath	bn_mp_zero.c	mp_zero	code	the same instructions as multiplayer's 140435CB0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1610	libtommath	bn_mp_clamp.c	mp_clamp	code	the same instructions as multiplayer's 140435CE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1640	libtommath	bn_mp_mul_2d.c	mp_mul_2d	code	the same instructions as multiplayer's 140435D10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1740	libtommath	bn_mp_grow.c	mp_grow	code	the same instructions as multiplayer's 140435E10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D17E0	libtommath	bn_mp_cmp_mag.c	mp_cmp_mag	code	the same instructions as multiplayer's 140435EB0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1830	libtommath	bn_s_mp_add.c	s_mp_add	code	the same instructions as multiplayer's 140435F00, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1960	libtommath	bn_s_mp_sub.c	s_mp_sub	code	the same instructions as multiplayer's 140436030, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1A60	libtommath	bn_fast_s_mp_mul_digs.c	fast_s_mp_mul_digs	code	the same instructions as multiplayer's 140436130, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1BF0	libtommath	bn_s_mp_mul_digs.c	s_mp_mul_digs	code	the same instructions as multiplayer's 1404362C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D1D50	libtommath	bn_mp_karatsuba_mul.c	mp_karatsuba_mul	code	the same instructions as multiplayer's 140436420, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D2020	libtommath	bn_mp_toom_mul.c	mp_toom_mul	code	the same instructions as multiplayer's 1404366F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D27C0	libtommath	bn_fast_s_mp_sqr.c	fast_s_mp_sqr	code	the same instructions as multiplayer's 140436E90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D2A70	libtommath	bn_s_mp_sqr.c	s_mp_sqr	code	the same instructions as multiplayer's 140437140, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D2BE0	libtommath	bn_mp_karatsuba_sqr.c	mp_karatsuba_sqr	code	the same instructions as multiplayer's 1404372B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D2E20	libtommath	bn_mp_toom_sqr.c	mp_toom_sqr	code	the same instructions as multiplayer's 1404374F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D33D0	libtommath	bn_mp_exch.c	mp_exch	code	the same instructions as multiplayer's 140437AA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3400	libtommath	bn_mp_init_size.c	mp_init_size	code	the same instructions as multiplayer's 140437AD0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3500	libtommath	bn_mp_init_copy.c	mp_init_copy	code	the same instructions as multiplayer's 140437BD0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3530	libtommath	bn_mp_rshd.c	mp_rshd	code	the same instructions as multiplayer's 140437C00, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D35C0	libtommath	bn_mp_lshd.c	mp_lshd	code	the same instructions as multiplayer's 140437C90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3650	libtommath	bn_mp_div_2d.c	mp_div_2d	code	the same instructions as multiplayer's 140437D20, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D37C0	libtommath	bn_mp_div_d.c	mp_div_d	code	the same instructions as multiplayer's 140437E90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3940	libtommath	bn_mp_div_d.c	s_is_power_of_two	code	the same instructions as multiplayer's 140438010, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3970	libtommath	bn_mp_mod.c	mp_mod	code	the same instructions as multiplayer's 140438040, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3A20	libtommath	bn_fast_mp_invmod.c	fast_mp_invmod	code	the same instructions as multiplayer's 1404380F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D3CF0	libtommath	bn_mp_invmod_slow.c	mp_invmod_slow	code	the same instructions as multiplayer's 1404383C0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4140	libtommath	bn_mp_abs.c	mp_abs	code	the same instructions as multiplayer's 140438810, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4170	libtommath	bn_mp_init_multi.c	mp_init_multi	code	the same instructions as multiplayer's 140438840, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4200	libtommath	bn_mp_clear_multi.c	mp_clear_multi	code	the same instructions as multiplayer's 1404388D0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4240	libtommath	bn_mp_set.c	mp_set	code	the same instructions as multiplayer's 140438910, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4280	libtommath	bn_mp_mul_2.c	mp_mul_2	code	the same instructions as multiplayer's 140438950, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4350	libtommath	bn_fast_mp_montgomery_reduce.c	fast_mp_montgomery_reduce	code	the same instructions as multiplayer's 140438A20, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4690	libtommath	bn_mp_dr_is_modulus.c	mp_dr_is_modulus	code	the same instructions as multiplayer's 140438D60, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D46D0	libtommath	bn_mp_reduce_is_2k.c	mp_reduce_is_2k	code	the same instructions as multiplayer's 140438DA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4740	libtommath	bn_mp_reduce_is_2k_l.c	mp_reduce_is_2k_l	code	the same instructions as multiplayer's 140438E10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4870	libtommath	bn_mp_exptmod_fast.c	mp_exptmod_fast	code	the same instructions as multiplayer's 140438F40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D4E70	libtommath	bn_s_mp_exptmod.c	s_mp_exptmod	code	the same instructions as multiplayer's 140439540, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5400	libtommath	bn_mp_prime_is_divisible.c	mp_prime_is_divisible	code	the same instructions as multiplayer's 140439AD0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5480	libtommath	bn_mp_prime_miller_rabin.c	mp_prime_miller_rabin	code	the same instructions as multiplayer's 140439B50, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5640	libtommath	bn_reverse.c	bn_reverse	code	the same instructions as multiplayer's 140439D10, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5690	libtommath	bn_mp_mod_2d.c	mp_mod_2d	code	the same instructions as multiplayer's 140439D60, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5780	libtommath	bn_mp_div_3.c	mp_div_3	code	the same instructions as multiplayer's 140439E50, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5870	libtommath	bn_mp_dr_setup.c	mp_dr_setup	code	the same instructions as multiplayer's 140439F40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5880	libtommath	bn_mp_dr_reduce.c	mp_dr_reduce	code	the same instructions as multiplayer's 140439F50, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5990	libtommath	bn_mp_reduce_2k_setup.c	mp_reduce_2k_setup	code	the same instructions as multiplayer's 14043A060, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5A30	libtommath	bn_mp_reduce_2k.c	mp_reduce_2k	code	the same instructions as multiplayer's 14043A100, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5B20	libtommath	bn_mp_reduce_setup.c	mp_reduce_setup	code	the same instructions as multiplayer's 14043A1F0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5B60	libtommath	bn_mp_reduce.c	mp_reduce	code	the same instructions as multiplayer's 14043A230, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5CE0	libtommath	bn_mp_reduce_2k_setup_l.c	mp_reduce_2k_setup_l	code	the same instructions as multiplayer's 14043A3B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5D50	libtommath	bn_mp_reduce_2k_l.c	mp_reduce_2k_l	code	the same instructions as multiplayer's 14043A420, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5E40	libtommath	bn_s_mp_mul_high_digs.c	s_mp_mul_high_digs	code	the same instructions as multiplayer's 14043A510, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D5FC0	libtommath	bn_fast_s_mp_mul_high_digs.c	fast_s_mp_mul_high_digs	code	the same instructions as multiplayer's 14043A690, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403D7820	libHttpClient	Source/Logger/trace.cpp	FormatTrace	string	the only function here, and the only one in its source, with "[%04llX][%s][%02d:%02d:%02d.%03u][%s] %s"	0.8
+iw5sp_ship	1403D7F70	libHttpClient	Source/HTTP/httpcall_publics.cpp	CATCH_RETURN_WITH	string	the only function here, and the only one in its source, with "HCHttpCallCloseHandle [ID %llu]"	0.8
+iw5sp_ship	1403D81C0	libHttpClient	Source/HTTP/httpcall_publics.cpp	STDAPI_	string	the only function here, and the only one in its source, with "HCHttpCallDuplicateHandle [ID %llu]"	0.8
+iw5sp_ship	1403D93C0	libHttpClient	Source/HTTP/httpcall_response.cpp	HCHttpCallResponseSetHeaderWithLength	string	the only function here, and the only one in its source, with "HCHttpCallResponseSetResponseHeader [ID %llu]: Duplicated header %s=%s" and 1 more	0.85
+iw5sp_ship	1403DA820	libHttpClient	Source/HTTP/httpcall_request.cpp	HCHttpCallRequestSetUrl	string	the only function here, and the only one in its source, with "HCHttpCallRequestSetUrl [ID %llu]: method=%s url=%s"	0.8
+iw5sp_ship	1403DAB80	libHttpClient	Source/WebSocket/websocket_publics.cpp	CATCH_RETURN_WITH	string	the only function here, and the only one in its source, with "HCWebSocketCloseHandle [ID %llu]"	0.8
+iw5sp_ship	1403DC070	libHttpClient	Source/Global/global.cpp	http_singleton::CleanupAsyncProvider	string	the only function here, and the only one in its source, with "libHttpClient cleanup complete, returning to client"	0.8
+iw5sp_ship	1403DD4D0	libHttpClient	Source/Common/utils.cpp	StdBadAllocToResult	string	the only function here, and the only one in its source, with "[%d] std::bad_alloc reached api boundary: %s\n    %s:%u"	0.8
+iw5sp_ship	1403DD530	libHttpClient	Source/Common/utils.cpp	StdExceptionToResult	string	the only function here, and the only one in its source, with "[%d] std::exception reached api boundary: %s\n    %s:%u"	0.8
+iw5sp_ship	1403DD620	libHttpClient	Source/Common/utils.cpp	UnknownExceptionToResult	string	the only function here, and the only one in its source, with "[%d] unknown exception reached api boundary\n    %s:%u"	0.8
+iw5sp_ship	1403DDB70	libHttpClient	Source/Global/NetworkState.cpp	NetworkState::CleanupAsyncProvider	string	the only function here, and the only one in its source, with "NetworkState::CleanupAsyncProvider::Begin: HTTP active=%llu, WebSocket"	0.8
+iw5sp_ship	1403DE3A0	libHttpClient	Source/Global/NetworkState.cpp	NetworkState::ScheduleCleanup	string	the only function here, and the only one in its source, with "HC_PERFORM_ENV::Cleaning up, HTTP=%llu, WebSocket Connecting=%llu, Web"	0.8
+iw5sp_ship	1403DFA70	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::PerfomAsyncProvider	string	the only function here, and the only one in its source, with "HC_CALL::PerfomAsyncProvider [ID %llu] Fast fail %d" and 2 more	0.85
+iw5sp_ship	1403DFDA0	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::PerformSingleRequest	string	the only function here, and the only one in its source, with "HC_CALL::PerformSingleRequest [ID %llu] Iteration %d"	0.8
+iw5sp_ship	1403E0070	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::PerformSingleRequestComplete	string	the only function here, and the only one in its source, with "HC_CALL::PerformSingleRequestComplete [ID %llu] (hr=0x%08x)" and 1 more	0.85
+iw5sp_ship	1403E0570	libHttpClient	Source/HTTP/httpcall.cpp	HC_CALL::ShouldRetry	string	the only function here, and the only one in its source, with "HC_CALL::ShouldRetry [ID %llu] remainingTimeBeforeTimeout %lld ms" and 1 more	0.85
+iw5sp_ship	1403E3750	libHttpClient	Source/HTTP/Curl/CurlProvider.cpp	CurlProvider::CleanupAsyncProvider	string	the only function here, and the only one in its source, with "CurlMulti::CleanupAsync failed, continuing cleanup" and 1 more	0.85
+iw5sp_ship	1403E3CF0	libHttpClient	Source/HTTP/Curl/CurlProvider.cpp	CurlProvider::MultiCleanupComplete	string	the only function here, and the only one in its source, with "CurlProvider::MultiCleanupComplete, cleanupTasksRemaining=%llu"	0.8
+iw5sp_ship	1403E3D90	libHttpClient	Source/HTTP/Curl/CurlProvider.cpp	CurlProvider::PerformAsync	string	the only function here, and the only one in its source, with "CurlProvider::PerformAsync: HCCallHandle=%p, workPort=%p"	0.8
+iw5sp_ship	1403E4760	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::~WinHttpProvider	string	the only function here, and the only one in its source, with "WinHttpProvider::CloseAllConnections failed during shutdown"	0.8
+iw5sp_ship	1403E4CD0	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::CloseAllConnections	string	the only function here, and the only one in its source, with "WinHttpConnection::Close failed"	0.8
+iw5sp_ship	1403E55C0	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::GetHSession	string	the only function here, and the only one in its source, with "WinHttpProvider WinHttpOpen" and 1 more	0.85
+iw5sp_ship	1403E5F40	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	GetWinHttpWebSocketExportsHelper	string	the only function here, and the only one in its source, with "Winhttp.dll" and 6 more	0.85
+iw5sp_ship	1403E6370	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::NetworkConnectivityChangedCallback	string	the only function here, and the only one in its source, with "NetworkConnectivityChangedCallback, hint.networkInitialized=%d" and 1 more	0.85
+iw5sp_ship	1403E6640	libHttpClient	Source/HTTP/WinHttp/winhttp_provider.cpp	WinHttpProvider::SetGlobalProxyForHSession	string	the only function here, and the only one in its source, with "Internal_SetGlobalProxy [TID %ul] reseting proxy" and 2 more	0.85
+iw5sp_ship	1403E7330	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::Complete	string	the only function here, and the only one in its source, with "CurlEasyRequest::Complete: CURLCode=%ul" and 1 more	0.85
+iw5sp_ship	1403E7440	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::DebugCallback	string	the only function here, and the only one in its source, with "<unknown>" and 4 more	0.85
+iw5sp_ship	1403E83E0	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::ReadCallback	string	the only function here, and the only one in its source, with "CurlEasyRequest::ReadCallback: reading body data (%zu items of size %z" and 2 more	0.85
+iw5sp_ship	1403E8500	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::WriteDataCallback	string	the only function here, and the only one in its source, with "CurlEasyRequest::WriteDataCallback: received data (%zu bytes)" and 2 more	0.85
+iw5sp_ship	1403E8610	libHttpClient	Source/HTTP/Curl/CurlEasyRequest.cpp	CurlEasyRequest::WriteHeaderCallback	string	the only function here, and the only one in its source, with "CurlEasyRequest::WriteHeaderCallback: received header (%zu items of si"	0.8
+iw5sp_ship	1403E8B00	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::AddRequest	string	the only function here, and the only one in its source, with "XCurlMulti::AddRequest: curl_multi_add_handle failed with CURLCode=%u"	0.8
+iw5sp_ship	1403E8E70	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::FailAllRequests	string	the only function here, and the only one in its source, with "XCurlMulti::FailAllRequests: curl_multi_remove_handle failed with CURL"	0.8
+iw5sp_ship	1403E8FF0	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::Initialize	string	the only function here, and the only one in its source, with "XCurlMulti::Initialize: curl_multi_init failed"	0.8
+iw5sp_ship	1403E9180	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::Perform	string	the only function here, and the only one in its source, with "XCurlMulti::Perform: curl_multi_perform failed with CURLCode=%u" and 3 more	0.85
+iw5sp_ship	1403E93E0	libHttpClient	Source/HTTP/Curl/CurlMulti.cpp	CurlMulti::TaskQueueCallback	string	the only function here, and the only one in its source, with "XCurlMulti::Perform failed. Failing all active requests."	0.8
+iw5sp_ship	1403E9C50	libHttpClient	Source/Common/uri.cpp	Uri::ParseHost	string	the only function here, and the only one in its source, with "Missing host in URI." and 5 more	0.85
+iw5sp_ship	1403EA920	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::~WinHttpConnection	string	the only function here, and the only one in its source, with "WinHttpConnection destroyed in unexpected state (%lu)"	0.8
+iw5sp_ship	1403EADE0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpCallbackContext::~WinHttpCallbackContext	string	the only function here, and the only one in its source, with "~WinHttpCallbackContext"	0.8
+iw5sp_ship	1403EAED0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::Close	string	the only function here, and the only one in its source, with "WinHttpConnection::Close: ConnectionState=WebSocketConnected, Closing "	0.8
+iw5sp_ship	1403EBEE0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::SendRequest	string	the only function here, and the only one in its source, with "WinHttpConnection [%llu] SendRequest" and 2 more	0.85
+iw5sp_ship	1403EC180	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::StartWinHttpClose	string	the only function here, and the only one in its source, with "WinHttpConnection::StartWinHttpClose called while already closing, ign" and 2 more	0.85
+iw5sp_ship	1403EC8B0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::WebSocketReadAsync	string	the only function here, and the only one in its source, with "[WinHttp] websocket_read_message [ID %llu] [TID %ul] errorcode %d"	0.8
+iw5sp_ship	1403ED250	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::_multiple_segment_write_data	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] WinHttpWriteData errorcode %d"	0.8
+iw5sp_ship	1403ED7A0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_status_data_available	string	the only function here, and the only one in its source, with "WinHttpConnection [ID %llu] [TID %ul] WINHTTP_CALLBACK_STATUS_DATA_AVA" and 1 more	0.85
+iw5sp_ship	1403ED990	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_status_headers_available	string	the only function here, and the only one in its source, with "WinHttpConnection [ID %llu] [TID %ul] WINHTTP_CALLBACK_STATUS_HEADERS_" and 1 more	0.85
+iw5sp_ship	1403EDC30	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_status_request_error	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] WINHTTP_CALLBACK_STATUS_REQUEST_" and 3 more	0.85
+iw5sp_ship	1403EDF00	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::callback_websocket_status_headers_available	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] Websocket WINHTTP_CALLBACK_STATU" and 1 more	0.85
+iw5sp_ship	1403EEAC0	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	flatten_http_headers	string	the only function here, and the only one in its source, with "User-Agent:libHttpClient/1.0.0.0\r\n"	0.8
+iw5sp_ship	1403EF530	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::read_next_response_chunk	string	the only function here, and the only one in its source, with "HCHttpCallPerform [ID %llu] [TID %ul] WinHttpQueryDataAvailable errorc"	0.8
+iw5sp_ship	1403FDA40	libtomcrypt	src/hashes/md5.c	md5_init	code	the same instructions as multiplayer's 14044A030, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FDA70	libtomcrypt	src/hashes/md5.c	md5_process	code	the same instructions as multiplayer's 14044A060, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FDB50	libtomcrypt	src/hashes/md5.c	md5_done	code	the same instructions as multiplayer's 14044A140, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FDCA0	libtomcrypt	src/hashes/md5.c	md5_compress	code	the same instructions as multiplayer's 14044A290, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE680	libtomcrypt	src/prngs/yarrow.c	yarrow_start	code	the same instructions as multiplayer's 14044AC70, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE6E0	libtomcrypt	src/prngs/yarrow.c	yarrow_add_entropy	code	the same instructions as multiplayer's 14044ACD0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE7C0	libtomcrypt	src/prngs/yarrow.c	yarrow_ready	code	called at the same places as multiplayer's 14044ADB0 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1403FE850	libtomcrypt	src/prngs/yarrow.c	yarrow_read	code	the same instructions as multiplayer's 14044AE40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE8A0	libtomcrypt	src/prngs/yarrow.c	yarrow_done	code	the same instructions as multiplayer's 14044AE90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE8B0	libtomcrypt	src/prngs/yarrow.c	yarrow_export	code	the same instructions as multiplayer's 14044AEA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE900	libtomcrypt	src/prngs/yarrow.c	yarrow_import	code	the same instructions as multiplayer's 14044AEF0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE950	libtomcrypt	src/misc/crypt/crypt_find_prng.c	find_prng	code	the same instructions as multiplayer's 14042CA80, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FE9A0	libtomcrypt	src/misc/crypt/crypt_register_prng.c	register_prng	code	the same instructions as multiplayer's 14042CAD0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FEA70	libtomcrypt	src/pk/ecc/ecc_make_key.c	ecc_make_key	code	the same instructions as multiplayer's 14044AF40, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FEAF0	libtomcrypt	src/pk/ecc/ecc_make_key.c	ecc_make_key_ex	code	the same instructions as multiplayer's 14044AFC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FED60	libtomcrypt	src/pk/ecc/ecc_free.c	ecc_free	code	the same instructions as multiplayer's 14044B230, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FED90	libtomcrypt	src/pk/ecc/ecc_export.c	ecc_export	code	the same instructions as multiplayer's 14044B260, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FEF30	libtomcrypt	src/pk/ecc/ecc_import.c	ecc_import	code	the same instructions as multiplayer's 14044B400, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FEF40	libtomcrypt	src/pk/ecc/ecc_import.c	ecc_import_ex	code	the same instructions as multiplayer's 14044B410, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FF1E0	libtomcrypt	src/pk/ecc/ecc_import.c	is_point	code	the same instructions as multiplayer's 14044B6B0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FF410	libtomcrypt	src/pk/ecc/ecc_shared_secret.c	ecc_shared_secret	code	the same instructions as multiplayer's 14044B8E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FF5B0	libtomcrypt	src/misc/error_to_string.c	error_to_string	code	the same instructions as multiplayer's 14042CBA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FF5D0	libtomcrypt	src/modes/ctr/ctr_start.c	ctr_start	code	the same instructions as multiplayer's 14042C550, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FF760	libtomcrypt	src/modes/ctr/ctr_encrypt.c	ctr_encrypt	code	called at the same places as multiplayer's 14042C6E0 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1403FF8F0	libtomcrypt	src/modes/ctr/ctr_done.c	ctr_done	code	the same instructions as multiplayer's 14042C870, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FF930	libtomcrypt	src/misc/crypt/crypt_register_cipher.c	register_cipher	code	called at the same places as multiplayer's 14042C8B0 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1403FFA20	libtomcrypt	src/misc/crypt/crypt_cipher_is_valid.c	cipher_is_valid	code	the same instructions as multiplayer's 140432520, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1403FFA50	libtomcrypt	src/ciphers/aes/aes.c	aes_setup	code	called at the same places as multiplayer's 14042CBC0 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	140400560	libtomcrypt	src/ciphers/aes/aes.c	aes_ecb_encrypt	code	called at the same places as multiplayer's 14042D6D0 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	140400B00	libtomcrypt	src/ciphers/aes/aes.c	aes_ecb_decrypt	code	called at the same places as multiplayer's 14042DC70 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	1404010E0	libtomcrypt	src/ciphers/aes/aes.c	aes_keysize	code	the same instructions as multiplayer's 14042E250, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401120	libtomcrypt	src/ciphers/aes/aes.c	setup_mix	code	called at the same places as multiplayer's 14042E290 by functions of the same code (tools/match/parallel.py)	0.95
+iw5sp_ship	140401170	libtomcrypt	src/pk/ecc/ltc_ecc_is_valid_idx.c	ltc_ecc_is_valid_idx	code	the same instructions as multiplayer's 14044BA80, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1404011A0	libtomcrypt	src/pk/asn1/der/sequence/der_encode_sequence_multi.c	der_encode_sequence_multi	code	the same instructions as multiplayer's 14044BAB0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401350	libtomcrypt	src/pk/asn1/der/sequence/der_encode_sequence_ex.c	der_encode_sequence_ex	code	the same instructions as multiplayer's 14044BC60, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401840	libtomcrypt	src/pk/asn1/der/set/der_encode_set.c	der_encode_set	code	the same instructions as multiplayer's 14044C150, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401920	libtomcrypt	src/pk/asn1/der/set/der_encode_set.c	ltc_to_asn1	code	the same instructions as multiplayer's 14044C230, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1404019D0	libtomcrypt	src/pk/asn1/der/set/der_encode_set.c	qsort_helper	code	the same instructions as multiplayer's 14044C2E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401A10	libtomcrypt	src/pk/asn1/der/set/der_encode_setof.c	der_encode_setof	code	the same instructions as multiplayer's 14044C320, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401C40	libtomcrypt	src/pk/asn1/der/set/der_encode_setof.c	qsort_helper	code	the same instructions as multiplayer's 14044C550, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401CD0	libtomcrypt	src/pk/asn1/der/boolean/der_encode_boolean.c	der_encode_boolean	code	the same instructions as multiplayer's 14044C5E0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401D00	libtomcrypt	src/pk/asn1/der/integer/der_encode_integer.c	der_encode_integer	code	the same instructions as multiplayer's 14044C610, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140401F70	libtomcrypt	src/pk/asn1/der/short_integer/der_encode_short_integer.c	der_encode_short_integer	code	the same instructions as multiplayer's 14044C880, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140402060	libtomcrypt	src/pk/asn1/der/bit/der_encode_bit_string.c	der_encode_bit_string	code	the same instructions as multiplayer's 14044C970, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140402190	libtomcrypt	src/pk/asn1/der/octet/der_encode_octet_string.c	der_encode_octet_string	code	the same instructions as multiplayer's 14044CAA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140402290	libtomcrypt	src/pk/asn1/der/object_identifier/der_encode_object_identifier.c	der_encode_object_identifier	code	the same instructions as multiplayer's 14044CBA0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1404024B0	libtomcrypt	src/pk/asn1/der/ia5/der_encode_ia5_string.c	der_encode_ia5_string	code	the same instructions as multiplayer's 14044CDC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1404025C0	libtomcrypt	src/pk/asn1/der/printable_string/der_encode_printable_string.c	der_encode_printable_string	code	the same instructions as multiplayer's 14044CED0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	1404026D0	libtomcrypt	src/pk/asn1/der/utf8/der_encode_utf8_string.c	der_encode_utf8_string	code	the same instructions as multiplayer's 14044CFE0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140402900	libtomcrypt	src/pk/asn1/der/utctime/der_encode_utctime.c	der_encode_utctime	code	the same instructions as multiplayer's 14044D210, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140403D60	xbox-live-api	Source/Shared/internal_mem.cpp	_Post_writable_byte_size_	string	the only function here, and the only one in its source, with "Caught exception in MemAlloc hook!"	0.8
+iw5sp_ship	140403E20	xbox-live-api	Source/Shared/internal_mem.cpp	Free	string	the only function here, and the only one in its source, with "Caught exception in MemFree hook!"	0.8
+iw5sp_ship	140404640	xbox-live-api	Source/Shared/async_helpers.cpp	PeriodicTask::Run	string	the only function here, and the only one in its source, with " Failed unexpectedly with exception!"	0.8
+iw5sp_ship	140408B10	libHttpClient	Source/Global/mem.cpp	_Post_writable_byte_size_	string	the only function here, and the only one in its source, with "mem_alloc callback failed"	0.8
+iw5sp_ship	140408B50	libHttpClient	Source/Global/mem.cpp	http_memory::mem_free	string	the only function here, and the only one in its source, with "mem_free callback failed"	0.8
+iw5sp_ship	14040BA50	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::BinaryMessageFunc	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketBinaryMessageFunction"	0.8
+iw5sp_ship	14040BAF0	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::ConnectAsyncProvider	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketConnectFunction [ID %llu]"	0.8
+iw5sp_ship	14040BB40	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::Disconnect	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketDisconnectFunction [ID %llu]"	0.8
+iw5sp_ship	14040BBD0	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::MessageFunc	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketMessageFunction"	0.8
+iw5sp_ship	14040BC30	libHttpClient	Source/WebSocket/hcwebsocket.cpp	WebSocket::SendAsync	string	the only function here, and the only one in its source, with "Caught unhandled exception in HCWebSocketSendMessageFunction [ID %llu]"	0.8
+iw5sp_ship	14040C400	libHttpClient	Source/HTTP/WinHttp/winhttp_connection.cpp	WinHttpConnection::WebSocketReadComplete	string	the only function here, and the only one in its source, with "[WinHttp] Caught unhandled exception from client message handler"	0.8

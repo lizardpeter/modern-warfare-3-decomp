@@ -8,6 +8,7 @@
 - `matches` and above need a differential test: until tests/differential exists for that build's architecture,
   no row may claim them (docs/verification.md);
 - records/names.tsv rows carry a method, evidence and confidence (AGENTS.md, Identifications);
+- records/library.tsv rows carry the same, name a file in external/, and no address has two names;
 - records/bugs.tsv ids are unique and use the ledger's kinds and priorities.
 """
 import sys
@@ -41,6 +42,19 @@ def main():
     for i, r in enumerate(read_tsv(ROOT / "records" / "names.tsv"), 2):
         if not (r["method"] and r["evidence"] and r["confidence"]):
             errors.append(f"records/names.tsv:{i}: identification without method, evidence and confidence")
+    identified, libraries = {(r["build"], r["va"]) for r in read_tsv(ROOT / "records" / "names.tsv")}, set()
+    sys.path.insert(0, str(ROOT / "tools" / "external"))
+    from libraries import LIBRARIES
+    folder = {lib["name"]: ROOT / "external" / lib["dir"] for lib in LIBRARIES}
+    for i, r in enumerate(read_tsv(ROOT / "records" / "library.tsv"), 2):
+        key = (r["build"], r["va"])
+        if not (r["name"] and r["method"] and r["evidence"] and r["confidence"]):
+            errors.append(f"records/library.tsv:{i}: identification without name, method, evidence and confidence")
+        if r["library"] not in folder or not (folder[r["library"]] / r["file"]).is_file():
+            errors.append(f"records/library.tsv:{i}: external/ has no {r['library']} {r['file']}")
+        if key in identified or key in libraries:
+            errors.append(f"records/library.tsv:{i}: {r['va']} is identified twice")
+        libraries.add(key)
     seen = set()
     for i, r in enumerate(read_tsv(ROOT / "records" / "bugs.tsv"), 2):
         if r["id"] in seen:
