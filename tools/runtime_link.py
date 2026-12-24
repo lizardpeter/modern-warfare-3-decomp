@@ -35,9 +35,6 @@ class CallHook:
 CALL_HOOKS = [
     # P0014: WinMain's only call to Com_Init, before readStats and the frame loop
     CallHook(0x33BD9E, 0x26CC20, "?Com_Init@@YAXPEAD@Z", "Enhanced_ComInit", "enhanced/qcommon/com_init_hook.cpp"),
-    # P0042: Com_Frame's call to the frame itself, which with Vulkan waits first and reads its input after
-    CallHook(0x26C252, 0x26C2D0, "?Com_Frame_Try_Block_Function@@YAXXZ", "Enhanced_ComFrame",
-             "enhanced/qcommon/com_frame_hook.cpp"),
     # P0025: SCR_UpdateFrame's call to UI_RefreshFullscreen in its inlined CL_DrawScreen, where the reference draws
     # Con_DrawConsole next
     CallHook(0xD489A, 0x2FC8A0, "?UI_RefreshFullscreen@@YAXH@Z", "Enhanced_UI_RefreshFullscreen",
@@ -56,6 +53,9 @@ CALL_HOOKS = [
     # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
     CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
              "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
+    # P0042: Com_Frame's call to the frame itself, which with Vulkan waits first and reads its input after
+    CallHook(0x26C252, 0x26C2D0, "?Com_Frame_Try_Block_Function@@YAXXZ", "Enhanced_ComFrame",
+             "enhanced/qcommon/com_frame_hook.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 
