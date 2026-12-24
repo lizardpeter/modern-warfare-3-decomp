@@ -183,7 +183,6 @@ struct GfxVkContext
 	VkPhysicalDeviceProperties properties;
 	VkPhysicalDeviceMemoryProperties memory;
 	VkPhysicalDeviceFeatures enabled;
-	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
 	// what a shader may ask of 32-bit floats: infinities and NaN kept (shaderSignedZeroInfNanPreserveFloat32),
 	// denormals flushed to zero (shaderDenormFlushToZeroFloat32)

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "r_latency.h"
 #include "vk_platform.h"
 #include "window.h"
 #include "gfx_d3d/r_buffers.h"
@@ -211,6 +212,7 @@ extern "C" void Vk_R_BeginRegistration(vidConfig_t *vidConfigOut)
 {
 	Swap_Init();
 	R_RegisterDvars();
+	Vk_RegisterLatencyDvars();
 	R_RegisterCmds();
 
 	memset(data_144431D80, 0, sizeof(data_144431D80));
@@ -289,6 +291,7 @@ extern "C" void Vk_R_Shutdown(int destroyWindow)
 		if (dx.device)
 		{
 			VkRenderer_WaitIdle();
+			Vk_ShutdownLatency();
 			VkDraw_Shutdown();
 			VkRenderer_Stop();
 			dx.device = nullptr;
@@ -332,6 +335,7 @@ extern "C" void Vk_sub_1401E04D0()
 // For sub_1401DF650, into which the compiler put sub_1401E04D0.
 extern "C" void Vk_sub_1401DF650()
 {
+	Vk_LatencyHandsOver();
 	for (;;)
 	{
 		sub_1401E04D0();
@@ -342,6 +346,7 @@ extern "C" void Vk_sub_1401DF650()
 	_InterlockedIncrement((volatile long *)&g_frontEndSwapFrame);
 	if (data_144440B80)
 		((GfxBackEndData *)data_144440B80)->endSwapFrame = g_frontEndSwapFrame;
+	Vk_LatencyHandedOver(g_frontEndSwapFrame);
 }
 
 // For sub_1401B00F0.

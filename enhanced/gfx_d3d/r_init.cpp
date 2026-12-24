@@ -15,10 +15,14 @@
 // - everything the original waits for still holds: the GPU at most a frame behind, the render thread's pacing, and
 //   Com_Frame's millisecond wait, so a frame still lasts until the game's millisecond clock moves (at most 1000 fps).
 // Everything else is the original's.
+//
+// With Vulkan the frame does its waiting at its start instead (P0042, enhanced/gfx_vk/engine/r_latency.cpp), before it reads
+// any input, with the same cap: R_SyncGpu, which the engine calls after the keys are read, then has nothing to wait for.
 #include <windows.h>
 
 #include <stdlib.h>
 
+#include "enhanced/frame_latency.h"
 #include "gfx_d3d/r_init.h"
 #include "qcommon/common.h"
 #include "qcommon/dvar.h"
@@ -43,7 +47,7 @@ static unsigned long long R_TscDeadline()
 
 // The frame rate Com_Frame caps at (Store 14026C2D0): the demo recorder's while it records, com_maxfps otherwise, and
 // a slowed timescale's (Com_AdjustMaxFPS, inlined there). 0: uncapped.
-static int R_MaxFps()
+int R_MaxFps()
 {
 	int maxFps = mjpeg_is_encoding() ? CL_Demo_GetMaxFps() : com_maxfps->current.integer;
 	if (com_timescaleValue < 0.1)
@@ -59,7 +63,8 @@ static int R_MaxFps()
 
 // Sleeps about `ticks`: on the timer for all but the last half millisecond, which the caller spins through. Without
 // the timer (before Windows 10 1803), Sleep(1) while more than a millisecond and a half is left.
-static void R_SleepTicks(long long ticks)
+// R_StartFrameTimer first.
+void R_SleepTicks(long long ticks)
 {
 	long long spin = s_qpcFrequency / 2000;
 	if (ticks <= spin)
@@ -84,6 +89,16 @@ static void R_SleepTicks(long long ticks)
 		__builtin_ia32_pause();
 }
 
+static void R_StartFrameTimer()
+{
+	if (s_qpcFrequency)
+		return;
+	LARGE_INTEGER frequency;
+	QueryPerformanceFrequency(&frequency);
+	s_qpcFrequency = frequency.QuadPart;
+	s_frameTimer = CreateWaitableTimerExW(0, 0, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+}
+
 static long long s_deadline;  // this frame's start on the counter, for R_FinishCoarseWait
 
 static bool R_MillisecondWaitDone()
@@ -101,18 +116,49 @@ static int R_FinishCoarseWait()
 	return s_deadline - R_Qpc() <= twoMs;
 }
 
+// The cadence: this frame starts at s_frameStart, or now when there is none yet; and not before g_waitRendererTime.
+void R_WaitForFrameCap()
+{
+	R_StartFrameTimer();
+	int maxFps = R_MaxFps();
+	long long period = maxFps > 0 ? s_qpcFrequency / maxFps : 0;
+	s_deadline = period ? s_frameStart : 0;
+	R_ProcessWorkerCmdsWithTimeout(R_FinishCoarseWait, 1);
+	for (;;)
+	{
+		long long qpc = R_Qpc();
+		bool cadenceDone = qpc >= s_deadline;
+		if (cadenceDone && R_MillisecondWaitDone())
+		{
+			// the next frame one period after this one was due, unless this one is more than a period late
+			s_frameStart = period ? (qpc - s_deadline < period ? s_deadline + period : qpc + period) : 0;
+			return;
+		}
+		// only the millisecond clock left: a quarter of a millisecond at a time
+		R_SleepTicks(cadenceDone ? s_qpcFrequency * 3 / 4000 : s_deadline - qpc);
+	}
+}
+
+bool r_frameSynced;
+
 // Store 1401E0220
 void R_SyncGpu(WorkCallback workCallback)
 {
+	if (r_frameSynced)
+	{
+		// the frame waited at its start (P0042); the sound the original updates while it waits here is due all the same
+		r_frameSynced = false;
+		g_maxFpsWaitTime = 0;
+		if (g_sceneUpdateSound)
+		{
+			g_sceneUpdateSound = 0;
+			CL_UpdateSound();
+		}
+		return;
+	}
 	if (!R_CheckLostDevice())
 		return;
-	if (!s_qpcFrequency)
-	{
-		LARGE_INTEGER frequency;
-		QueryPerformanceFrequency(&frequency);
-		s_qpcFrequency = frequency.QuadPart;
-		s_frameTimer = CreateWaitableTimerExW(0, 0, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-	}
+	R_StartFrameTimer();
 	int beginTime = (int)Sys_Milliseconds();
 	if (g_sceneUpdateSound)
 	{
@@ -163,25 +209,7 @@ void R_SyncGpu(WorkCallback workCallback)
 				break;
 		}
 	}
-
-	// The cadence: this frame starts at s_frameStart, or now when there is none yet.
-	int maxFps = R_MaxFps();
-	long long period = maxFps > 0 ? s_qpcFrequency / maxFps : 0;
-	s_deadline = period ? s_frameStart : 0;
-	R_ProcessWorkerCmdsWithTimeout(R_FinishCoarseWait, 1);
-	for (;;)
-	{
-		long long qpc = R_Qpc();
-		bool cadenceDone = qpc >= s_deadline;
-		if (cadenceDone && R_MillisecondWaitDone())
-		{
-			// the next frame one period after this one was due, unless this one is more than a period late
-			s_frameStart = period ? (qpc - s_deadline < period ? s_deadline + period : qpc + period) : 0;
-			return;
-		}
-		// only the millisecond clock left: a quarter of a millisecond at a time
-		R_SleepTicks(cadenceDone ? s_qpcFrequency * 3 / 4000 : s_deadline - qpc);
-	}
+	R_WaitForFrameCap();
 }
 
 // ---- display modes (P0031; B0024, B0025)

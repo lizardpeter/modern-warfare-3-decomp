@@ -1072,3 +1072,4 @@ iw5mp_ship	1402013D0	function	R_BeginView		gfx_d3d/r_state_utils.cpp	semantic	(s
 iw5mp_ship	140201200	function	R_SetViewportStruct		gfx_d3d/r_state_utils.cpp	semantic	(source, viewport): the reference's R_SetViewportStruct	0.95
 iw5mp_ship	14442F0A0	data	developer		gfx_d3d/r_dvars.cpp	semantic	registered with the name "developer" (1401D91DE)	0.9
 iw5mp_ship	14021C6D0	function	sub_14021C6D0		gfx_d3d/r_video_convert.cpp	semantic	(): frees the planes and releases the seven device objects sub_14021C3D0 makes; called by 140217ED0 when the capture ends	0.9
+iw5mp_ship	144B91410	data	data_144B91410		qcommon/threads.cpp	semantic	backendEvent[1] by the reference: the manual-reset event Sys_WakeRenderer (140289CE0) and Sys_RenderCompleted (140289330) set, which R_ProcessWorkerCmdsWithTimeout (14020AD60) resets (1402893A0) before it asks its test again and then waits for in steps of 1 ms (140289B60)	0.85
