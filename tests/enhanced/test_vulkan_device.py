@@ -73,9 +73,10 @@ def well(module, name):
     return type("M", (), {"CASES": [{**case, "inputs": [{**i, "setup": on_a_good_device(i["setup"])} for i in case["inputs"]]}]})
 
 
-def same(ctx, module, *names, **options):
+def same(ctx, module, *names, extra=None, **options):
+    """extra: more fakes, beside the objects'."""
     for name in names:
-        compare(ctx, well(module, name), name, extra=objects, **options)
+        compare(ctx, well(module, name), name, extra=lambda layer: {**objects(layer), **(extra or {})}, **options)
 
 
 @with_addresses
@@ -122,7 +123,8 @@ def check_vulkan_view_and_swap(ctx):
 
 @with_addresses
 def check_vulkan_start_and_end(ctx):
-    same(ctx, device, "R_BeginRegistration", drop=("dev.TestCooperativeLevel",))
+    same(ctx, device, "R_BeginRegistration", drop=("dev.TestCooperativeLevel", "latency settings"),
+         extra={"Vk_RegisterLatencyDvars": lambda mu: D.log_line(mu, "latency settings")})  # P0042
 
     def released(index, want, got, logs, layer):
         # Vulkan's windows have no swap chain to release: the first call, and the pointer

@@ -61,6 +61,9 @@ CALL_HOOKS = [
              "enhanced/gfx_vk/engine/load_hooks.cpp"),
     # P0041: CL_SetCGameTime's first snapshot, which ends the loading screen
     CallHook(0xC71AB, 0xC61F0, "?CL_FirstSnapshot@@YAXH@Z", "Enhanced_FirstSnapshot", "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    # P0042: Com_Frame's call to the frame itself, which with Vulkan waits first and reads its input after
+    CallHook(0x26C252, 0x26C2D0, "?Com_Frame_Try_Block_Function@@YAXXZ", "Enhanced_ComFrame",
+             "enhanced/qcommon/com_frame_hook.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

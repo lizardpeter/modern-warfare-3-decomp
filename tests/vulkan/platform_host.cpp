@@ -18,9 +18,13 @@ void *GfxVkPlatform_OpenLoader()
 	return dlopen("libvulkan.so.1", RTLD_NOW);
 }
 
+// A test's stand-in driver: given the loader's vkGetInstanceProcAddr, the one the renderer gets. Null: the loader's own.
+PFN_vkGetInstanceProcAddr (*hostStandIn)(PFN_vkGetInstanceProcAddr real);
+
 void *GfxVkPlatform_Symbol(void *library, const char *name)
 {
-	return dlsym(library, name);
+	void *symbol = dlsym(library, name);
+	return hostStandIn && !strcmp(name, "vkGetInstanceProcAddr") ? (void *)hostStandIn((PFN_vkGetInstanceProcAddr)symbol) : symbol;
 }
 
 void GfxVkPlatform_Log(const char *text)
