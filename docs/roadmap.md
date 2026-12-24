@@ -104,7 +104,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
     hand-off wait (the CPU half of Reflex) would remove it when uncapped and render-bound. That needs the wait timed
     in `R_IssueRenderCommandsBegin` first: measure on a real PC before building it.
 - **Late latch** of the view rotation on the render thread (BO3 P0021): not started.
-- **NVIDIA Reflex**: planned in all three, built in none.
+- **NVIDIA Reflex, AMD Anti-Lag 2 and a built-in mode**: done for the Vulkan renderer (P0042, docs/vulkan.md "Low latency"), with every
+  wait of the frame ahead of its input.
 - (BO2 P0011, the D3D11 fallback without NVAPI, has no D3D9 counterpart.)
 
 ## Online and platform
