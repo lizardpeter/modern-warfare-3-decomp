@@ -151,6 +151,13 @@ rates (often the monitor's own) were missing from the resolution and refresh-rat
 below 640x480 take no room, and if more than 256 are left the monitor's own size is kept first, then the highest
 rates. There's no cap at 240 Hz: any rate the driver lists is offered.
 
+**P0041, no stutter from new materials (Vulkan).** With `+set r_vulkan 1`, the renderer prepares everything a map's
+materials can be drawn with while the map loads, on threads that give way to the game's, instead of the moment you first
+see them. It also remembers what you were shown in earlier matches (`players2\vulkan\`) and prepares that first, and keeps
+the graphics driver's own cache there. If the preparation isn't done when the match could start, the loading screen stays
+for it, at most `r_vkPipelineWait` milliseconds (5000; 0 never waits; `seta` saves it). `r_vkPipelineThreads` (0: half of
+your processor's threads, at most 8) takes effect the next time the game starts. The folder can be deleted at any time.
+
 **P0032, a microsecond clock and fractional render time.** The game counted time in whole milliseconds, so at 333
 fps a frame lasts 3 ms one time and 2 or 4 the next while the screen shows it for 3.003 ms: other players and the
 world moved in uneven steps, the judder that grows with the frame rate. `Sys_Milliseconds` now reads the performance

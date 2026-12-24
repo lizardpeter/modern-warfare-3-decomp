@@ -43,7 +43,7 @@ docs/vulkan.md there for each design choice): plain Vulkan 1.3 called through it
 loader (`vulkan-1.dll`, which the GPU driver installs) opened by name at start-up, no SDK and no import library.
 Instance and device, a block memory allocator, frames with fences, a per-frame upload ring, retire lists, the swap
 chain (immediate present with V-Sync off, then mailbox, then FIFO), shaders with per-stage descriptor set layouts,
-state objects, a pipeline cache keyed by what is in force, and `GfxDevice`, the device the rebuilt back end will draw
+state objects, a table of pipelines found by what is in force and made on threads of their own ("Pipelines" below), and `GfxDevice`, the device the rebuilt back end will draw
 with. It is built into the enhanced DLL (its malloc, realloc, free, LoadLibraryA, GetProcAddress and
 OutputDebugStringA resolve through the Store exe's own imports); nothing in the game calls it yet.
 
@@ -164,9 +164,83 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    Not done or not known yet:
 
    - It hasn't run on a graphics card or on Windows. Speed isn't measured: a software driver says nothing about it.
-   - The shader warm-up at map load draws with whatever state is in force, so most pipelines are still made when a
-     material is first seen, which can stutter. A recorded list of pipelines, and a cache on disk, are to replace it.
    - Multisampling, ambient occlusion, the high resolution screenshot and the video capture have only run in tests; a
      player's own view with a weapon, and effects, haven't been compared.
+   **Pipelines** are made ahead of the draws (P0041): the section below.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
    flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).
+
+## Pipelines
+
+Direct3D's driver compiles what a draw needs when it first sees it; so does Vulkan's when a pipeline is made, but there the
+renderer decides when. `vk_pipeline.cpp` has the table, the queue and the threads; `engine/vk_pipelines.cpp` knows what will
+be drawn with; `engine/load_hooks.cpp` is where the game's loading tells it.
+
+**What a pipeline is made of.** The two shaders, the vertex layout, blending and the colour mask, fill or wireframe, the
+targets' formats and samples, points, lines or triangles, and the pixel variant (alpha test, sRGB in the shader, which
+samplers have a depth texture). The depth and stencil state, culling and the depth bias are set between draws instead (dynamic
+states every Vulkan 1.3 driver has; `GfxDevice::FlushStates` gives only what changed): the 231 pipelines a short match on
+Seatown made before are 190 this way, and the bias settings and the shadow maps' own bias can't make new ones.
+
+**What will be drawn with** comes from three places, made in this order:
+
+1. *The list of earlier runs*, `players2\vulkan\pipelines.bin`: every pipeline a draw used, said by content
+   (`VkPipelineRecord`): the programs by the 128-bit hash `VkShader_Create` keeps them under, the layout, formats and states as
+   Vulkan's numbers. When a program is made, the pipelines that name it and whose other program is there are queued. One for
+   another number of samples than the back buffer's stays in the list and isn't made.
+2. *The materials loaded.* `VkPipelines_QueueMaterial` takes the way a draw takes, from a material's technique set (the one the
+   detail settings remap it to), its state words and its passes. What the material doesn't say itself:
+
+   | Technique type | Render target | Vertex types |
+   | --- | --- | --- |
+   | 0 depth prepass, 5-51 | the scene | `wc/` materials: the world (2, or 2 + the set's format with flag 0x20); `mc/`: models (1); others: 0, 1 and 14 for effects, 1 and 2 when lit |
+   | 1 float Z | `R_RENDERTARGET_FLOAT_Z` | as above, and instanced models (15) |
+   | 2 shadow map | the shadow map (no colour) | the same |
+   | 4 unlit: 2D and full screen effects | the frame buffer, and a post effect target (one sample); `build_floatz...`: float Z; `ssao_...`: ambient occlusion's | 0 |
+   | 25-40 lit, instanced | the scene | 15 |
+
+   The code images 6 and 7 (the sun's and the spot lights' shadow maps) are depth textures, the others aren't. Not made: the
+   developers' views (45-50, 52, 53) and 3, coloured shadow maps.
+3. *The rare part of the same*, last: directional fog, omnidirectional and dynamic lights, thermal sights.
+
+No list comes with the build: the materials cover what one would hold. Of the 190 pipelines of the first Seatown match
+measured, 189 follow from the zones' own data by the rules as first written, and the other one gave the float Z rule for
+type 4.
+
+**When.** `Material_OverrideTechniqueSets` (1401E7D60) remaps the technique sets after zones were loaded; its two calls are
+hooked, and when it had something to do every material there is goes through 2 and 3 (in passes shared by thousands of
+materials, so a few milliseconds). The loading screen ends in `CL_FirstSnapshot` (1400C61F0), which makes the client active;
+`CL_SetCGameTime`'s call of it is hooked too. The original already lets snapshots that aren't active go by there and asks again
+at the next one, so the hook does the same while pipelines of 1 and 2 are still to be made, for at most `r_vkPipelineWait`
+milliseconds. Frames, network and sound go on meanwhile. Demos aren't held.
+
+**The threads** (`r_vkPipelineThreads`; by default half as many as the processor has, 1 to 8) run at the lowest priority but
+idle; at the game's while the loading screen waits for nothing else; and in a match only the first one goes on with what is
+left. A pipeline has one state (queued, being made, ready, failed) under one lock which nobody holds while making one, so it is
+made once. A draw finds a ready one without a lock. One that is queued the draw makes itself, at once; one being made it waits
+for, and raises that thread's priority until it is done.
+
+**The game's own warm-up** (1401BC4A0, a triangle with each pass while only 2D is drawn) does nothing with Vulkan: it would
+make pipelines for whatever state is in force.
+
+**The driver's cache** (`VkPipelineCache`) is in `players2\vulkan\driver_<vendor>_<device>.bin`, given back only when it is whole
+(a checksum of ours), of the same driver version and with Vulkan's own header for this GPU: a driver checks the header itself, and
+trusts the rest.
+
+**The files** are written by the first of the threads, at most every 10 seconds when something changed, and at the end: to a
+temporary file that then replaces the old one. The list holds at most 8,192 pipelines (264 bytes each: the record, the run of
+the game it was last drawn in, a check), the ones not drawn for longest making room; a damaged or cut off file loses only the
+entries it lost, and what an entry says is checked against what the GPU can do before a driver sees it. Both files may be
+deleted at any time.
+
+**In the log** (`OutputDebugString`): one line when materials were looked through, one when the loading screen ends (shaders
+converted, pipelines made ahead and left, how long it waited, made by draws so far), and one for each draw that had to make or
+wait for a pipeline: how long, and the material, technique, vertex type and target, which is all that is needed to add a rule.
+
+**For other parts of the renderer:** a draw that doesn't go through the engine's materials makes its pipeline when first drawn
+(the gamma ramp's and other drawn copies at start-up). A new render target for materials, another format for one, or another
+code image with a depth format needs its row in the table above (`TargetsOf`, `QueuePass`). Shaders, layouts and blend states
+must live until `VkPipelines_Stop`, which `VkDraw_Shutdown` calls first.
+
+**Shader conversion** stays on the loading thread: SPIR-V for all 2,644 programs of the start-up zones, common and Seatown took
+MEASURED.

@@ -526,7 +526,7 @@ static bool Finish(GfxVkPipeline *entry, bool added)
 		{
 			if (!hurried && maker < s_threadCount)
 				GfxVkPlatform_HurryThread(&s_threads[maker], hurried = true);
-			GfxVkPlatform_Wait(&s_made, 100);
+			GfxVkPlatform_Wait(&s_made, 1000);
 		}
 		if (hurried)
 			GfxVkPlatform_HurryThread(&s_threads[maker], false);

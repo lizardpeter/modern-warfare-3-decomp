@@ -422,7 +422,7 @@ static void TestDamagedLists(const std::vector<u8> &good)
 	expect(std::vector<u8>(good.begin(), good.begin() + 10), 0, "cut off in its header");
 	expect({}, 0, "empty");
 	list = good;
-	list[HEADER + 2 * ENTRY + 50] ^= 4;
+	list[HEADER + 2 * ENTRY + 60] ^= 1;  // still a pipeline: red is written or isn't
 	expect(list, all - 1, "a damaged entry");
 	list = good;
 	list[0] = 'X';
@@ -495,25 +495,42 @@ static std::string CacheName()
 	return name;
 }
 
+enum { HEADER_ONLY = 32, ADDED = 1001 };
 static PFN_vkCreatePipelineCache s_createCache;
 static size_t s_cacheGiven;
 static VKAPI_ATTR VkResult VKAPI_CALL CreateCache(VkDevice device, const VkPipelineCacheCreateInfo *info,
 	const VkAllocationCallbacks *allocator, VkPipelineCache *cache)
 {
 	s_cacheGiven = info->initialDataSize;
-	return s_createCache(device, info, allocator, cache);
+	VkPipelineCacheCreateInfo own = *info;
+	own.initialDataSize = own.initialDataSize ? HEADER_ONLY : 0;
+	return s_createCache(device, &own, allocator, cache);
+}
+
+// Mesa's software driver has nothing to put into its cache but the header; this one adds something.
+static PFN_vkGetPipelineCacheData s_getCache;
+static VKAPI_ATTR VkResult VKAPI_CALL GetCache(VkDevice device, VkPipelineCache cache, size_t *size, void *data)
+{
+	size_t header = HEADER_ONLY;
+	const VkResult result = s_getCache(device, cache, &header, data);
+	if (data)
+		memset((u8 *)data + HEADER_ONLY, 0x5A, ADDED);
+	*size = HEADER_ONLY + ADDED;
+	return result < 0 ? result : VK_SUCCESS;
 }
 
 static void TestDriverCache()
 {
 	if (!Start())
 		return;
+	s_getCache = vk.GetPipelineCacheData;
+	vk.GetPipelineCacheData = GetCache;
 	LoadPrograms(4);
 	DrawEveryWay();
 	const std::string name = CacheName();
 	Stop();
 	const std::vector<u8> good = ReadAll(name.c_str());
-	CHECK(good.size() >= 40 + 32, "the driver's cache has %zu bytes", good.size());
+	CHECK(good.size() == 40 + HEADER_ONLY + ADDED, "the driver's cache has %zu bytes", good.size());
 	const auto given = [&](const std::vector<u8> &file) {
 		WriteAll(name.c_str(), file);
 		if (!StartVulkan())
@@ -552,7 +569,7 @@ static void TestDriverCache()
 static void TestQueue()
 {
 	unlink((s_folder + "/pipelines.bin").c_str());
-	enum { COUNT = 24, SLOW = 30 };
+	enum { COUNT = 24, SLOW = 30 };  // milliseconds
 	if (!Start())
 		return;
 	LoadPrograms(COUNT);
@@ -692,6 +709,13 @@ static void TestThreads()
 		pthread_join(thread, nullptr);
 	CHECK(WaitUntilMade(), "they are never made");
 	const u32 count = GfxVkPipelines_Count();
+	static std::vector<GfxVkPipelineKey> keys;
+	keys.clear();
+	GfxVkPipelines_Visit([](const GfxVkPipeline *pipeline, void *) { keys.push_back(pipeline->key); }, nullptr);
+	for (size_t i = 0; i < keys.size(); i++)
+		for (size_t k = 0; k < i; k++)
+			CHECK(memcmp(&keys[i], &keys[k], sizeof(keys[i])), "the same pipeline twice");
+	CHECK(keys.size() == count, "%zu in the table of %u", keys.size(), count);
 	CHECK(s_created == count, "%u made for %u different ones (%u at first)", s_created.load(), count, before);
 	ExpectNoError("draws while others ask");
 	Stop();
@@ -767,6 +791,7 @@ static void TestMaterials(u32 samples)
 		remapped[1].techniques[type] = &layered[type];
 		remapped[2].techniques[type] = &techniques[1][type];
 	}
+	remapped[0].techniques[10] = &techniques[0][2];  // one technique may serve several types, on different targets
 	remapped[1].worldVertFormat = 3;
 	for (u32 i = 0; i < 3; i++)
 		sets[i].remappedTechniqueSet = &remapped[i];
@@ -795,7 +820,7 @@ static void TestMaterials(u32 samples)
 			{
 				const u32 were = gfxVkPipelineStats.byDraws;
 				VkState_SetTexture(2, (IDirect3DBaseTexture9 *)(draw.type == 13 ? &s_depth[2] : &s_plain));
-				DrawWith(&s_programs.vs, &pixels[draw.type], VkLayoutOf(declaration.routing.decl[draw.vertexType]), draw.target,
+				DrawWith(&s_programs.vs, &pixels[draw.type == 10 ? 2 : draw.type], VkLayoutOf(declaration.routing.decl[draw.vertexType]), draw.target,
 					states[k][0], states[k][1]);
 				CHECK(gfxVkPipelineStats.byDraws == were, "%s, state %u, technique %u, vertices %u, target %u wasn't made ahead",
 					cases[c].name, k, draw.type, draw.vertexType, draw.target);
@@ -803,6 +828,10 @@ static void TestMaterials(u32 samples)
 	VkState_SetTexture(2, nullptr);
 	ExpectNoError("materials");
 	const u32 drawn = gfxVkPipelineStats.drawn;
+	// another zone, whose techniques lie where this one's did
+	techniques[0][51].passArray[0].pixelShader = &pixels[53];
+	VkPipelines_ZoneLoaded();
+	CHECK(GfxVkPipelines_Count() > made, "nothing new for another zone's materials");
 	Stop();
 	s_materials.clear();
 	printf("materials, %u sample(s): %u pipelines made for %u drawn with\n", samples, made, drawn);
