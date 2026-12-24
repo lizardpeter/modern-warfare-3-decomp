@@ -246,8 +246,8 @@ number.
 
   | | Mouse read to submission | to the end on the GPU | Frame |
   | --- | --- | --- | --- |
-  | In the match, before | 830 | 1589 | 814 |
-  | mode 0 | 690 | 1365 | 687 |
+  | In the match, before | 825 | 1582 | 810 |
+  | mode 0 | 736 | 1467 | 733 |
   | mode 1 | 334 | 1004 | 690 |
   | In the menus, before | 99 | 204 | 110 |
   | mode 0 | 109 | 227 | 123 |
