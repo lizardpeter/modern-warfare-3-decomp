@@ -151,6 +151,7 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    | `vk_resources_engine.cpp` | Textures and buffers: loading from any thread in batches of its own, rewriting between draws, dynamic buffers |
    | `vk_draw.cpp` | What is in force brought together at each draw; shaders (one per program, kept across maps) and vertex layouts |
    | `vk_frame.cpp`, `vk_copies.cpp`, `vk_queries.cpp` | The frame, the window, targets, clears, copies and resolves, read back, queries |
+   | `vk_latch.cpp` | The late latch (below) |
    | `window.cpp` | Full screen: the monitor's mode, and what happens on switching to another window |
    | `r_*.cpp`, `rb_*.cpp`, `vk_state.cpp`, `vk_shade.cpp`, `vk_surfaces.cpp`, `vk_material.cpp` | The replacements themselves |
 
@@ -252,9 +253,9 @@ the angles the frame's own mouse movement gave, which is also what the latch has
 
 ### How it is checked
 
-- `tests/vulkan/engine/test_latch.cpp`, on a real driver under the validation layers: 24 scenes of 180 objects drawn through converted shaders
+- `tests/vulkan/engine/test_latch.cpp`, on a real driver under the validation layers: 24 scenes of some 200 draws, made through converted shaders
   that use the matrices in each of the ways above. Latched, by the CPU and by the GPU, in one submission and in several, each is the scene
-  drawn with the camera really turned (at most 4 pixels of 65,536 differ by more than a step, on edges), and without a movement the unlatched one to the bit. The
+  drawn with the camera really turned (at most 10 pixels of 65,536 differ by more than a step, on edges), and without a movement the unlatched one to the bit. The
   mouse is read at the submission (CPU) or when the GPU gets there, also when the report comes after the submission; a torn record gives the submission's counts.
 - `tests/enhanced/test_late_latch.py`, on the game's own code in emulation: `d` counts more turn the camera to where CL_MouseMove would have put it with them in
   the frame; every corner of the turned view is culled for; each case above where it must keep off, it does; the weapon's sprites are kept apart.
