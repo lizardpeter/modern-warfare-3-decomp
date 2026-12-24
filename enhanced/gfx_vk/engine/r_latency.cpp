@@ -193,7 +193,7 @@ static int PaceCoarsely()
 // Until the pacer's moment, which moves as frames finish: asked again at least every half millisecond.
 static void Pace()
 {
-	s_giveUp = Now() + 250000.0;  // no frame waits longer than this, whatever the pacer says
+	s_giveUp = Now() + 1000000.0;  // no frame waits longer than this, whatever the pacer says
 	R_ProcessWorkerCmdsWithTimeout(PaceCoarsely, 1);
 	LARGE_INTEGER frequency;
 	QueryPerformanceFrequency(&frequency);
@@ -261,10 +261,13 @@ void R_LatencyFrameStart()
 
 	MakeText(began);
 
-	// The engine starts a frame when the GPU is at most one behind. A mode that keeps the queue short needs no such limit, which
-	// costs frames when the game, the render thread and the GPU each take a good part of the frame's time.
+	// The engine starts a frame when the GPU is at most one behind. A mode that keeps the queue short needs no such limit (the
+	// built-in one once it knows how long frames take), which costs frames when the game, the render thread and the GPU each take a good part of the frame's time.
 	const int beginTime = (int)Sys_Milliseconds();
-	s_framesAhead = mode == GFXVK_LATENCY_OFF ? 1 : 2;
+	GfxVkPlatform_Lock(&s_latency.lock);
+	const bool paces = mode != GFXVK_LATENCY_BUILT_IN || s_latency.pacer.Knows();
+	GfxVkPlatform_Unlock(&s_latency.lock);
+	s_framesAhead = mode != GFXVK_LATENCY_OFF && paces ? 2 : 1;
 	R_ProcessWorkerCmdsWithTimeout(ReadyForFrame, 1);
 
 	if (mode >= GFXVK_LATENCY_REFLEX)

@@ -170,6 +170,27 @@ your mouse every frame, aim is interpolated between frames for the commands in b
 two commands is never lost. Below 200 fps a frame makes several commands, above it most frames make none; your view
 is drawn from the newest command carried forward to the frame's exact time.
 
+**P0042, low latency modes** (with `r_vulkan 1`; docs/vulkan.md "Low latency"). When the graphics card is the limit, frames
+built as fast as the game can wait in line for it, and what you see is as old as the line is long. A low latency mode holds
+each frame back at its start, before it reads your mouse and keys, just long enough that it doesn't wait. `r_lowLatency`
+(saved in the config; changes at once):
+
+| `r_lowLatency` | Mode | Needs |
+| --- | --- | --- |
+| -1 (default) | Automatic: Reflex or Anti-Lag 2 where the graphics card has it, else built-in | |
+| 0 | Off: the game's own limit, one frame waiting | |
+| 1 | Built-in | any graphics card |
+| 2, 3 | NVIDIA Reflex; Reflex + Boost, which also keeps the card's clocks up when the processor is the limit | an NVIDIA driver with `VK_NV_low_latency2` |
+| 4 | AMD Radeon Anti-Lag 2 | an AMD driver with `VK_AMD_anti_lag` |
+
+- A mode your card doesn't have counts as automatic. The debug output (DebugView) says once which there are and which is used.
+- `com_maxfps` works with all of them. Reflex and Anti-Lag 2 are told it and do the capping themselves.
+- In every mode, off too, keys and mouse buttons are now read after the frame's wait like the mouse. The original read them before
+  it, so at 144 fps a shot could be up to 7 ms older than the aim it was fired with (B0045).
+- **See it:** `cg_drawFPS 3` has a second line with the time from reading the mouse to the end of the graphics card's work, and
+  the mode: `input to GPU done 6.42 ms  NVIDIA Reflex, says 6.31 ms` ("says" is Reflex's own measure). It doesn't include
+  the mouse's and the monitor's own delays. `r_lowLatencyLog 1` writes that and where the time goes to the debug output every second.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

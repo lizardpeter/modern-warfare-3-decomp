@@ -152,6 +152,7 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    | `vk_draw.cpp` | What is in force brought together at each draw; shaders (one per program, kept across maps) and vertex layouts |
    | `vk_frame.cpp`, `vk_copies.cpp`, `vk_queries.cpp` | The frame, the window, targets, clears, copies and resolves, read back, queries |
    | `window.cpp` | Full screen: the monitor's mode, and what happens on switching to another window |
+   | `r_latency.cpp` | The frame's start and its number, the low latency modes (below) |
    | `r_*.cpp`, `rb_*.cpp`, `vk_state.cpp`, `vk_shade.cpp`, `vk_surfaces.cpp`, `vk_material.cpp` | The replacements themselves |
 
    **The game runs on it.** A private match on Seatown, from the menu to the map, under Wine with Mesa's software driver
@@ -169,4 +170,76 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    - Multisampling, ambient occlusion, the high resolution screenshot and the video capture have only run in tests; a
      player's own view with a weapon, and effects, haven't been compared.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
-   flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).
+   flip, HDR, late latch (flip model was deferred to this, docs/roadmap.md). Reflex and the other low latency modes are done:
+   the next section.
+
+## Low latency
+
+P0042, `r_lowLatency` (the player's side is in docs/enhanced-build.md), after black-ops-2-decomp's docs/low-latency.md.
+
+### Where a frame waits
+
+The original's frame in a match: Com_Frame reads the keys (Com_EventLoop), runs the server and the client, reads the keys
+again, and in SCR_UpdateFrame calls CG_DrawActiveFrame, which half way through waits for the GPU and the frame cap (R_SyncGpu),
+reads the mouse and makes the commands (CL_Input), then builds the scene and hands it to the render thread
+(R_IssueRenderCommandsBegin). So the mouse is fresh and the keys are as old as the wait (B0045).
+
+With Vulkan every wait comes first, from a call hook on Com_Frame's call to the frame (`Enhanced_ComFrame`). The mouse is still
+read where it was, so it is no older; the keys and the clock are read after the wait too.
+
+| Moment | Thread | What happens |
+| --- | --- | --- |
+| `R_LatencyFrameStart` | main | the frame's number; the waits, in the order below |
+| Com_EventLoop, twice | main | keys and mouse buttons |
+| `R_SyncGpu` (CL_SyncGpu) | main | nothing left to wait for (`r_frameSynced`); the sound, if it is due |
+| `R_LatencyInputRead` (IN_Frame) | main | the mouse |
+| `Vk_LatencyHandsOver`, `Vk_LatencyHandedOver` (sub_1401DF650) | main | the number goes with the frame, by `endSwapFrame` |
+| `Vk_LatencyTaken` (RB_BeginFrame) | render | `gfxVkLatency.drawn` |
+| `GfxVk_EndFrame` | render | submission and present, with the number |
+
+The waits, in `R_LatencyFrameStart`:
+
+1. **The engine's limits.** The GPU at most one frame behind, as the original, with mode 0; two with the others, which keep the
+   queue short themselves (one costs frames when the main thread, the render thread and the GPU each take a good part of
+   the frame's time: at 2 ms each, 2.9 ms a frame instead of 2.1). And the hand-over to the render thread free, which the
+   original finds out after the input (B0048). It costs nothing: the render thread can't start on the frame earlier anyway.
+2. **The vendor's sleep**, for modes 2 to 4.
+3. **The frame cap** (P0022's cadence). One of the two caps: Reflex is told the interval (`minimumIntervalUs`) and Anti-Lag 2 the
+   rate (`maxFPS`), so by the time their sleep returns the cap has passed and this adds nothing; it only holds a driver that ignores it.
+4. **The built-in mode's wait.**
+
+The render thread's wait for the GPU before each present (RB_SwapTimeout) is gone: Vulkan gets the frame's work in one piece with
+the present, and the GPU stood still meanwhile (B0047).
+
+### The modes
+
+- **Reflex** (`vk_latency.cpp`): `vkLatencySleepNV` and a wait on its timeline semaphore, a tenth of a second at most; markers for
+  simulation, input, submission and present; the frame's number chained to each of its submissions
+  (`VkLatencySubmissionPresentIdNV`) and as the present id (`VK_KHR_present_id`). The swap chain is made for it
+  (`VkSwapchainLatencyCreateInfoNV`), and each new one is put in the mode again.
+- **Anti-Lag 2:** `vkAntiLagUpdateAMD` at the frame's start and before its present with the same number; off once when another mode
+  is chosen.
+- **Built-in** (`enhanced/frame_pacer.h`): a thread waits for each submission on the device's timeline semaphore and notes when it
+  finished. From that and the hand-overs the pacer knows how long a frame takes on each thread and on the GPU, and when the
+  render thread and the GPU will be free; it starts the next frame so that it arrives just then, less a margin of 0.2 ms and one and a
+  half times how much the times vary.
+
+Modes are chosen by the extensions a driver has, never by its vendor. A frame drawn again (loading screens) goes without a
+number, since present ids must go up.
+
+**For the late latch:** `r_latency.h` has the frame's number on both threads (`R_LatencyFrame`, `gfxVkLatency.drawn`) and when it read
+the mouse (`R_LatencyInputTime`); `gfxVkLatency.latch` is called on the render thread right before a frame's last submission, with its
+number.
+
+### Checked
+
+- `tests/vulkan/engine/test_pacer.cpp`: the pacer on this frame simulated, from CPU-bound to GPU-bound, steady and uneven, with a
+  present that returns, waits for the frame or waits for the display. Never more than 4 % of the frame rate; against mode 0, less
+  latency or more frames everywhere, but for up to 3 % latency where the times vary by 15 %. 1.5 + 1 ms on the CPU and 4 ms on
+  the GPU: 8.0 ms to 6.7. 0.8 + 1.2 and 8: 16.0 to 10.2.
+- `test_latency_driver.cpp`: a driver that says it has the vendors' extensions, played by the test: what is enabled, every call in
+  order with its number, a new swap chain, a frame in two submissions, one drawn twice, one not shown, a driver that never answers.
+- `test_latency_frame.cpp`: `r_latency.cpp` on the test's own clock, engine, GPU and Windows waits.
+- `tests/enhanced/test_latency.py` and `test_vulkan_frame.py`: the hook, nothing without Vulkan, the render thread's frame.
+@@MEASURED@@
+- Not checked: the vendors' real drivers, a graphics card, Windows. The machine this was built on has none of them.

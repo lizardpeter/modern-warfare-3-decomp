@@ -17,9 +17,15 @@ struct FramePacer
 	{
 		double average, spread;  // and the average distance from it
 		int count;
+		int odd;                 // implausible ones in a row
 
+		// A time of a quarter of a second is loading, not playing, and says nothing about the next frame; unless every frame
+		// takes so long.
 		void Add(double value)
 		{
+			if (!(value > 0) || (value >= 250000.0 && ++odd < 4))
+				return;
+			odd = value >= 250000.0 ? odd : 0;
 			if (count == 0)
 				average = value;
 			const double weight = count < 8 ? 0.4 : 0.1;
@@ -44,16 +50,20 @@ struct FramePacer
 	Measure gpu;             // its time on the GPU alone
 	Measure present;         // how long the present call holds the render thread
 
-	static bool Plausible(double time)  // (a frame that took a quarter of a second was loading, not playing)
+	// Whether the last frames tell when the next one should start.
+	bool Knows() const
 	{
-		return time > 0 && time < 250000.0;
+		const Measure *const needed[] = {&front, &back, &gpu};
+		for (const Measure *measure : needed)
+			if (measure->count < 4 || (measure->odd != 0 && measure->odd < 4))
+				return false;
+		return submittedCount - finishedCount <= KEPT && handed - recorded <= 2;
 	}
 
 	// The frame is ready for the render thread, `took` after its start (0: not known).
 	void HandedOver(double took)
 	{
-		if (Plausible(took))
-			front.Add(took);
+		front.Add(took);
 		++handed;
 	}
 
@@ -64,8 +74,7 @@ struct FramePacer
 	// that isn't the game's own, a loading screen's).
 	void Submitted(double now, double took)
 	{
-		if (Plausible(took))
-			back.Add(took);
+		back.Add(took);
 		if (recorded != handed)
 			++recorded;
 		submitted[submittedCount++ % KEPT] = now;
@@ -87,8 +96,7 @@ struct FramePacer
 		{
 			const double sent = submitted[finishedCount % KEPT];
 			const double began = sent > finished ? sent : finished;
-			if (Plausible(at - began))
-				gpu.Add(at - began);
+			gpu.Add(at - began);
 		}
 		finished = at;
 		++finishedCount;
@@ -97,8 +105,7 @@ struct FramePacer
 	void PresentStarts(double now) { presentStart = now; }
 	void PresentReturned(double now)
 	{
-		if (now >= presentStart && now - presentStart < 250000.0)
-			present.Add(now - presentStart);
+		present.Add(now - presentStart);
 		presentEnd = now;
 	}
 
@@ -113,7 +120,7 @@ struct FramePacer
 	double NextStart(double now) const
 	{
 		const unsigned coming = handed - recorded;  // on their way to the GPU: 0 or 1 once the hand-over is free
-		if (submittedCount - finishedCount > KEPT || coming > 2 || front.count < 4 || back.count < 4 || gpu.count < 4)
+		if (!Knows())
 			return now;
 		double start = now;
 		double sent = now;  // when the last of those will be submitted

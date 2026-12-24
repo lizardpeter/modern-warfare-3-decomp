@@ -125,6 +125,18 @@ int main()
 					CHECK(paced.latency - work < (engine.latency - work) * (noise > 0.1 || kind == WAITS_FOR_THE_DISPLAY ? 0.75 : 0.5),
 						"the GPU is the limit and the queue isn't cut: %f, %f", paced.latency - work, engine.latency - work);
 			}
+	// what a frame that loads, or a pause in the game, says nothing about; and a machine where every frame takes long
+	FramePacer::Measure measure = {};
+	for (double value : {2000.0, 2000.0, 900000.0, 0.0, -5.0, 2000.0, 700000.0, 2000.0})
+		measure.Add(value);
+	CHECK(measure.count == 4 && measure.average == 2000 && measure.odd == 0, "an odd time counted: %d, %f", measure.count, measure.average);
+	for (int i = 0; i < 60; i++)
+		measure.Add(300000.0);
+	CHECK(measure.average > 290000, "long frames never counted: %f", measure.average);
+	const Load slow = {30000, 5000, 10000, 600000};
+	const Result engine = Run(false, 1, slow, 0.05, WAITS_FOR_THE_FRAME), paced = Run(true, 2, slow, 0.05, WAITS_FOR_THE_FRAME);
+	printf("a software driver: %.0f -> %.0f us, frame %.0f -> %.0f us\n", engine.latency, paced.latency, engine.period, paced.period);
+	CHECK(paced.latency < engine.latency * 0.65 && paced.period < engine.period * 1.04, "a software driver isn't paced");
 	printf("pacer: %d failure(s)\n", s_failures);
 	return s_failures != 0;
 }
