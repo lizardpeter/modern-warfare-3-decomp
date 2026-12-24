@@ -8,6 +8,7 @@
 
 #include "engine.h"
 #include "gfx_d3d/d3d9_vertex_element.h"
+#include "qcommon/dvar.h"
 #include "universal/q_shared.h"
 #include "vk_platform.h"
 
@@ -19,7 +20,11 @@ enum
 	ALL_SAMPLERS = (1 << SAMPLERS) - 1,
 	FLOAT_CONSTANTS = GFXVK_SM3_FLOAT_CONSTANTS,
 	CONSTANT_WORDS = FLOAT_CONSTANTS / 32,
+	MAX_INSTANCES = 64,            // models in one draw
 };
+
+const dvar_t *r_vkModelInstancing;
+VkDrawStats vkDrawStats;
 
 // ---- what is in force ------------------------------------------------------------------------------------------
 struct StageConstants
@@ -248,9 +253,20 @@ static bool GiveSamplers(GfxDevice *device, GfxVkStage stage, u32 first, u32 cha
 	return true;
 }
 
-static bool GiveShader(GfxDevice *device, GfxVkStage stage, u32 firstSampler, const VkEngineShader *shader)
+// Models waiting to be drawn at once: their copies of the vertex shader's constants, in the frame's upload ring.
+struct ModelRun
 {
-	device->SetShader(stage, shader->shader);
+	const GfxCmdBufPrimState *prim;
+	u32 baseIndex, triangles;
+	u32 left;                      // models still to come, this run's included
+	const VkEngineShader *shader;  // null: each is drawn as it comes
+	GfxVkUpload constants;
+	u32 count, capacity;
+};
+
+static bool GiveShader(GfxDevice *device, GfxVkStage stage, u32 firstSampler, const VkEngineShader *shader, const ModelRun *run)
+{
+	device->SetShader(stage, run ? shader->instanced : shader->shader);
 	const u32 changed = s_changedSamplers >> firstSampler & shader->samplers;
 	if (changed)
 	{
@@ -258,11 +274,14 @@ static bool GiveShader(GfxDevice *device, GfxVkStage stage, u32 firstSampler, co
 			return false;
 		s_changedSamplers &= ~(changed << firstSampler);
 	}
-	return GiveConstants(device, stage, shader);
+	if (!run)
+		return GiveConstants(device, stage, shader);
+	device->SetConstants(stage, 0, run->constants.buffer, run->constants.offset, (VkDeviceSize)run->count * shader->floatConstants * 16);
+	return true;
 }
 
-// Everything but the vertices and indices. Null: the game is ending.
-static GfxDevice *GiveState(const GfxCmdBufState *state)
+// Everything but the vertices and indices. Null: the game is ending. `run`: the vertex constants are its models'.
+static GfxDevice *GiveState(const GfxCmdBufState *state, const ModelRun *run = nullptr)
 {
 	GfxDevice *device = VkRecording();
 	if (!device)
@@ -288,14 +307,14 @@ static GfxDevice *GiveState(const GfxCmdBufState *state)
 	StartGiving(device);
 	if (pixelShader)
 	{
-		if (!GiveShader(device, GFXVK_PS, 0, VkShaderOf(pixelShader->ps)))
+		if (!GiveShader(device, GFXVK_PS, 0, VkShaderOf(pixelShader->ps), nullptr))
 			goto failed;
 	}
 	else
 	{
 		device->SetShader(GFXVK_PS, nullptr);
 	}
-	if (!GiveShader(device, GFXVK_VS, PIXEL_SAMPLERS, VkShaderOf(vertexShader->vs)) || !GiveStates(device, state, pixelShader))
+	if (!GiveShader(device, GFXVK_VS, PIXEL_SAMPLERS, VkShaderOf(vertexShader->vs), run) || !GiveStates(device, state, pixelShader))
 		goto failed;
 	device->SetVertexLayout(VkLayoutOf(state->prim.vertexDecl));
 	return device;
@@ -323,11 +342,11 @@ static const GfxCmdBufState *StateOf(const GfxCmdBufPrimState *prim)
 	return (const GfxCmdBufState *)((const char *)prim - __builtin_offsetof(GfxCmdBufState, prim));
 }
 
-void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles)
+static void DrawIndexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles, const ModelRun *run)
 {
 	if (!triangles)
 		return;
-	GfxDevice *device = GiveState(StateOf(prim));
+	GfxDevice *device = GiveState(StateOf(prim), run);
 	if (!device)
 		return;
 	const VkGeometryBuffer *indices = VkBufferOf(prim->indexBuffer);
@@ -339,8 +358,66 @@ void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles
 	GiveStreams(device, prim, 0);
 	device->SetIndexBuffer(indices->current, indices->currentOffset, VK_INDEX_TYPE_UINT16);  // all of the engine's are
 	device->SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
-	if (!device->DrawIndexed(triangles * 3, 1, baseIndex, 0, 0))
+	if (!device->DrawIndexed(triangles * 3, run ? run->count : 1, baseIndex, 0, 0))
 		Fail("a draw", gfxVk.error);
+}
+
+void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles)
+{
+	DrawIndexed(prim, baseIndex, triangles, nullptr);
+}
+
+// ---- models at once -----------------------------------------------------------------------------------------------
+static ModelRun s_run;
+
+// Space for as many of the models left as one draw takes. None (a last one alone, or a full ring): they are drawn one by one.
+static void StartRun(ModelRun *run)
+{
+	run->count = 0;
+	run->capacity = run->left < run->shader->instances ? run->left : run->shader->instances;
+	if (run->capacity < 2 || !VkRecording()  // starts the frame, whose ring it is
+		|| !GfxVkUpload_Alloc((VkDeviceSize)run->capacity * run->shader->floatConstants * 16,
+			gfxVk.properties.limits.minUniformBufferOffsetAlignment, &run->constants))
+		run->shader = nullptr;
+}
+
+void VkDraw_ModelsBegin(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles, u32 models)
+{
+	const MaterialVertexShader *vertexShader = StateOf(prim)->vertexShader;
+	s_run = {prim, baseIndex, triangles, models};
+	if (models < 2 || !triangles || !r_vkModelInstancing || !r_vkModelInstancing->current.enabled || !vertexShader || !vertexShader->vs)
+		return;
+	const VkEngineShader *shader = VkShaderOf(vertexShader->vs);
+	if (!shader->instanced)
+		return;
+	s_run.shader = shader;
+	StartRun(&s_run);
+}
+
+void VkDraw_Model()
+{
+	ModelRun *run = &s_run;
+	if (!run->shader)
+	{
+		VkDraw_Indexed(run->prim, run->baseIndex, run->triangles);
+		return;
+	}
+	const u32 size = run->shader->floatConstants * 16;
+	memcpy((u8 *)run->constants.data + run->count++ * size, s_constants[GFXVK_VS].values, size);
+	run->left--;
+	if (run->count < run->capacity)
+		return;
+	DrawIndexed(run->prim, run->baseIndex, run->triangles, run);
+	vkDrawStats.modelDraws++;
+	vkDrawStats.models += run->count;
+	StartRun(run);
+}
+
+void VkDraw_ModelsEnd()
+{
+	if (s_run.shader && s_run.count)  // fewer came than were promised
+		DrawIndexed(s_run.prim, s_run.baseIndex, s_run.triangles, &s_run);
+	s_run = {};
 }
 
 void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primitives, const void *vertices, u32 stride)
@@ -428,6 +505,21 @@ static ShaderEntry **FindShader(const u64 hash[2], u32 tokens)
 	return &s_shaders[slot];
 }
 
+// The variant of a vertex shader that draws several models. Without it they are drawn one by one.
+static void MakeInstanced(VkEngineShader *shader, const u32 *program, u32 tokens, GfxVkSm3Options options)
+{
+	u32 copies = gfxVk.properties.limits.maxUniformBufferRange / (shader->floatConstants * 16);
+	if (copies > MAX_INSTANCES)
+		copies = MAX_INSTANCES;
+	if (copies < 2)
+		return;
+	options.constantCopies = copies;
+	GfxVkSm3Shader converted;
+	if (GfxVkSm3_Convert(program, tokens, &options, &converted) && (shader->instanced = GfxVkShader_CreateSm3(&converted)))
+		shader->instances = copies;
+	GfxVkSm3_Free(&converted);
+}
+
 VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens, const char *name)
 {
 	u64 hash[2];
@@ -465,6 +557,8 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 			made->shader.readConstants[i] = converted.floatConstants[i];
 		made->shader.intConstants = converted.intConstants || converted.boolConstants;
 		made->shader.samplers = converted.samplers;
+		if (stage == GFXVK_VS && converted.floatConstantCount)
+			MakeInstanced(&made->shader, program, tokens, options);
 		GfxVkSm3_Free(&converted);
 
 		Lock();
@@ -480,6 +574,8 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 		if (found != made)
 		{
 			GfxVkShader_Destroy(made->shader.shader);
+			if (made->shader.instanced)
+				GfxVkShader_Destroy(made->shader.instanced);
 			GfxVkPlatform_Free(made);
 		}
 	}
@@ -528,6 +624,8 @@ void VkDraw_Shutdown()
 		if (!entry)
 			continue;
 		GfxVkShader_Destroy(entry->shader.shader);
+		if (entry->shader.instanced)
+			GfxVkShader_Destroy(entry->shader.instanced);
 		GfxVkPlatform_Free(entry);
 		entry = nullptr;
 	}

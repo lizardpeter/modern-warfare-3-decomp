@@ -918,6 +918,19 @@ static bool Convert(Program *p)
 		return false;
 	}
 	WriteSpirv(&p->shader);
+	if (p->shader.stage == GFXVK_VS && p->shader.floatConstantCount)
+	{
+		// the variant that draws several models (engine/test_draw.cpp draws with one): for spirv-val, and as it says
+		GfxVkSm3Options options = s_options;
+		options.constantCopies = 16;
+		GfxVkSm3Shader instanced;
+		if (!GfxVkSm3_Convert(p->tokens.data(), (u32)p->tokens.size(), &options, &instanced)
+			|| instanced.floatConstantCount != p->shader.floatConstantCount || instanced.bindingCount != p->shader.bindingCount)
+			Fail("%s: not converted with copies of the constants: %s", p->name.c_str(), instanced.error);
+		else
+			WriteSpirv(&instanced);
+		GfxVkSm3_Free(&instanced);
+	}
 	p->object = GfxVkShader_CreateSm3(&p->shader);
 	if (!p->object)
 	{

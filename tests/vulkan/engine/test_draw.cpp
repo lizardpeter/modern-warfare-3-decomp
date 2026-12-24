@@ -331,6 +331,84 @@ static void ExpectCost(const Cost &before, u32 pipelines, u32 sets, bool uploads
 
 static const u16 s_quadIndices[6] = {0, 1, 2, 2, 1, 3};
 
+// ---- models at once -------------------------------------------------------------------------------------------------
+static void TestModels()
+{
+	// Each cell a model: moved by c9, coloured by c40, or by a register picked through a0. Runs of every length up to more
+	// than a draw takes, each followed by ordinary draws, must leave the pixels separate draws leave.
+	const MaterialVertexShader vs[3] = {
+		VertexShader("vs_3_0\ndcl_position v0\ndcl_texcoord0 v1\ndcl_position o0\ndcl_texcoord0 o1\nadd o0, v0, c9\nadd o1, v1, c40\n"),
+		VertexShader("vs_3_0\ndcl_position v0\ndcl_texcoord0 v1\ndcl_position o0\ndcl_texcoord0 o1\nadd o0, v0, c9\nmova a0.x, c3.x\n"
+			"add o1, v1, c[a0.x + 8]\n"),
+		VertexShader("vs_3_0\ndcl_position v0\ndcl_texcoord0 v1\ndcl_position o0\ndcl_texcoord0 o1\nmov o0, v0\nmov o1, v1\n")};
+	const MaterialPixelShader ps = PixelShader("ps_3_0\ndcl_texcoord0 v0\nadd oC0, v0, c1\n");
+	CHECK(VkShaderOf(vs[0].vs)->instances == 64 && VkShaderOf(vs[1].vs)->instances >= 4 && !VkShaderOf(vs[2].vs)->instanced,
+		"instances: %u, %u, %u", VkShaderOf(vs[0].vs)->instances, VkShaderOf(vs[1].vs)->instances, VkShaderOf(vs[2].vs)->instances);
+	static dvar_t setting;
+	r_vkModelInstancing = &setting;
+	Vertex v[4];
+	const float zero[4] = {}, tint[4] = {0.125f, 0, 0.25f, 0};
+	Quad(0, 0, 4, 4, 0.5f, zero, zero, v);
+	VkGeometryBuffer vb = MakeBuffer(v, sizeof(v)), ib = MakeBuffer(s_quadIndices, sizeof(s_quadIndices));
+	States(PLAIN, NO_DEPTH);
+	Vk_R_SetStreamSource(&s_state->prim, (IDirect3DVertexBuffer9 *)&vb, 0, sizeof(Vertex));
+	s_state->prim.indexBuffer = (IDirect3DIndexBuffer9 *)&ib;
+	static u8 separate[SIZE][SIZE][4];
+	const u32 seed = s_random;
+	for (u32 on = 0; on < 2; on++)
+	{
+		setting.current.enabled = on;
+		s_random = seed;
+		Clear();
+		VkConstants_Set(GFXVK_PS, 1, tint, 1);
+		const u32 before = s_device.drawCount;
+		vkDrawStats = {};
+		u32 ordinary = 0;
+		for (u32 cell = 0; cell < 1024;)  // each cell drawn four times: the last model in a run wins
+		{
+			const u32 which = Random(2), models = 1 + Random(cell < 400 ? 12 : 200);
+			Use(&vs[which], &ps);
+			VkDraw_ModelsBegin(&s_state->prim, 0, 2, models);
+			for (u32 i = 0; i < models; i++, cell++)
+			{
+				const float at[4] = {(float)(cell % 16 * 8) / SIZE, -(float)(cell / 16 % 16 * 8) / SIZE, 0, 0}, pick[4] = {(float)Random(200)};
+				const float value[4] = {(float)Random(64) / 128, (float)Random(64) / 128, (float)Random(64) / 128, 0.5f};
+				VkConstants_Set(GFXVK_VS, 9, at, 1);
+				VkConstants_Set(GFXVK_VS, 3, pick, 1);
+				VkConstants_Set(GFXVK_VS, which ? 8 + (u32)pick[0] : 40, value, 1);
+				if (which)  // it may have been the register the place is in
+					VkConstants_Set(GFXVK_VS, 9, at, 1), VkConstants_Set(GFXVK_VS, 3, pick, 1);
+				VkDraw_Model();
+			}
+			VkDraw_ModelsEnd();
+			if (Random(2))
+			{
+				VkDraw_Indexed(&s_state->prim, 0, 2);  // the last one again: the shader's own constants are back
+				ordinary++;
+			}
+		}
+		const u32 draws = s_device.drawCount - before - ordinary;
+		CHECK(on ? vkDrawStats.models > 900 && draws < 200 : !vkDrawStats.models && draws >= 1024, "%u draws, %u of the models in %u",
+			draws, (u32)vkDrawStats.models, (u32)vkDrawStats.modelDraws);
+		if (on)
+			printf("models: 1024 or more in %u draws\n", draws);
+		EndFrame();
+		if (!on)
+			memcpy(separate, s_pixels, sizeof(separate));
+		else
+			CHECK(!memcmp(separate, s_pixels, sizeof(separate)), "models drawn at once differ from separate draws");
+	}
+	u32 colours = 0;
+	for (u32 n = 1; n < 256; n++)
+		colours += memcmp(separate[n / 16 * 4][n % 16 * 4], separate[0][0], 4) != 0;
+	CHECK(colours > 200, "the models all look alike");
+	GfxVkBuffer_Destroy(&vb.buffer);
+	GfxVkBuffer_Destroy(&ib.buffer);
+	Vk_R_SetStreamSource(&s_state->prim, nullptr, 0, 0);
+	s_state->prim.indexBuffer = nullptr;
+	r_vkModelInstancing = nullptr;
+}
+
 static void TestCost()
 {
 	MaterialPixelShader ps = PixelShader("ps_3_0\ndcl_texcoord0 v0\ndcl_2d s0\ntexld r0, v0, s0\nmul r0, r0, c2\nadd oC0, r0, c5\n");
@@ -947,6 +1025,7 @@ int main()
 	{
 		TestConstants();
 		TestCost();
+	TestModels();
 		TestStates();
 		TestTextures();
 		TestStreams();

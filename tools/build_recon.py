@@ -45,6 +45,8 @@ import symbols  # noqa: E402
 COMMON = ["-O0", "-ffp-contract=off", "-fno-math-errno", "-fno-exceptions", "-fms-extensions", "-fno-stack-protector", "-ffreestanding",
           "-fno-builtin", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-unused-variable",
           f"-I{ROOT / 'include'}", f"-isystem{ROOT / 'tools' / 'recon' / 'include'}"]
+# enhanced/'s replacements of the renderer's inner loops: optimized, or they would be slower than the code they replace
+SPEEDUPS = {"enhanced/gfx_d3d/r_model_skin.cpp", "enhanced/gfx_d3d/r_dpvs_static.cpp", "enhanced/gfx_d3d/r_light_grid.cpp"}
 ARCH = {
     # VS2019 16.11 (cl 19.29). -mcmodel=large: every global is reached as `movabsq $sym, %reg`, the one form
     # exe_relative_asm rewrites into a slot load. -fno-jump-tables: large-model COFF jump tables store 32-bit
@@ -263,6 +265,8 @@ def main():
             # ours, on the render thread's path: nothing to compare it with. The exe calls it and it calls the exe, so a
             # Com_Error longjmp can unwind through it.
             flags += ["-O2", "-funwind-tables", f"-I{ROOT / 'enhanced' / 'gfx_vk'}"]
+        if src.relative_to(ROOT).as_posix() in SPEEDUPS and enhanced:
+            flags += ["-O2", "-funwind-tables"]
         if src in hook_sources or ROOT / "enhanced" / "groupvoice" in src.parents or src == ROOT / "enhanced" / "win32" / "win_net.cpp":
             flags.append("-funwind-tables")  # the exe's code (a Com_Error longjmp included) can unwind through it
         compile_unit(src, obj, arch, flags)
