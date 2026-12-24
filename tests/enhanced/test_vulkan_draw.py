@@ -216,6 +216,8 @@ def chosen(inputs):
 def check_draw_functions(ctx):
     cases, table = differential.load_cases(), mine(ctx)
     assert len(table) == 46, f"{len(table)} replacements found in {SOURCES}"
+    warm_up = next((name, va) for name, va in table if name == "sub_1401BC4A0")
+    table.remove(warm_up)
     originals, inputs, draws = {}, 0, 0
     for name, va in table:
         case = cases[name]
@@ -250,6 +252,13 @@ def check_draw_functions(ctx):
                 compare(name, index, told(want_log, False), told(got_log, True))
                 inputs += 1
                 draws += sum("Draw" in line for line in got_log)
+        # the warm-up, whose original draws with every pass and says how many: nothing drawn, nothing told, and 0 (P0041)
+        case = cases[warm_up[0]]
+        fakes, observe = ctx.hooks(case.get("fakes")), ctx.hooks(case.get("observe"))
+        for inp in chosen(case["inputs"]):
+            got, got_log = run_one(ctx, ctx.recon.exports["Vk_sub_1401BC4A0"], case, inp, {**fakes, **layer_hooks(ctx, False)},
+                                   observe)
+            assert got[0] == 0 and not got_log, f"the warm-up: {got[0]}, {got_log[:3]}"
     finally:
         for va, code in before.items():
             ctx.m.patch_code(va, code)
