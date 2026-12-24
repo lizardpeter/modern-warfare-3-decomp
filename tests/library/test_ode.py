@@ -22,7 +22,7 @@ RENAMED = {"dFactorCholesky3": "dFactorCholesky", "dSolveCholesky3": "dSolveChol
 RCX, RDX, R8, R9 = ARGS
 
 WORLD, BODY, GEOM, CONTACT_JOINT, JOINT = 0x14D70, 0x170, 0x100, 0xD0, 0x160   # a world has the solver's rows at its end
-POS, QUATERNION, ROTATION, LVEL = 0x100, 0x110, 0x120, 0x150
+POS, QUATERNION, ROTATION, FORCES = 0x100, 0x110, 0x120, 0xB8
 BALL, HINGE, SLIDER, CONTACT, ORIENTATION, PATH, UNIVERSAL, FIXED, NULL, AMOTOR = range(1, 11)
 TYPE, FLAGS, SPACE_CLASS = 8, 12, 2
 SURFACE = struct.Struct("<i10f")
@@ -305,6 +305,7 @@ def run(exe, build_id, functions, address):
             call("dAreConnectedExcluding", bodies[0][0], bodies[-1][0], CONTACT)
             call("dWorldQuickStep", world, dt)
             for b, g in bodies:
+                m.write(b + FORCES, bytes(32))       # upstream's step does this itself, the game after it (Phys_RunServerFrame)
                 call("dGeomMoved", g)
                 call("dBodyIsEnabled", b)
                 if step == steps // 2:

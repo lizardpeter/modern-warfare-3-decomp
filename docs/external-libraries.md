@@ -39,7 +39,6 @@ Found by running them beside the source until every difference had an explanatio
 - **libtommath:** 28-bit digits, `MP_PREC` 64 (upstream's is 32).
 - **speex:** floating point. The game added three floats to the narrowband decoder's state, after `pitch_gain_buf_idx`, that follow
   the voice's level, with requests of its own in `nb_decoder_ctl` to read them.
-
 - **ode:** single precision, no assertions, without its trimesh library (`collision_trimesh_box.cpp` reads the game's own triangle
   lists). See the next section.
 
@@ -50,8 +49,8 @@ Found by running them beside the source until every difference had an explanatio
 
 **Which version.** The Xbox 360 PDB has the line of every function, so each upstream revision can be laid beside it: how many of
 the reference's functions exist there, and how many neighbours lie the same number of lines apart. Both counts peak from
-2004-05-26 to 2004-09-21 (327 of 427 names, 203 of the gaps); from 2004-09-21 on they fall. `ode/odemath.h` narrows it: the PDB has `dMULTIPLY0_333` at
-line 183 and `dMULTIPLY2_333` at 185, as upstream until 2004-06-19, when they moved to 201 and 203. The release in that window is
+2004-05-29 to 2004-09-21 (327 of 427 names, 203 of the gaps) and fall from then on. `ode/odemath.h` narrows it: the PDB has
+`dMULTIPLY0_333` at line 183 and `dMULTIPLY2_333` at 185, as upstream until 2004-06-19, when they moved to 201 and 203. The release in that window is
 0.5.0 of 2004-05-29. The game carries three later fixes of upstream's: an angular motor's axis on the first body was overwritten with the
 world's (2004-09-29), a joint's limits can be set in either order (2005-12-01), and a motor that stands still at its upper
 limit pushes the right way (2006-07-10).
@@ -91,17 +90,21 @@ and so on are modelled, the same for both sides, so their last bits are Microsof
 
 **Could the current release replace it?** No, and the enhanced build doesn't. ODE is alive (0.16.6 is the newest release), but:
 
-- It moves things differently. RESULTS
-- It has no place for what the game added, which its own code reads and writes in ODE's structures: contact flags, the orientation and
-  path joints, one-sided rows, worlds stepped from saved states. All 279 functions around it would have to be rewritten against
-  other structures.
-- Nothing would be gained that shows. Its additions are joint types, collision shapes and threading the game doesn't call.
+- It has no place for what the game added, which the game's code reads and writes in ODE's own structures: contact flags, the
+  orientation and path joints, one-sided rows, disabled bodies in collisions, worlds saved and stepped from saved states. The 279
+  functions around it would have to be rewritten against other structures, for a library that then isn't upstream's any more.
+- It moves things differently, if only a little. A hanging chain of five bodies and three sliding boxes, set up the same and
+  stepped 60 times (a second): the current release ends up to 0.5 units from the game's solver, 0.5.0 itself up to 0.8, because each
+  solves the rows in another random order and stops after ten rounds. Moving the start by 0.0001 moves the game's result by 0.0001,
+  so this is the solver, not chance. What a tuned vehicle or a ragdoll in a corner does with that is unknown.
+- Nothing would be gained that shows. What it adds is joint types, collision shapes and threading that the game doesn't call.
 
-**Defects fixed upstream since.** The later fixes to the code the game has were checked for crashes, endless loops, NaN and writes out
-of bounds. None applies: they concern functions that aren't linked (trimesh, spheres, rays, sliders), or are in already, or the game
-replaced the code. The one that came closest, boxes falling through triangles whose edge is almost parallel to the box's
-(2006-10-30), didn't show in 20,000 such cases, and 6,000 random box and triangle collisions gave no NaN and no
-contact past the limit. So P0047 stays unused. B0056 is the game's own.
+**Defects fixed upstream since.** The commits since 0.5.0 that name a fix in the files the game has were read for crashes, endless
+loops, NaN and writes out of bounds. None is a defect of the game's copy: they concern code that isn't linked or that the game
+replaced, or are in already. The one that came closest, boxes falling through triangles whose edge is almost parallel to the
+box's (2006-10-30), didn't show in 20,000 such cases, and 6,000 random box and triangle collisions gave no NaN and no contact past
+the limit. So P0047 stays unused. Fixes that only change how things move are left out on purpose: the game's solver, like
+upstream's until 2013, shuffles friction rows in among the contact rows they depend on. B0056 is the game's own defect.
 
 ## Which functions are theirs
 
@@ -164,7 +167,8 @@ signature check of fast files.
 
 Not replaced, for good:
 
-- **ODE:** a newer one would move ragdolls and vehicles differently; see its section above.
+- **ODE:** the game's copy has structures and joints of its own that a newer one lacks, and moves things a little differently; see its
+  section above.
 
 Not replaced yet:
 
