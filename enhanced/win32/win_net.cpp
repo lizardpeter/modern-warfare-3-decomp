@@ -114,3 +114,56 @@ void NET_OpenSocks(int port)
 	socksRelayAddr.type = 2;
 	usingSocks = 1;
 }
+
+// -- Packets too long to send (P0043; B0046) ----------------------------------------------------------------------------
+
+#include "universal/q_shared.h"
+
+int BdSendPacket(int length, const unsigned char *data, netadr_t to);            // 140258850
+void NetadrToSockadr(const netadr_t *address, sockaddr_in *socketAddress);       // 14030D630
+extern "C" __declspec(dllimport) int __stdcall sendto(SOCKET s, const char *buf, int len, int flags, const void *to, int tolen);
+extern SOCKET ip_socket;                                                         // 148A8CB58
+extern SOCKET data_148A8CD50;                                                    // the socket for types 5 and 6
+
+// Store 14033CD30
+// Sends a packet with a checksum after it. The original copies it into 1264 bytes on the stack, whatever its length: a voice
+// message or a relayed one that another player made too long wrote over the return address. A packet that doesn't fit is
+// dropped here, and counts as sent, as one lost on the way does: false would have the caller blame the connection.
+bool Sys_SendPacket(int length, const unsigned char *data, netadr_t to)
+{
+	if (length < 0 || length > NET_MAX_DATAGRAM - 2)
+		return true;
+	unsigned char packet[NET_MAX_DATAGRAM];
+	memcpy(packet, data, length);
+	unsigned int sum = 0;
+	for (int i = 0; i + 1 < length; i += 2)
+		sum += data[i] << 8 | data[i + 1];
+	if (length & 1)
+		sum += data[length - 1];
+	while (sum >> 16)
+		sum = (sum & 0xFFFF) + (sum >> 16);
+	packet[length] = static_cast<unsigned char>(~sum >> 8);
+	packet[length + 1] = static_cast<unsigned char>(~sum);
+
+	SOCKET s;
+	switch (to.type)
+	{
+	case NA_IP:
+		return BdSendPacket(length + 2, packet, to) >= 0;
+	case NA_BROADCAST:
+		s = ip_socket;
+		break;
+	case 5:
+	case 6:
+		s = data_148A8CD50;
+		break;
+	default:
+		Com_Error(ERR_FATAL, "NET_SendPacket: bad address type %i", to.type);
+		return false;
+	}
+	if (!s)
+		return false;
+	sockaddr_in address;
+	NetadrToSockadr(&to, &address);
+	return sendto(s, reinterpret_cast<const char *>(packet), length + 2, 0, &address, 16) >= 0;
+}

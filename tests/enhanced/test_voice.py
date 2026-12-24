@@ -53,18 +53,27 @@ def run_send(ctx, entry, case, mute):
 
 
 def check_mute_drops_the_microphone(ctx):
-    """With winvoice_mic_mute set nothing is queued or sent; unset (or before Voice_Init registers it), the original."""
+    """With winvoice_mic_mute set nothing is queued or sent. Unset (or before Voice_Init registers it), the packet is queued as
+    the original queues it. P0043 changes when the queue goes out: not from here, unless it is full."""
     from test_online import installed_redirect
     entry = ctx.original("Client_SendVoiceData")
     queued = 0
     for case in cv.inputs():
         want = run_send(ctx, entry, case, None)
+        size, original_sent = case["args"][0], bool(want[2])
         with installed_redirect(ctx, entry):
             for mute in (None, 0):
-                got = run_send(ctx, entry, case, mute)
-                assert got == want, (mute, got[0], want[0], got[2], want[2])
+                result, writes, observed = run_send(ctx, entry, case, mute)
+                if size > 254:  # more than a listener takes
+                    assert (result, writes, observed) == (0, {}, []), (result, observed)
+                    continue
+                assert result == want[0] and not observed, (mute, result, observed)
+                data = {a: v for a, v in want[1].items() if a < cv.COUNT & ~7}
+                assert {a: v for a, v in writes.items() if a < cv.COUNT & ~7} == data
+                if not original_sent and size > 0:
+                    assert writes == want[1]
             result, writes, observed = run_send(ctx, entry, case, 1)
-        assert result == case["args"][0], result
+        assert result == size, result
         assert not writes and not observed, (writes, observed)
         queued += bool(want[1])
     assert queued > 10, "the original queued nothing: no test"

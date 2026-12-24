@@ -49,8 +49,10 @@ Found by running them beside the source until every difference had an explanatio
 - **libtomcrypt:** no argument checks (`ARGTYPE` 3); ciphers Rijndael and DES only, hashes SHA-1, SHA-256, MD5 and Tiger only (that
   sizes `hash_state` and `symmetric_key`, and so every structure around them). Fortuna is in multiplayer only.
 - **libtommath:** 28-bit digits, `MP_PREC` 64 (upstream's is 32).
-- **speex:** floating point. The game added three floats to the narrowband decoder's state, after `pitch_gain_buf_idx`, that follow
-  the voice's level, with requests of its own in `nb_decoder_ctl` to read them.
+- **speex:** floating point. The narrowband decoder's state has three more floats after `pitch_gain_buf_idx` that follow the voice's
+  level, and `nb_decoder_ctl` answers a request (900) that returns it as a percentage: the code is that of later Speex's
+  `SPEEX_GET_ACTIVITY`, under another number. Nothing in the game asks: its only `speex_decoder_ctl` calls are `Decode_Init`'s, for
+  the enhancer, the rate and the frame size.
 
 ## Which functions are theirs
 
@@ -102,6 +104,7 @@ current release (`ENHANCED` in `tools/external/libraries.py`), compiled into the
 | [libtomcrypt](../external/libtomcrypt-1.18.2) | 1.17 | 1.18.2 | P0042, P0046 |
 | [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042, P0046 |
 | [libjpeg-turbo](../external/libjpeg-turbo-3.2.2), instead of stb_image's JPEG reader | 1.29 | 3.2.2 | P0044 |
+| [Opus](../external/opus-1.6.1), instead of Speex | 1.1.9 | 1.6.1 | P0043 |
 
 **zlib (P0041).** Seven functions are all the game calls, and nothing outside them looks into a stream's state, so
 `enhanced/zlib/zlib_current.cpp` replaces them together. `inflateInit_` is a jump to `inflateInit2_` too short to patch, and
@@ -166,9 +169,14 @@ ever (B0049); all three are fixed, and progressive and gray JPEGs, which 1.29 re
 video *writer* stays the game's own `jpeg_encode` class, not a library; it is left alone, and the new reader reads back what it
 writes as a test. The faithful build keeps stb_image.
 
+**Opus (P0043).** Speex's own authors replaced it with Opus. The build is the float one for SSE2, without the neural `dnn/` parts;
+its options are `external/config/opus/config.h`. `enhanced/groupvoice/voice_codec.cpp` is all that calls it. Eight of the game's
+functions and three calls around it are replaced, since they assume Speex's rate, frames and packet sizes
+([Voice chat](enhanced-build.md#voice-chat-p0043)). The packets are Opus's own, so voice works only between players on the
+enhanced build. Speex stays in the exe, and is never called.
+
 Not replaced yet:
 
-- **Speex:** next, by Opus, as in Black Ops 2 (its P0102): voice capture and playback assume Speex's frames and rate.
 - **libHttpClient, xbox-live-api, rapidjson** serve Xbox Live and need parts of Microsoft's kit that aren't public.
 
 A library function is called `lib_<library>_<name>` in the build (`tools/symbols.py`), `_2` for the second copy, so that names

@@ -23,4 +23,7 @@ extern WaveInLineInfo s_waveInLineInfo[MAX_WAVEIN_LINES];
 struct dvar_t;
 extern const dvar_t *winvoice_mic_mute;  // registered by Voice_Init (14033E7B0); null before
 
+extern const dvar_t *winvoice_save_voice;
+
 void Mixer_InitWaveInLineInfo();
+int Voice_IncomingVoiceData(void *session, int talker, unsigned char *data, int packetDataSize);
