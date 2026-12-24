@@ -37,6 +37,7 @@ HEAP, HEAP_SIZE = 0x20000000, 0x8000000
 STUBS, SORT, STUBS_SIZE = 0x30000000, 0x30008000, 0x10000
 RETURN, TEB = 0x31000000, 0x32000000
 FILLS = (0xA7, 0x5C)
+LIMIT = 180   # seconds, for what never returns: a modular exponentiation takes 20 on a busy machine
 # return types narrower or wider than an int
 WIDTHS = {"unsigned char": 1, "char": 1, "Byte": 1, "ulong64": 8, "mp_word": 8}
 POINTERS = {"voidpf", "voidp"}
@@ -214,7 +215,7 @@ class Replay:
         return 0
 
     # -- running
-    def call(self, va, *args, seconds=20):
+    def call(self, va, *args, seconds=LIMIT):
         """Call an exe function; returns RAX, or XMM0's low float where the prototype says so. A Python float is passed as one."""
         mu, sp = self.mu, STACK + STACK_SIZE - 0x10008
         mu.mem_write(sp, struct.pack("<Q", RETURN))
@@ -268,7 +269,7 @@ class Replay:
                 before(self)
             prepared = len(self.log)   # what `before` wrote is undone, but is no result of the function
             mu.mem_write(sp, struct.pack("<Q", RETURN))
-            mu.emu_start(pc, RETURN, timeout=20_000_000)
+            mu.emu_start(pc, RETURN, timeout=LIMIT * 1_000_000)
             if mu.reg_read(RIP) != RETURN:
                 error = "did not return"
         except (UcError, MemoryError) as e:
@@ -302,8 +303,8 @@ class Replay:
         if not (exe[0] <= x < exe[1] and dll[0] <= y < dll[1]):
             return False
         p, q = struct.unpack("<QQ", self.read(x, 16)), struct.unpack("<QQ", self.read(y, 16))
-        return all(u == v or self.back.get(v) == u or self._imported(u) and self._imported(u) == self._imported(v) or exe[0] <= u < exe[1] and dll[0] <= v < dll[1]
-                   and self.read(u, 8) == self.read(v, 8) for u, v in zip(p, q))
+        return all(u == v or self.back.get(v) == u or self._imported(u) and self._imported(u) == self._imported(v)
+                   or exe[0] <= u < exe[1] and dll[0] <= v < dll[1] and self.read(u, 8) == self.read(v, 8) for u, v in zip(p, q))
 
     def _apart(self, va, differ, mine, theirs, returned):
         """Note how far apart two results are, if all that differs is floats."""
