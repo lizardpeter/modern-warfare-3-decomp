@@ -49,9 +49,9 @@ void CL_GetMouseMovementWithSensitivity(clientActive_t *cl, float *mx, float *my
 	*my = scale * *my;
 }
 
-// m_sens, registered the first time the mouse moves the view (the dvar system is up by then). A value the config
+// m_sens, registered the first time the mouse moves the view or an options menu shows it (the dvar system is up by then). A value the config
 // set before that (seta m_sens ...) is kept: registering a dvar that already exists takes its value.
-static float CL_MouseSensitivity()
+float CL_MouseSensitivity()
 {
 	if (!m_sens)
 		m_sens = Dvar_RegisterFloat("m_sens", 1.5f, 0.01f, 100.0f, DVAR_ARCHIVE,

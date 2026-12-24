@@ -2,6 +2,7 @@
 // Only the enhanced DLL itself is resolved; initialization prepares local filesystem
 // state. No system runtime, account, license or external provider is opened or queried.
 #include "enhanced/gdk.h"
+#include "enhanced/player_name.h"
 
 #include <windows.h>
 
@@ -18,14 +19,13 @@ namespace
 {
 // Local filesystem state, independent of every GDK interface.
 char s_folder[MAX_PATH];
-char s_gamertag[16] = "Unknown Soldier";
 }  // namespace
 
 GdkInterface *g_gdkAsync;
 
 const char *Gdk_Gamertag()
 {
-	return s_gamertag;
+	return PlayerName_Get();
 }
 
 const char *Gdk_GameFolder()

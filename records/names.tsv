@@ -2373,3 +2373,30 @@ iw5sp_ship	143F81850	data	phys_dragLinear	?phys_dragLinear@@3PBUdvar_t@@B	physic
 iw5sp_ship	143F81860	data	phys_dragAngular	?phys_dragAngular@@3PBUdvar_t@@B	physics/phys_ode.cpp	named	Phys_InitCommon stores the dvar it registers as 'phys_dragAngular' there	0.97
 iw5sp_ship	143F817A0	data	phys_gravityChangeWakeupRadius	?phys_gravityChangeWakeupRadius@@3PBUdvar_t@@B	physics/phys_ode.cpp	named	Phys_InitCommon stores the dvar it registers as 'phys_gravityChangeWakeupRadius' there	0.97
 iw5sp_ship	143F818D0	data	phys_jointPullThreshold	?phys_jointPullThreshold@@3PBUdvar_t@@B	physics/phys_ode.cpp	named	Phys_InitCommon stores the dvar it registers as 'phys_jointPullThreshold' there	0.97
+iw5mp_ship	14025ECF0	function	Cmd_AddCommandInternal		qcommon/cmd.cpp	semantic	(name, function, allocedCmd): links the caller's 0x18-byte entry at the head of cmd_functions unless the name is there, as reference 824D5868	0.99
+iw5mp_ship	14030EAB0	function	StringTable_GetAsset		universal/com_stringtable.cpp	semantic	(filename, &table): called with every "mp/*.csv" name, the table then read by 14030EAE0; reference 825E7AF8	0.99
+iw5mp_ship	14030EAE0	function	StringTable_GetColumnValueForRow		universal/com_stringtable.cpp	semantic	(table, row, column) to the cell's text, "" outside the table, as reference 825E7780	0.99
+iw5mp_ship	14030EB20	function	StringTable_Lookup		universal/com_stringtable.cpp	semantic	(table, comparisonColumn, value, valueColumn): the cell of the first row with the value, as reference 825E7928	0.99
+iw5mp_ship	14030EC20	function	StringTable_LookupRowNumForValue		universal/com_stringtable.cpp	semantic	(table, comparisonColumn, value): the row, or below 0, as reference 825E7638	0.99
+iw5mp_ship	1400ED580	function	StringTable_GetRowCount		universal/com_stringtable.cpp	semantic	(table): its row count (+0x0C); the bound of every loop over a table's rows; reference 825E7998	0.95
+iw5mp_ship	140276270	function	LiveStorage_OpenPersistentData		qcommon/com_storage.cpp	semantic	(StructuredDataBuffer *, controllerIndex): the player's stats (0x2FFC bytes, 144AD6374), or a demo's; false until they are loaded. The reference has LiveStorage_GetPersistentDataBuffer inlined with the size; descriptive name	0.8
+iw5mp_ship	1402745E0	function	LiveStorage_DataGetInternalInt		qcommon/com_storage.cpp	semantic	(path, count, buffer): an int, short, byte or bool of mp/playerdata.def, with the reference's messages (824E0E98)	0.99
+iw5mp_ship	1402748E0	function	LiveStorage_DataSetInternalInt		qcommon/com_storage.cpp	semantic	(path, count, value, buffer, modifiedFlags): the value as text to LiveStorage_DataSetInternalString, as reference 824E0CB8	0.99
+iw5mp_ship	140274A80	function	LiveStorage_DataSetInternalString		qcommon/com_storage.cpp	semantic	(path, count, text, buffer, modifiedFlags), with the reference's messages (824E0B90)	0.99
+iw5mp_ship	140277BD0	function	LiveStorage_PlayerDataGetIntByName		qcommon/com_storage.cpp	semantic	(controllerIndex, name), as reference 824E8D90	0.95
+iw5mp_ship	1402780D0	function	LiveStorage_PlayerDataSetIntByName		qcommon/com_storage.cpp	semantic	(controllerIndex, name, value), as reference 824E8BC8	0.95
+iw5mp_ship	1402779D0	function	LiveStorage_PlayerDataGetArrayBoolByName		qcommon/com_storage.cpp	semantic	(buffer, array, entry), with the reference's messages (824E1B80)	0.99
+iw5mp_ship	140277E90	function	LiveStorage_PlayerDataSetArrayBoolByName		qcommon/com_storage.cpp	semantic	(buffer, array, entry, value), with the reference's messages (824E1E50)	0.99
+iw5mp_ship	140277FB0	function	LiveStorage_PlayerDataSetArrayIntByName		qcommon/com_storage.cpp	semantic	(buffer, array, entry, value), with the reference's messages (824E23E0)	0.99
+iw5mp_ship	140276F10	function	LiveStorage_IsItemUnlockedFromTable		qcommon/com_storage.cpp	semantic	(buffer, table, row) over mp/unlocktable.csv: level, challenge, weapon rank, as reference 824E9470	0.99
+iw5mp_ship	140279600	function	LiveStorage_SetPlayerCardItemField		qcommon/com_storage.cpp	semantic	(controllerIndex, field, item, value), as reference 824E3AC0	0.95
+iw5mp_ship	14027A4E0	function	LiveStorage_StatsWriteNeeded		qcommon/com_storage.cpp	semantic	(controllerIndex): marks the stats changed (+0x3002) and the menus' cached expressions, as reference 824E1940	0.95
+iw5mp_ship	1400B2990	function	GamerProfile_UpdateProfileFromStats		client/gamerprofile.cpp	semantic	(controllerIndex, statsSource): the profile's experience_MP, prestige_MP, card and unlock bits from the stats, as reference 8235F8C8	0.95
+iw5mp_ship	1400B2490	function	GamerProfile_UpdateProfileCardUnlocks		client/gamerprofile.cpp	semantic	iconUnlocked and titleUnlocked bits from mp/unlocktable.csv, as reference 8235F330	0.95
+iw5mp_ship	1400B2BC0	function	GamerProfile_UpdateProfileItemUnlocks		client/gamerprofile.cpp	semantic	the unlock bits of mp/profileUnlockTable.csv's items, as reference 8235F550	0.95
+iw5mp_ship	1400B2480	function	GamerProfile_UpdateProfileAndSaveIfNeeded		client/gamerprofile.cpp	semantic	(controllerIndex): 1400B3A40(controllerIndex, 1), as reference 823610F8 does GamerProfile_UpdateCommand	0.9
+iw5mp_ship	1400D4120	function	CL_GetMaxXPMP		client_mp/cl_rank.cpp	semantic	(): column 7 of mp/rankTable.csv's row for the rank in its row "maxrank", as reference 82352D88 (inlined)	0.95
+iw5mp_ship	1402EEEE0	function	Menus_FindByName		ui/ui_shared.cpp	semantic	(UiContext *, name): the menu among Menus[640] (+0x38, menuCount +0x1438) with that window name, as reference 825BCA70	0.99
+iw5mp_ship	1402EF940	function	Menus_OpenByName		ui/ui_shared.cpp	semantic	(UiContext *, name): Menus_FindByName, Menus_Open, as reference 825CC740	0.95
+iw5mp_ship	140278A30	function	LiveStorage_SaveStats		qcommon/com_storage.cpp	semantic	(controllerIndex): sends changed stats unless menu_resetstats_warning is open, as reference 824ECA38	0.95
+iw5mp_ship	1402EF550	function	Menus_Open		ui/ui_shared.cpp	semantic	(UiContext *, menu, keepPriority): the menu to the top of menuStack (+0x1440, openMenuCount +0x14C0) and its onOpen script, as reference 825CC490	0.95
