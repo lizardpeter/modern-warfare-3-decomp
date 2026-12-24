@@ -200,7 +200,7 @@ read where it was, so it is no older; the keys and the clock are read after the 
 The waits, in `R_LatencyFrameStart`:
 
 1. **The engine's limits.** The GPU at most one frame behind, as the original, with mode 0; two with the others, which keep the
-   queue short themselves (one costs frames when the main thread, the render thread and the GPU each take a good part of
+   queue short themselves, the built-in one once it knows how long frames take (one costs frames when the main thread, the render thread and the GPU each take a good part of
    the frame's time: at 2 ms each, 2.9 ms a frame instead of 2.1). And the hand-over to the render thread free, which the
    original finds out after the input (B0048). It costs nothing: the render thread can't start on the frame earlier anyway.
 2. **The vendor's sleep**, for modes 2 to 4.
@@ -241,5 +241,18 @@ number.
   order with its number, a new swap chain, a frame in two submissions, one drawn twice, one not shown, a driver that never answers.
 - `test_latency_frame.cpp`: `r_latency.cpp` on the test's own clock, engine, GPU and Windows waits.
 - `tests/enhanced/test_latency.py` and `test_vulkan_frame.py`: the hook, nothing without Vulkan, the render thread's frame.
-@@MEASURED@@
+- The game under Wine with the software driver, a private match on Seatown, switching every 12 seconds between the way it was before
+  (waits in the middle of the frame, RB_SwapTimeout), mode 0 and mode 1. The averages, milliseconds:
+
+  | | Mouse read to submission | to the end on the GPU | Frame |
+  | --- | --- | --- | --- |
+  | In the match, before | 830 | 1589 | 814 |
+  | mode 0 | 690 | 1365 | 687 |
+  | mode 1 | 334 | 1004 | 690 |
+  | In the menus, before | 99 | 204 | 110 |
+  | mode 0 | 109 | 227 | 123 |
+  | mode 1 | 62 | 176 | 118 |
+
+  Other programs shared the two processor cores that also stood in for the GPU, so only the comparison counts, and between "before" and
+  mode 0 not even that.
 - Not checked: the vendors' real drivers, a graphics card, Windows. The machine this was built on has none of them.
