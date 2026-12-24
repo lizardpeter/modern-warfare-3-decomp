@@ -629,11 +629,11 @@ static void TestQueue()
 	s_failing = false;
 	Stop();
 
-	// Throttled, the other threads stop.
+	// In a match the other threads stop.
 	s_slow = 5;
 	if (!Start(1, 4))
 		return;
-	GfxVkPipelines_Throttle(true);
+	GfxVkPipelines_SetPace(GFXVK_PACE_PLAYING);
 	usleep(20000);
 	LoadPrograms(COUNT);
 	start = GfxVkPlatform_Milliseconds();

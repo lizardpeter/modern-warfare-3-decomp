@@ -12,10 +12,10 @@
 enum
 {
 	// What is made first (GfxVkPipeline_Queue): what this player drew before, then what the materials of the zone can be
-	// drawn with, then their techniques for directional fog, which most maps don't turn on.
+	// drawn with, then what of that most maps never show: directional fog, omnidirectional and dynamic lights, thermal sights.
 	URGENCY_DRAWN = 0,
 	URGENCY_MATERIAL = 1,
-	URGENCY_FOG = 2,
+	URGENCY_RARE = 2,
 
 	MAX_RECORDS = 8192,        // in the list's file, those drawn last kept (a match draws with about 200)
 	MAX_CACHE = 256 << 20,     // bytes of the driver's cache
@@ -512,7 +512,7 @@ static void Save()
 	s_savedAt = GfxVkPlatform_Milliseconds();
 }
 
-// The first thread with nothing to make. A game that ends without a word (or is ended) has lost at most the last seconds.
+// The first thread between two pipelines. A game that ends without a word (or is ended) has lost at most the last seconds.
 static void Idle()
 {
 	if (GfxVkPlatform_Milliseconds() - s_savedAt >= SAVE_MILLISECONDS)
@@ -641,9 +641,12 @@ static u32 VertexTypesOf(const Material *material, const MaterialTechniqueSet *s
 	return 1u << VERTDECL_PACKED | world;
 }
 
-static bool HasDirectionalFog(u32 type)
+static u32 UrgencyOf(u32 type)
 {
-	return type >= TECHNIQUE_EMISSIVE && type < TECHNIQUE_LIGHT_SPOT && (type - TECHNIQUE_EMISSIVE) & 1;
+	const bool lit = type >= TECHNIQUE_LIT && type < TECHNIQUE_LIGHT_SPOT;
+	const bool fog = type >= TECHNIQUE_EMISSIVE && type < TECHNIQUE_LIGHT_SPOT && (type - TECHNIQUE_EMISSIVE) & 1;
+	// of each 16 lit techniques, 10 and 11 are the spot light's with a pattern, 12 to 15 the omnidirectional light's
+	return type >= TECHNIQUE_LIGHT_SPOT || fog || (lit && ((type - TECHNIQUE_LIT) & 15) >= 10) ? URGENCY_RARE : URGENCY_MATERIAL;
 }
 
 static bool WasAsked(const MaterialPass *pass, u32 stateBits0, u32 targets, u32 vertexTypes)
@@ -743,7 +746,7 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 				for (u32 target = 0; layout && target < TARGET_COUNT; target++)
 					if (targets >> target & 1)
 						ways += QueuePass(pass, stateBits, &gfxRenderTargets[target], layout,
-							HasDirectionalFog(type) ? URGENCY_FOG : URGENCY_MATERIAL);
+							UrgencyOf(type));
 			}
 		}
 	}
@@ -766,7 +769,7 @@ void VkPipelines_ZoneLoaded()
 	const double start = GfxVkPlatform_Milliseconds();
 	const u32 before = GfxVkPipelines_Count();
 	u32 ways = 0;
-	GfxVkPipelines_Throttle(false);
+	GfxVkPipelines_SetPace(GFXVK_PACE_LOADING);
 	if (!s_asked)
 		s_asked = (Asked *)GfxVkPlatform_Alloc(sizeof(Asked) * ASKED_TABLE);
 	s_round++;                         // an earlier zone's techniques may have lain where this one's do
@@ -788,17 +791,20 @@ bool VkPipelines_HoldLoading()
 	const double now = GfxVkPlatform_Milliseconds();
 	if (!s_holding)
 		s_heldSince = now;
-	const u32 left = GfxVkPipelines_Pending(GFXVK_URGENCIES);
-	s_holding = left && now - s_heldSince < (double)r_vkPipelineWait->current.integer;
+	const u32 left = GfxVkPipelines_Pending(GFXVK_URGENCIES), wanted = GfxVkPipelines_Pending(URGENCY_RARE);
+	s_holding = wanted && now - s_heldSince < (double)r_vkPipelineWait->current.integer;
 	if (s_holding)
+	{
+		GfxVkPipelines_SetPace(GFXVK_PACE_AWAITED);
 		return true;
-	GfxVkPipelines_Throttle(true);  // the match has the processor now
+	}
+	GfxVkPipelines_SetPace(GFXVK_PACE_PLAYING);
 	const GfxVkPipelineStats *stats = &gfxVkPipelineStats;
 	double shaderMs;
 	const u32 shaders = VkShader_Count(&shaderMs);
 	Line line = {};
 	line << "Vulkan pipelines: " << shaders << " shaders converted in " << shaderMs << " ms, " << stats->ahead << " made ahead in " << stats->aheadMs << " ms of the threads' time, "
-		<< left << " left; the loading screen waited " << now - s_heldSince << " ms. By draws so far: " << stats->byDraws
+		<< wanted << " and " << left - wanted << " rare ones left; the loading screen waited " << now - s_heldSince << " ms. By draws so far: " << stats->byDraws
 		<< " made, " << stats->taken << " taken from the queue, " << stats->waited << " waited for";
 	Log(&line);
 	s_waits = 0;

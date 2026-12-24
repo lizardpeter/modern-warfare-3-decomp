@@ -365,7 +365,7 @@ static volatile char s_lock;
 static GfxVkThread s_threads[MAX_THREADS];
 static u32 s_threadCount;
 static u32 s_stopping;
-static bool s_throttled;
+static GfxVkPipelinePace s_pace;
 static GfxVkSemaphore s_work;           // counts at least what is queued
 static GfxVkSemaphore s_made;           // posted for a draw that waits
 static u32 s_waiters;
@@ -570,7 +570,7 @@ static void RunThread(void *argument)
 	{
 		GfxVkPipeline *entry = nullptr;
 		Lock();
-		for (u32 i = 0; i < GFXVK_URGENCIES && !entry && (!self || !s_throttled); i++)
+		for (u32 i = 0; i < GFXVK_URGENCIES && !entry && (!self || s_pace != GFXVK_PACE_PLAYING); i++)
 			entry = s_queues[i].first;
 		if (entry)
 		{
@@ -589,7 +589,7 @@ static void RunThread(void *argument)
 			gfxVkPipelineStats.aheadMs += took;
 			Unlock();
 		}
-		else if (!GfxVkPlatform_Wait(&s_work, 500) && !self && s_idle)
+		if ((entry || !GfxVkPlatform_Wait(&s_work, 500)) && !self && s_idle)
 			s_idle();
 	}
 }
@@ -608,7 +608,7 @@ void GfxVkPipelines_Start(u32 threads, const void *cacheData, u64 cacheSize, voi
 	}
 	s_idle = idle;
 	s_stopping = 0;
-	s_throttled = false;
+	s_pace = GFXVK_PACE_LOADING;
 	if (!GfxVkPlatform_CreateSemaphore(&s_work))
 		return;
 	if (!GfxVkPlatform_CreateSemaphore(&s_made))
@@ -629,13 +629,15 @@ void GfxVkPipelines_Start(u32 threads, const void *cacheData, u64 cacheSize, voi
 	}
 }
 
-void GfxVkPipelines_Throttle(bool throttle)
+void GfxVkPipelines_SetPace(GfxVkPipelinePace pace)
 {
 	Lock();
-	const bool wake = s_throttled && !throttle;
-	s_throttled = throttle;
+	const GfxVkPipelinePace was = s_pace;
+	s_pace = pace;
 	Unlock();
-	if (wake && s_threadCount)
+	for (u32 i = 0; i < s_threadCount && (was == GFXVK_PACE_AWAITED) != (pace == GFXVK_PACE_AWAITED); i++)
+		GfxVkPlatform_HurryThread(&s_threads[i], pace == GFXVK_PACE_AWAITED);
+	if (was == GFXVK_PACE_PLAYING && pace != was && s_threadCount)
 		GfxVkPlatform_Post(&s_work, s_threadCount);
 }
 

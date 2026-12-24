@@ -321,12 +321,14 @@ const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkP
 enum { GFXVK_URGENCIES = 3 };
 bool GfxVkPipeline_Queue(const GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, u32 urgency);
 
-// The threads, at a priority below everything of the game's. `idle` is called on the first of them, now and then, while
-// nothing is queued. cacheData: what GfxVkPipelines_CacheData gave an earlier
+// The threads, at a priority below everything of the game's. `idle` is called on the first of them, between two pipelines
+// and twice a second while nothing is queued. cacheData: what GfxVkPipelines_CacheData gave an earlier
 // run on this GPU and driver, or null; the caller has checked that it is.
 void GfxVkPipelines_Start(u32 threads, const void *cacheData, u64 cacheSize, void (*idle)());
-// While throttled only the first thread goes on: in a match.
-void GfxVkPipelines_Throttle(bool throttle);
+// While a map loads all the threads work, in a match only the first goes on; with nothing else to do but wait for them, they
+// all run at the priority of the game's.
+enum GfxVkPipelinePace : u32 { GFXVK_PACE_LOADING, GFXVK_PACE_PLAYING, GFXVK_PACE_AWAITED };
+void GfxVkPipelines_SetPace(GfxVkPipelinePace pace);
 void GfxVkPipelines_StopThreads();  // finishes only what they are making; draws go on making their own
 void GfxVkPipelines_Shutdown();     // the GPU must be done with them
 u32 GfxVkPipelines_Count();
