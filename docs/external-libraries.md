@@ -9,6 +9,7 @@ also identified by name (`records/library.tsv`) and, where a test reaches it, ru
 | [zlib](../external/zlib-1.1.4) | 1.1.4, with minizip's `unzip.c` 0.15, changed by the game | Zlib | Its copyright strings; every function tested behaves as this source built with `FASTEST` |
 | [libtomcrypt](../external/libtomcrypt-1.17) | 1.17 | public domain | The Xbox 360 PDB's library path (`libs/libtomcrypt-1.17`); every function tested behaves as this source |
 | [libtommath](../external/libtommath-0.41) | 0.41 | public domain | The same (`libs/libtommath-0.41`) |
+| [ode](../external/ode-0.5.0) | 0.5.0, changed by the game | BSD-3-Clause (its choice of two; LICENSE.TXT, the LGPL, comes along) | Line numbers in the Xbox 360 PDB; see below |
 | [speex](../external/speex-1.1.9) | 1.1.9, changed by the game | BSD-3-Clause | Best fit of 1.1.7 to 1.1.9 when run side by side; see below |
 | [libHttpClient](../external/libHttpClient) | e169f59 (2024-03-05) | MIT | Black Ops 2's Store exe has this one; the same log strings are here. Not checked further |
 | [xbox-live-api](../external/xbox-live-api) | 8744d20 (GDK 2406) | MIT | As above: the nearest public revision, not exact |
@@ -16,11 +17,17 @@ also identified by name (`records/library.tsv`) and, where a test reaches it, ru
 
 Only multiplayer has Speex. Also there, but not in `external/`:
 
-- **libjpeg 6b:** only its version string and message table are left; no function refers to them, so nothing is linked that could
-  be replaced or named. The JPEG reader that is used is stb_image's.
-- **stb_image:** an early 1.x, as `mjpeg/stb_image.c`, changed to give brightness and color planes. Its functions are in
-  `records/names.tsv`; no published revision that old is known.
-- **ODE:** `physics/ode/src/`, the physics engine's solver, a changed copy of a version not identified yet.
+- **libjpeg 6b:** only its version string (`6b  27-Mar-1998`) and its message table (a 79-pointer table into the messages, with
+  no code referring to it) are left, so nothing is linked that could be replaced or named. The JPEG reader that is used is
+  stb_image's; the JPEG *writer* is the game's own `jpeg_encode` class (below).
+- **stb_image:** version 1.29 (2010-08-16), as `mjpeg/stb_image.c`, changed so the picture comes out as brightness and color
+  planes through a caller's texel callbacks (`stbi_jpeg_load_from_memory_swizzle`) and allocates from the caller's pool
+  (`stbi_set_memglob`, `stb_malloc`). 1.29 isn't in nothings/stb (which starts at a later one); the match is by its own version
+  string, and by its functions' line gaps in the Xbox 360 PDB matching a copy published in other projects. Its functions are in
+  `records/library.tsv` and 21 of them run against that source (`tests/library/test_stb_image.py`).
+- **The Motion-JPEG encoder** (`mjpeg/jpeg.cpp`, `jpeg_encode`): the game's own class, not a library. It writes the JPEG
+  screenshots and the frames of the in-game video recorder. It is kept (not a library to replace); the enhanced reader reads
+  back what it writes as a test.
 
 The Xbox 360 reference also links libvpx, miniupnpc and libnatpmp. The Store exes show no trace of them: UPnP is
 DemonWare's own `bdUPnP` there. No public source: DemonWare, Bink, XAL.
@@ -42,8 +49,76 @@ Found by running them beside the source until every difference had an explanatio
 - **libtomcrypt:** no argument checks (`ARGTYPE` 3); ciphers Rijndael and DES only, hashes SHA-1, SHA-256, MD5 and Tiger only (that
   sizes `hash_state` and `symmetric_key`, and so every structure around them). Fortuna is in multiplayer only.
 - **libtommath:** 28-bit digits, `MP_PREC` 64 (upstream's is 32).
-- **speex:** floating point. The game added three floats to the narrowband decoder's state, after `pitch_gain_buf_idx`, that follow
-  the voice's level, with requests of its own in `nb_decoder_ctl` to read them.
+- **speex:** floating point. The narrowband decoder's state has three more floats after `pitch_gain_buf_idx` that follow the voice's
+  level, and `nb_decoder_ctl` answers a request (900) that returns it as a percentage: the code is that of later Speex's
+  `SPEEX_GET_ACTIVITY`, under another number. Nothing in the game asks: its only `speex_decoder_ctl` calls are `Decode_Init`'s, for
+  the enhancer, the rate and the frame size.
+- **ode:** single precision, no assertions, without its trimesh library (`collision_trimesh_box.cpp` reads the game's own triangle
+  lists). See the next section.
+
+## ODE, the physics engine's solver
+
+`physics/ode/src/` moves ragdolls, vehicles and loose objects. The collision shapes, the contacts and the vehicles around it
+(`physics/*.cpp`) are the game's own.
+
+**Which version.** The Xbox 360 PDB has the line of every function, so each upstream revision can be laid beside it: how many of
+the reference's functions exist there, and how many neighbours lie the same number of lines apart. Both counts peak from
+2004-05-29 to 2004-09-21 (327 of 427 names, 203 of the gaps) and fall from then on. `ode/odemath.h` narrows it: the PDB has
+`dMULTIPLY0_333` at line 183 and `dMULTIPLY2_333` at 185, as upstream until 2004-06-19, when they moved to 201 and 203. The release in that window is
+0.5.0 of 2004-05-29. The game carries three later fixes of upstream's: an angular motor's axis on the first body was overwritten with the
+world's (2004-09-29), a joint's limits can be set in either order (2005-12-01), and a motor that stands still at its upper
+limit pushes the right way (2006-07-10).
+
+**What the game changed** (`external/config/ode/game_layout.h` has the structures, checked against the exe's own offsets):
+
+- Bodies, joints and worlds are initialized in memory the game owns (`ODE_BodyInit`, `ODE_InitJoint`, `ODE_WorldInit`), from pools of
+  504 bodies and 2,016 geometries (multiplayer), and up to 1,024 joints per world. Position to angular velocity lie together at a body's end.
+- The joints' function tables are a type number and two switches (`jointGetInfo1`, `jointGetInfo2`). New joint types: orientation
+  and path, for vehicles.
+- Geometry classes are the box, the transform (with an offset of its own), the simple space and six user classes, which hold the
+  game's shapes. Contacts have three floats per vector and surface flags instead of the two geometries. Pairs with a disabled
+  body are skipped.
+- The solver's core is rewritten: rows of 0x90 bytes at the end of the world, a second loop for a single body, another random order,
+  no warm start and no `alloca`: an island has room for 14 bodies and 95 joints. An island of more joints is put to sleep; more
+  bodies overrun the arrays (B0056).
+
+**Which functions.** 155 of upstream's and 279 of the game's own functions around them are named in multiplayer, 157 and 283 in single
+player. They came from the order of the code: the linker keeps a file's functions together, sorted by name, so the
+reference's sorted list and the exe's code line up (`tools/match/file_order.py`, docs/matching.md). Each name then had to agree with
+the call graph, and small functions were read. 408 of the single player functions are the same instructions as
+multiplayer's.
+
+**Is it the source?** `tests/library/test_ode.py` runs 113 of the 155 in multiplayer, and 114 of the 157 in single player, bit for
+bit as upstream's source: all the vector, quaternion, matrix and mass functions, the box against box collider, the joints' limits and rows, the
+integration of a body (`dxStepBody`), and the bodies' and spaces' bookkeeping. They run on random input and on every state that
+a few small scenes bring up: boxes that fall on the ground, two boxes in contact, a jointed chain. The C runtime's `sinf`, `atan2f`
+and so on are modelled, the same for both sides, so their last bits are Microsoft's and untested. The other 42:
+
+- changed by the game, so there is nothing to compare: the solver's core (`SOR_LCP`, `compute_invM_JT`, `multiply_J`,
+  `dxQuickStepper`, `dxProcessIslands`, `dWorldQuickStep`), the making and destroying of bodies, joints and geometries, the
+  transform, the table of colliders, and the spaces' pairs (disabled bodies);
+- the same but for a change: `ContactGetInfo2` writes everything upstream does and one field more; `amotorComputeGlobalAxes`,
+  `dxJointLimitMotor::set` and `addLimot`, with the four functions that call them, have the three later fixes;
+- not run: five functions of `collision_trimesh_box.cpp`. Upstream's need the OPCODE library's headers and keep their state in
+  globals.
+
+**Could the current release replace it?** No, and the enhanced build doesn't. ODE is alive (0.16.6 is the newest release), but:
+
+- It has no place for what the game added, which the game's code reads and writes in ODE's own structures: contact flags, the
+  orientation and path joints, one-sided rows, disabled bodies in collisions, worlds saved and stepped from saved states. The 279
+  functions around it would have to be rewritten against other structures, for a library that then isn't upstream's any more.
+- It moves things differently, if only a little. A hanging chain of five bodies and three sliding boxes, set up the same and
+  stepped 60 times (a second): the current release ends up to 0.5 units from the game's solver, 0.5.0 itself up to 0.8, because each
+  solves the rows in another random order and stops after ten rounds. Moving the start by 0.0001 moves the game's result by 0.0001,
+  so this is the solver, not chance. What a tuned vehicle or a ragdoll in a corner does with that is unknown.
+- Nothing would be gained that shows. What it adds is joint types, collision shapes and threading that the game doesn't call.
+
+**Defects fixed upstream since.** The commits since 0.5.0 that name a fix in the files the game has were read for crashes, endless
+loops, NaN and writes out of bounds. None is a defect of the game's copy: they concern code that isn't linked or that the game
+replaced, or are in already. The one that came closest, boxes falling through triangles whose edge is almost parallel to the
+box's (2006-10-30), didn't show in 20,000 such cases, and 6,000 random box and triangle collisions gave no NaN and no contact past
+the limit. So P0047 stays unused. Fixes that only change how things move are left out on purpose: the game's solver, like
+upstream's until 2013, shuffles friction rows in among the contact rows they depend on. B0056 is the game's own defect.
 
 ## Which functions are theirs
 
@@ -53,6 +128,8 @@ confidence, as in `records/names.tsv`. The methods, strongest first:
 - `structure`: its slot in one of LibTomCrypt's descriptor tables in the exe, which name 62 functions outright;
 - `code` (single player): the same instructions as an identified multiplayer function, addresses apart (`tools/match/parallel.py`);
 - `content`, `callee`: suggested by `tools/external/identify.py`, then checked;
+- `file-order`: its place among its file's functions in the linker's order, with the calls (`+callee`, `+caller`) or a reading
+  (`+semantic`) that confirm it;
 - `string`: the only function in the exe, and the only one in the source, with a string of its log messages;
 - `semantic`: read against the source.
 
@@ -70,6 +147,8 @@ that passes on every state it was seen in is `matches` in `records/functions.tsv
 |---|---|---|
 | zlib, with `unzip.c` | 64 of 67 | 57 of 63 |
 | libtomcrypt and libtommath | 253 of 255 | 244 of 246 |
+| stb_image (JPEG) | 21 of 21 | not linked |
+| ode | 113 of 155 | 114 of 157 |
 
 Not `matches`, on purpose:
 
@@ -79,6 +158,7 @@ Not `matches`, on purpose:
 - **`exptmod`** (`ltm_desc.c`): 1 of 5 states leaves another value in digits past the number's end. Libtommath 0.41 copies one digit
   too many out of an array it never set there (`bn_fast_s_mp_mul_digs.c`), so the source doesn't say what it should be.
 - **`yarrow_done`** is never called.
+- **ODE's** other 42 and 43 functions: see its section above.
 - **Speex** is compiled with relaxed floating point, so it can't match bit for bit, and its decoder is changed. Of the functions a first
   test reached, 45 gave the source's results to within 1%. Named, not `matches`.
 
@@ -91,8 +171,10 @@ current release (`ENHANCED` in `tools/external/libraries.py`), compiled into the
 |---|---|---|---|
 | [zlib](../external/zlib-1.4) | 1.1.4 | 1.4 | P0041 |
 | [minizip's zip reader](../external/minizip-1.4) | 0.15 | the one with zlib 1.4 | P0045 |
-| [libtomcrypt](../external/libtomcrypt-1.18.2) (key exchange only) | 1.17 | 1.18.2 | P0042 |
-| [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042 |
+| [libtomcrypt](../external/libtomcrypt-1.18.2) | 1.17 | 1.18.2 | P0042, P0046 |
+| [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042, P0046 |
+| [libjpeg-turbo](../external/libjpeg-turbo-3.2.2), instead of stb_image's JPEG reader | 1.29 | 3.2.2 | P0044 |
+| [Opus](../external/opus-1.6.1), instead of Speex | 1.1.9 | 1.6.1 | P0043 |
 
 **zlib (P0041).** Seven functions are all the game calls, and nothing outside them looks into a stream's state, so
 `enhanced/zlib/zlib_current.cpp` replaces them together. `inflateInit_` is a jump to `inflateInit2_` too short to patch, and
@@ -119,15 +201,57 @@ reader decompresses into a buffer it throws away.
 One place gives a handle to something that isn't the reader, in the original and here alike: the list of recorded matches (`1400B8B00`,
 `1400B8F70`, `1400B9050`) asks the C runtime for the length of the file behind a handle, which is wrong for a `.demo` inside an archive.
 
-**libtomcrypt and libtommath (P0042).** Five functions carry the key exchange (`enhanced/DW/ecc.cpp`). `external/config/libtom/`
-holds the options (the P-224 curve and what it needs), the random numbers from `bcrypt.dll`, and `ecc_current.c`, which also
-checks a peer's key more strictly. The same files as black-ops-2-decomp's. The exe's other uses stay on 1.17: the hashes and the RSA
-signature check of fast files.
+**libtomcrypt and libtommath (P0042, P0046).** 1.18.2 and 1.3.0 are the newest releases (libtommath 1.3.1 is only a release
+candidate). In multiplayer nothing of the old versions runs any more, but for `ecc_import`, a jump to the replaced `ecc_import_ex`:
+
+- **The key exchange** (P0042, `enhanced/DW/ecc.cpp`): five functions, with stricter checks of a peer's key. P0046 also replaces
+  `bdECCKey::init`, which set up a Yarrow generator that nothing read since P0042: the last use of the old AES and generators.
+- **The signature check of fast files** (P0046, `enhanced/libtomcrypt/tomcrypt_current.cpp`): `rsa_import`, `rsa_verify_hash_ex` and
+  `rsa_free`. The game's own `DBX_AuthLoad_ValidateSignature` still calls them with its key, padding (PSS), salt length (8) and
+  hash (SHA-256), and decides. 1.18.2 knows one looser padding that 1.17 doesn't, so any padding but PSS is refused.
+- **Hashes** (P0046): SHA-256 for fast files, Tiger and MD5 for DemonWare, SHA-1 for the online memory hash. A state is no larger
+  than the 0x70 bytes the game keeps for one.
+
+Three functions in the exe still copy the old `ltm_desc` into the old `ltc_mp`; nothing reads it.
+
+The tables of hashes, generators and big-number functions:
+
+- The library's own are filled in when it is compiled (`external/config/libtom/tables.c`) and never written, so threads can't meet in them.
+- The game's table of hashes stays, because `MemoryHashInfo` reads it directly. `register_hash` puts the current library's functions in
+  it. The original looked for a free place and filled it with no lock, though zones load on a thread of their own (B0053); now each
+  hash has a fixed place and its name is written last.
+
+`external/config/libtom/` also holds the options (only what the game uses), the random numbers from `bcrypt.dll`, `ecc_current.c`
+(the key exchange's checks, as in black-ops-2-decomp) and `sha256.c`. That one is upstream's file built without
+`LTC_CLEAN_STACK`, which wipes the stack after every 64 bytes; the exe's copy doesn't wipe it either. Timed natively side by side on 0x2000-byte pieces, SHA-256 runs
+at 295 to 345 MB/s against the exe's 280 to 315, and one signature check takes 0.11 ms against 0.19.
+
+**libjpeg-turbo (P0044).** The JPEG pictures the menus download — other players' screenshots and their thumbnails, and the
+message of the day — went through stb_image 1.29, which reads them into brightness and color planes for the menu texture. The
+game calls it at two points, `stbi_jpeg_info_from_memory` (14021B560) and the game's own `stbi_jpeg_load_from_memory_swizzle`
+(14021BE60); nothing else in the exe reads a JPEG. `enhanced/mjpeg/stb_image.cpp` replaces both at that boundary, keeping the
+picture's size, the texel callbacks and the memory the caller gives, and reads with libjpeg-turbo 3.2.2 instead (plain C, no
+SIMD: the pictures are small). `external/config/libjpeg-turbo-3.2.2/` has the options and `iw5_jpeg.c`, which drives the library
+and makes every error — a truncated, oversized or hostile picture included — end in `setjmp`'s second return with the pool
+freed and nothing shown. stb_image 1.29 trusts the file: a Huffman table with more than 256 codes overruns the stack and return
+address (B0047), a picture wider than the texture is written outside it (B0048), and a file cut off after a marker loops for
+ever (B0049); all three are fixed, and progressive and gray JPEGs, which 1.29 refuses, are read. The Motion-JPEG screenshot and
+video *writer* stays the game's own `jpeg_encode` class, not a library; it is left alone, and the new reader reads back what it
+writes as a test. The faithful build keeps stb_image.
+
+**Opus (P0043).** Speex's own authors replaced it with Opus. The build is the float one for SSE2, without the neural `dnn/` parts;
+its options are `external/config/opus/config.h`. `enhanced/groupvoice/voice_codec.cpp` is all that calls it. Eight of the game's
+functions and three calls around it are replaced, since they assume Speex's rate, frames and packet sizes
+([Voice chat](enhanced-build.md#voice-chat-p0043)). The packets are Opus's own, so voice works only between players on the
+enhanced build. Speex stays in the exe, and is never called.
+
+Not replaced, for good:
+
+- **ODE:** the game's copy has structures and joints of its own that a newer one lacks, and moves things a little differently; see its
+  section above.
 
 Not replaced yet:
 
-- **Speex:** next, by Opus, as in Black Ops 2 (its P0102): voice capture and playback assume Speex's frames and rate.
-- **stb_image's JPEG reader** (libjpeg-turbo in Black Ops 2).
 - **libHttpClient, xbox-live-api, rapidjson** serve Xbox Live and need parts of Microsoft's kit that aren't public.
 
 A library function is called `lib_<library>_<name>` in the build (`tools/symbols.py`), `_2` for the second copy, so that names
@@ -138,4 +262,5 @@ like `add` can't be taken for the game's.
 - `tools/external/libraries.py`: each library's upstream commit, the files copied and the compile flags.
 - `tools/external/vendor.py`: copies them. `--check` compares every file with upstream's git blob id (`external/manifest.tsv`). Never
   edit these files; build configuration goes in `external/config/`.
+- `tools/match/file_order.py`: a reference file's functions beside the exe's, in the linker's order (docs/matching.md).
 - `tools/external/identify.py`: suggests names, from constants, structure offsets, the call graph and the order of the files.

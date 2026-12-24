@@ -16,20 +16,20 @@
     },
     {
       "file": "iw5/sourcefiles.jsonl",
-      "sha256": "f6ecef38fe31799c29cc08a5d3657fc99caaa3c7e62dc9b9cf46f0d1ff33ed46",
-      "rows": 1700,
+      "sha256": "e09df81c20aa6b60291154e14c14f50d88891c0c85c31b7fc591be54f5f4f055",
+      "rows": 1718,
       "cypher": "UNWIND {{ROWS}} AS r MERGE (s:Subsystem {name:r.subsystem}) MERGE (f:SourceFile {path:r.path}) MERGE (f)-[:PART_OF]->(s)"
     },
     {
       "file": "iw5/functions-iw5mp_ship.jsonl",
-      "sha256": "4fc47f0327d8e63636fc7cf51497d59bef87648f308e4aff06dceb1d64a072b9",
-      "rows": 14476,
+      "sha256": "b643929230ef80f04613b99a1d3001cf1f9a5ed777c596b65d9d477254aa4526",
+      "rows": 14482,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
     {
       "file": "iw5/functions-iw5sp_ship.jsonl",
-      "sha256": "3fdcd089e544bc5f54d51ed40979563cfa8cba23186befcb11ceaf5649235baf",
-      "rows": 13975,
+      "sha256": "39f0a2d44859a19370472dc63287686eb73eff279563276068323c5b51d04a34",
+      "rows": 13976,
       "cypher": "UNWIND {{ROWS}} AS r MATCH (b:Build {id:r.build}) MERGE (fn:Function {key:r.key}) SET fn.name = coalesce(fn.name, r.name), fn.symbol = r.symbol MERGE (fi:FunctionInstance {id:r.id}) SET fi.build=r.build, fi.va=r.va, fi.size=r.size, fi.status=r.status, fi.type=r.type, fi.src=r.src, fi.bytes_sha256=r.sha MERGE (fi)-[:INSTANCE_OF]->(fn) MERGE (fi)-[:IN_BUILD]->(b) WITH fn, r WHERE r.source <> '' MATCH (sf:SourceFile {path:r.source}) MERGE (fn)-[d:DEFINED_IN]->(sf) SET d.line=r.line"
     },
     {
