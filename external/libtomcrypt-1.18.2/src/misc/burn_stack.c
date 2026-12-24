@@ -9,14 +9,22 @@
 #include "tomcrypt.h"
 
 /**
-  @file crypt_prng_descriptor.c
-  Stores the PRNG descriptors, Tom St Denis
+   @file burn_stack.c
+   Burn stack, Tom St Denis
 */
-struct ltc_prng_descriptor prng_descriptor[TAB_SIZE] = {
-{ NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL }
-};
 
-LTC_MUTEX_GLOBAL(ltc_prng_mutex)
+/**
+   Burn some stack memory
+   @param len amount of stack to burn in bytes
+*/
+void burn_stack(unsigned long len)
+{
+   unsigned char buf[32];
+   zeromem(buf, sizeof(buf));
+   if (len > (unsigned long)sizeof(buf))
+      burn_stack(len - sizeof(buf));
+}
+
 
 
 /* ref:         $Format:%D$ */

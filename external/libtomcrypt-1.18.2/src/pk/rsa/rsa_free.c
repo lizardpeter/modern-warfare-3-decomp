@@ -8,8 +8,24 @@
  */
 #include "tomcrypt.h"
 
-/* Initialize ltc_mp to nulls, to force allocation on all platforms, including macOS. */
-ltc_math_descriptor ltc_mp = { 0 };
+/**
+  @file rsa_free.c
+  Free an RSA key, Tom St Denis
+*/
+
+#ifdef LTC_MRSA
+
+/**
+  Free an RSA key from memory
+  @param key   The RSA key to free
+*/
+void rsa_free(rsa_key *key)
+{
+   LTC_ARGCHKVD(key != NULL);
+   mp_cleanup_multi(&key->q, &key->p, &key->qP, &key->dP, &key->dQ, &key->N, &key->d, &key->e, NULL);
+}
+
+#endif
 
 /* ref:         $Format:%D$ */
 /* git commit:  $Format:%H$ */
