@@ -68,11 +68,14 @@ struct GfxVkPixelVariant
 	u32 depthTextures;         // bit n: the texture at s<n> has a depth format, so reading it compares (its sampler
 	                           // must have compareEnable, VK_COMPARE_OP_LESS_OR_EQUAL). The device sets this itself,
 	                           // from the textures bound.
+	u32 wide;                  // the target has a second image (gfx_wide.h), which gets the colour uncut: 1 as it is, 2 with
+	                           // the sRGB curve. The device sets this itself too.
 };
 
 struct GfxVkShader
 {
 	u32 id;                        // unique for the life of the process: what pipeline keys hold
+	u64 identity[2];               // the same in every run of the game (engine/vk_pipelines.h); zeros: it has none
 	GfxVkStage stage;
 	VkShaderModule module;
 	VkDescriptorSetLayout setLayout;
@@ -81,6 +84,7 @@ struct GfxVkShader
 	u32 patchControlPoints;        // hull shaders
 	bool pixelVariants;            // takes GfxVkPixelVariant
 	u32 depthSamplers;             // and these samplers may have a depth texture (GFXVK_BINDING_DEPTH)
+	struct GfxVkWideShader *wide;  // GfxVkShader_KeepForWide's, or null
 	VkPipelineLayout computeLayout;  // compute shaders: made with the shader
 	VkPipeline computePipeline;
 };
@@ -127,27 +131,57 @@ const GfxVkBlendState *GfxVkBlendState_Create(const GfxVkBlendState *description
 const GfxVkDepthStencilState *GfxVkDepthStencilState_Create(const GfxVkDepthStencilState *description);
 const GfxVkRasterizerState *GfxVkRasterizerState_Create(const GfxVkRasterizerState *description);
 const GfxVkVertexLayout *GfxVkVertexLayout_Create(const GfxVkVertexLayout *description);
-void GfxVkPipelines_Shutdown();
-u32 GfxVkPipelines_Count();
 
+// Which of a target's two images a draw writes (gfx_wide.h).
+static const VkFormat GFXVK_WIDE_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;  // of the second one
+enum GfxVkWideDraw : u32 { GFXVK_WIDE_NONE, GFXVK_WIDE_BOTH, GFXVK_WIDE_FIRST, GFXVK_WIDE_SECOND };
+
+// What a pipeline is made for. The depth and stencil state, the culling and the depth bias aren't part of it: Vulkan 1.3
+// sets them between draws, and without them the game's materials need a third as many pipelines.
 struct GfxVkPipelineKey
 {
 	u32 shaders[GFXVK_GRAPHICS_STAGES];
-	u32 vertexLayout, blend, depthStencil, rasterizer;
+	u32 vertexLayout, blend;
+	u32 polygonMode, depthClip;
 	u32 topologyClass;             // VkPrimitiveTopology of the class; the exact topology is set per draw
 	u32 patchControlPoints;
 	u32 colorCount;
 	u32 colorFormats[GFXVK_MAX_COLOR_TARGETS];
 	u32 depthFormat;
 	u32 samples;
+	u32 wideDraw;                  // GfxVkWideDraw; not NONE: colorFormats[1] is the target's second image's
 	GfxVkPixelVariant pixelVariant;
 };
+
+// The objects the key's ids name. They must outlive the pipelines, or GfxVkPipelines_StopThreads must come first.
+struct GfxVkPipelineParts
+{
+	const GfxVkShader *shaders[GFXVK_GRAPHICS_STAGES];
+	const GfxVkVertexLayout *layout;
+	const GfxVkBlendState *blend;
+};
+
+enum GfxVkPipelineState : u32
+{
+	GFXVK_PIPELINE_QUEUED,
+	GFXVK_PIPELINE_BEING_MADE,
+	GFXVK_PIPELINE_READY,
+	GFXVK_PIPELINE_FAILED,
+};
+
+enum : u32 { GFXVK_DRAWN_SDR = 1, GFXVK_DRAWN_HDR = 2 };
 
 struct GfxVkPipeline
 {
 	GfxVkPipelineKey key;
 	VkPipeline pipeline;
 	VkPipelineLayout layout;
+	GfxVkPipelineParts parts;
+	u32 state;                     // GfxVkPipelineState
+	u32 drawn;                     // GFXVK_DRAWN_..., where a draw has used it
+	// the rest is vk_pipeline.cpp's own
+	u32 urgency, maker;
+	GfxVkPipeline *next, *previous;
 };
 
 struct GfxVkStageBindings
@@ -235,7 +269,12 @@ private:
 	bool PrepareImages(u32 firstStage, u32 stageCount);
 	bool BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint, VkPipelineLayout layout);
 	bool FlushDraw();
+	void FlushStates();
 	void EndSegment();
+	GfxVkImage *Wide() const;
+	bool StartWide();
+	bool SecondWide(bool counted);
+	bool WideReads(bool *linear) const;
 
 	VkCommandBuffer cmd;
 	bool rendering;
@@ -254,6 +293,7 @@ private:
 	u32 depthTextures;             // the pixel shader's s0-s15 that have a depth format bound
 	bool wholePixelCenters;
 	bool srgbWrite;
+	u32 wideDraw;                  // GfxVkWideDraw of the next draw
 	VkPrimitiveTopology topology;
 	const GfxVkPipeline *pipeline;
 	VkPipeline boundPipeline;
@@ -270,10 +310,58 @@ private:
 	VkIndexType indexType;
 
 	GfxVkStageBindings bindings[GFXVK_STAGES];
+	// what was given of the states that aren't in the pipeline, and whether any of it has to be given again
+	GfxVkDepthStencilState givenDepth;
+	GfxVkRasterizerState givenRaster;
+	bool statesDirty, statesUnknown;
 	bool pipelineDirty, viewportDirty, scissorDirty, stencilDirty, topologyDirty, vertexDirty, indexDirty;
 	bool imagesDirty;
 };
 
-const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkShader *const *shaders,
-	const GfxVkVertexLayout *layout, const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
-	const GfxVkRasterizerState *rasterizer);
+// ---- pipelines (vk_pipeline.cpp) ---------------------------------------------------------------------------------
+// Making one takes a driver milliseconds, sometimes a tenth of a second. So those that will be drawn with are made ahead, on
+// threads of their own (engine/vk_pipelines.h knows which); a draw only looks its pipeline up, without a lock.
+
+// A key with what doesn't tell two pipelines apart taken out of it (states this pixel shader ignores, features the GPU
+// lacks), so that every way to the same pipeline finds the same one. The ids are filled in from `parts`. SetTargets comes
+// first; wideDraw is a GfxVkWideDraw, not NONE only with one colour target that has or will have a second image.
+void GfxVkPipeline_SetTargets(GfxVkPipelineKey *key, u32 colorCount, GfxVkImage *const *color, const GfxVkImage *depth,
+	bool srgbWrite, u32 wideDraw);
+void GfxVkPipeline_FinishKey(GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, const GfxVkPixelVariant *variant);
+
+// For a draw: the pipeline, ready. One that nobody asked for before is made here and now; one still queued is taken from
+// the queue and made here; one being made is waited for, alone, and its thread hurried. Null: it can't be made.
+const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkPipelineParts *parts);
+// Asks for one ahead of time, from any thread; lower urgencies (0 to GFXVK_URGENCIES - 1) are made first. One already asked
+// for only moves forward. False: the table is full.
+enum { GFXVK_URGENCIES = 3 };
+bool GfxVkPipeline_Queue(const GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, u32 urgency);
+
+// The threads, at a priority below everything of the game's. `idle` is called on the first of them, between two pipelines
+// and twice a second while nothing is queued. cacheData: what GfxVkPipelines_CacheData gave an earlier
+// run on this GPU and driver, or null; the caller has checked that it is.
+void GfxVkPipelines_Start(u32 threads, const void *cacheData, u64 cacheSize, void (*idle)());
+// While a map loads all the threads work, in a match only the first goes on; with nothing else to do but wait for them, they
+// all run at the priority of the game's.
+enum GfxVkPipelinePace : u32 { GFXVK_PACE_LOADING, GFXVK_PACE_PLAYING, GFXVK_PACE_AWAITED };
+void GfxVkPipelines_SetPace(GfxVkPipelinePace pace);
+void GfxVkPipelines_StopThreads();  // finishes only what they are making; draws go on making their own
+void GfxVkPipelines_Shutdown();     // the GPU must be done with them
+u32 GfxVkPipelines_Count();
+// How many of the first `urgencies` urgencies are still to be made.
+u32 GfxVkPipelines_Pending(u32 urgencies);
+// The driver's cache, to be freed with GfxVkPlatform_Free. Null: there is none.
+void *GfxVkPipelines_CacheData(u64 *size);
+// Every pipeline there is, in no order; `visit` may read all but `state`'s own.
+void GfxVkPipelines_Visit(void (*visit)(const GfxVkPipeline *pipeline, void *data), void *data);
+
+struct GfxVkPipelineStats
+{
+	u32 ahead;                     // made by the threads
+	u32 byDraws;                   // made by a draw, nobody having asked for them
+	u32 taken;                     // a draw needed one that was still queued, and made it
+	u32 waited;                    // or one that was being made, and waited
+	u32 drawn;                     // different ones drawn with
+	double aheadMs, drawMs, longestDrawMs;  // spent on the threads; by draws, making or waiting
+};
+extern GfxVkPipelineStats gfxVkPipelineStats;  // the draws' own are the render thread's

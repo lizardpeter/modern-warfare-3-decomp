@@ -5,8 +5,10 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_latch.h"
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_init.h"
+#include "gfx_d3d/rb_backend.h"
 #include "qcommon/dvar.h"
 
 // What a failure reports: Vulkan's own reason is in the log (GfxVk_SetError).
@@ -136,6 +138,7 @@ extern "C" void Vk_R_UnlockIndexBuffer(void *buffer)
 // the state (VkDraw_Indexed), so setting it is all there is to SetIndices.
 extern "C" int Vk_R_SetIndexData(GfxCmdBufPrimState *state, const unsigned short *indices, int triCount)
 {
+	vkLatch.still = vkLatch.viewParms && VkLatch_IsWeaponSprite(data_14418F0F8, indices);
 	if (data_14419D150->used + triCount * 3 > data_14419D150->total)
 		data_14419D150->used = 0;
 	if (!data_14419D150->used)

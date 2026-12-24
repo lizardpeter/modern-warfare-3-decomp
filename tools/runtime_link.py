@@ -53,6 +53,26 @@ CALL_HOOKS = [
     # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
     CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
              "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
+    # P0047: the materials' technique sets remapped after zones loaded (DB_PostLoadXZone's call, R_BeginFrame's): then the
+    # Vulkan renderer knows the pipelines they can be drawn with
+    CallHook(0x10DCFA, 0x1E7D60, "?Material_OverrideTechniqueSets@@YAXXZ", "Enhanced_OverrideTechniqueSets",
+             "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    CallHook(0x1F4805, 0x1E7D60, "?Material_OverrideTechniqueSets@@YAXXZ", "Enhanced_OverrideTechniqueSets",
+             "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    # P0047: CL_SetCGameTime's first snapshot, which ends the loading screen
+    CallHook(0xC71AB, 0xC61F0, "?CL_FirstSnapshot@@YAXH@Z", "Enhanced_FirstSnapshot", "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    # P0048: Com_Frame's call to the frame itself, which with Vulkan waits first and reads its input after
+    CallHook(0x26C252, 0x26C2D0, "?Com_Frame_Try_Block_Function@@YAXXZ", "Enhanced_ComFrame",
+             "enhanced/qcommon/com_frame_hook.cpp"),
+    # P0049: R_RenderScene's call to R_GenerateSortedDrawSurfs, with a view to cull with that is wide enough to turn later
+    CallHook(0x1F9460, 0x1F86E0, "?R_GenerateSortedDrawSurfs@@YAXHHPEAXPEBUGfxViewParms@@1@Z",
+             "Enhanced_GenerateSortedDrawSurfs", "enhanced/client_mp/cl_latch.cpp"),
+    # P0049: FX_Update2's call to FX_SetupCamera, the effects' culling as wide
+    CallHook(0x148D0E, 0x14E3E0, "?FX_SetupCamera@@YAXPEBXPEBURefdefView@@MHPEAUFxCamera@@@Z", "Enhanced_FX_SetupCamera",
+             "enhanced/client_mp/cl_latch.cpp"),
+    # P0049: FXIR_DrawSpriteElems' call to FXIR_DrawElement, the player's own weapon's sprites kept apart
+    CallHook(0x1250A9, 0x126B80, "?FXIR_DrawElement@@YAXPEBUFxCamera@@PEBUFxElemDef@@PEBXGPEAUFxDrawState@@@Z",
+             "Enhanced_DrawSpriteElement", "enhanced/client_mp/cl_latch.cpp"),
     # P0043: CL_VoicePacket's read of the packet count, the whole message checked first
     CallHook(0xD6A25, 0x281170, "?MSG_ReadByte@@YAHPEAUmsg_t@@@Z", "Enhanced_ReadVoicePacketCount",
              "enhanced/client_mp/cl_voice.cpp"),
@@ -61,10 +81,10 @@ CALL_HOOKS = [
              "enhanced/client_mp/cl_voice.cpp"),
     CallHook(0x3382CC, 0x3144C0, "?Dvar_RegisterInt@@YAPEBUdvar_t@@PEBDHHHI0@Z", "Enhanced_RegisterVoicePacketLimit",
              "enhanced/client_mp/cl_voice.cpp"),
-    # P0049: cg_drawFPS's registration, archived: it is a setting in the options now
+    # P0054: cg_drawFPS's registration, archived: it is a setting in the options now
     CallHook(0x9446D, 0x314290, "?Dvar_RegisterEnum@@YAPEBUdvar_t@@PEBDPEAPEBDHI0@Z", "Enhanced_RegisterDrawFps",
              "enhanced/universal/dvar_hooks.cpp"),
-    # P0049: every call of Menus_Open, the options' menus prepared first
+    # P0054: every call of Menus_Open, the options' menus prepared first
     *(CallHook(site, 0x2EF550, "?Menus_Open@@YAXPEAUUiContext@@PEAUmenuDef_t@@H@Z", "Enhanced_Menus_Open",
                "enhanced/ui/options_menu.cpp") for site in (0x2E1528, 0x2E1B5C, 0x2EF9A3, 0x2EF9DF, 0x2F6253)),
 ]

@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_pipelines.h"
+#include "vk_latch.h"
 #include "gfx_d3d/d3d9_vertex_element.h"
 #include "qcommon/dvar.h"
 #include "universal/q_shared.h"
@@ -52,6 +54,15 @@ struct StateSource
 };
 
 static StageConstants s_constants[2];  // GFXVK_VS, GFXVK_PS
+
+// The vertex registers that hold matrices the late latch turns (vk_latch.h): in each copy of them its shader has to run.
+struct CameraRows
+{
+	u32 first, count, kind;
+};
+static CameraRows s_cameraRows[68];  // they don't overlap, and the engine's code constants go to c0-c63
+static u32 s_cameraRowCount;
+static u64 s_cameraFrame;        // the frame they belong to
 static SamplerSlot s_samplers[SAMPLERS];
 static float s_mipBias;
 static float s_depthBias, s_slopeScaledDepthBias;
@@ -68,9 +79,8 @@ static void Fail(const char *what, const char *name)
 	Com_Error(ERR_FATAL, "\x15" "Vulkan: %s%s%s", what, name ? ": " : "", name ? name : "");
 }
 
-void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count)
+static void SetRegisters(StageConstants *constants, u32 firstRegister, const float *values, u32 count)
 {
-	StageConstants *constants = &s_constants[stage];
 	for (u32 i = 0; i < count && firstRegister + i < FLOAT_CONSTANTS; i++)
 	{
 		// a pass sets its literals each time it is drawn, nearly always to what they were
@@ -80,6 +90,60 @@ void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u
 		memcpy(constants->values[c], values + i * 4, 16);
 		constants->copied[c / 32] &= ~(1u << c % 32);
 	}
+}
+
+static void DropCameraRows(u32 first, u32 count);
+
+void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count)
+{
+	if (stage == GFXVK_VS && s_cameraRowCount)
+		DropCameraRows(firstRegister, count);
+	SetRegisters(&s_constants[stage], firstRegister, values, count);
+}
+
+// These registers no longer hold a matrix to turn; the copy that is bound may have it turned.
+static void DropCameraRows(u32 first, u32 count)
+{
+	for (u32 i = 0; i < s_cameraRowCount; )
+	{
+		const CameraRows rows = s_cameraRows[i];
+		if (rows.first >= first + count || first >= rows.first + rows.count)
+		{
+			i++;
+			continue;
+		}
+		for (u32 c = rows.first; c < rows.first + rows.count; c++)
+			s_constants[GFXVK_VS].copied[c / 32] &= ~(1u << c % 32);
+		s_cameraRows[i] = s_cameraRows[--s_cameraRowCount];
+	}
+}
+
+void VkConstants_SetMatrix(u32 firstRegister, const float *values, u32 count, u32 kind)
+{
+	if (!kind || firstRegister + count > FLOAT_CONSTANTS)
+	{
+		VkConstants_Set(GFXVK_VS, firstRegister, values, count);
+		return;
+	}
+	if (s_cameraFrame != gfxVk.frameNumber)
+	{
+		s_cameraFrame = gfxVk.frameNumber;
+		s_cameraRowCount = 0;
+	}
+	const CameraRows rows = {firstRegister, count, kind};
+	// as it nearly always is: the same place, for the next object
+	for (u32 i = 0; i < s_cameraRowCount; i++)
+	{
+		if (memcmp(&s_cameraRows[i], &rows, sizeof(rows)))
+			continue;
+		SetRegisters(&s_constants[GFXVK_VS], firstRegister, values, count);
+		return;
+	}
+	DropCameraRows(firstRegister, count);
+	SetRegisters(&s_constants[GFXVK_VS], firstRegister, values, count);
+	for (u32 c = firstRegister; c < firstRegister + count; c++)
+		s_constants[GFXVK_VS].copied[c / 32] &= ~(1u << c % 32);
+	s_cameraRows[s_cameraRowCount++] = rows;
 }
 
 void VkState_SetDepthBias(float bias, float slopeScaledBias)
@@ -142,12 +206,37 @@ static void StartGiving(GfxDevice *device)
 	s_givenFrame = gfxVk.frameNumber;
 	s_changedSamplers = ALL_SAMPLERS;
 	s_stateGiven = false;
+	if (s_cameraFrame != gfxVk.frameNumber)
+		s_cameraRowCount = 0;
 	for (StageConstants &constants : s_constants)
 	{
 		memset(constants.copied, 0, sizeof(constants.copied));
 		constants.buffer = VK_NULL_HANDLE;
 	}
 	device->SetPixelCenters(true);  // Direct3D 9's
+}
+
+bool VkDraw_RenderState(const u32 activeStateBits[2], u32 blends, bool pixelShader, const VkTexture *color,
+	const VkTexture *depth, GfxVkD3d9RenderState *state)
+{
+	GfxVkD3d9_ReadStateBits(activeStateBits, blends, state->stateBits);
+	if (!pixelShader)
+		state->stateBits[0] &= ~0x18000000u;  // a pass for depth alone: without a shader, Vulkan would write undefined colour
+	bool throughTarget = false;
+	if (color)
+	{
+		const GfxVkD3d9Format *format = &color->format;
+		state->targetAlphaMax = format->alphaMax;
+		state->targetNoAlpha = format->noAlpha;
+		// D3DRS_SRGBWRITEENABLE does nothing for a format that has no sRGB form (the float ones)
+		if (format->srgbFormat == VK_FORMAT_UNDEFINED)
+			state->stateBits[0] &= ~0x40000000u;
+		throughTarget = GfxVkD3d9_SrgbThroughTarget(state->stateBits[0]) && color->image.srgbTargetView;
+		state->srgbInShader = !throughTarget;
+	}
+	if (depth)
+		state->depthSteps = depth->format.depthSteps;
+	return throughTarget;
 }
 
 static bool GiveStates(GfxDevice *device, const GfxCmdBufState *state, bool pixelShader)
@@ -170,25 +259,10 @@ static bool GiveStates(GfxDevice *device, const GfxCmdBufState *state, bool pixe
 		return true;
 
 	GfxVkD3d9RenderState key = {};
-	GfxVkD3d9_ReadStateBits(source.activeStateBits, source.blends, key.stateBits);
-	if (!pixelShader)
-		key.stateBits[0] &= ~0x18000000u;  // a pass for depth alone: without a shader, Vulkan would write undefined colour
 	key.depthBias = source.depthBias;
 	key.slopeScaledDepthBias = source.slopeScaledDepthBias;
-	bool throughTarget = false;
-	if (source.color)
-	{
-		const GfxVkD3d9Format *format = &source.color->format;
-		key.targetAlphaMax = format->alphaMax;
-		key.targetNoAlpha = format->noAlpha;
-		// D3DRS_SRGBWRITEENABLE does nothing for a format that has no sRGB form (the float ones)
-		if (format->srgbFormat == VK_FORMAT_UNDEFINED)
-			key.stateBits[0] &= ~0x40000000u;
-		throughTarget = GfxVkD3d9_SrgbThroughTarget(key.stateBits[0]) && source.color->image.srgbTargetView;
-		key.srgbInShader = !throughTarget;
-	}
-	if (source.depth)
-		key.depthSteps = source.depth->format.depthSteps;
+	const bool throughTarget = VkDraw_RenderState(source.activeStateBits, source.blends, pixelShader, source.color,
+		source.depth, &key);
 	const GfxVkD3d9States *states = GfxVkD3d9_States(&key);
 	if (!states)
 		return false;
@@ -216,16 +290,32 @@ static bool GiveConstants(GfxDevice *device, GfxVkStage stage, const VkEngineSha
 	u32 missing = 0;
 	for (u32 i = 0; i < CONSTANT_WORDS; i++)
 		missing |= shader->readConstants[i] & ~constants->copied[i];
-	if (missing)
+	const bool still = stage == GFXVK_VS && vkLatch.still && s_cameraRowCount;
+	if (missing || still)
 	{
-		// The registers from c0 to the last one it reads, in a new place: draws already recorded read the old one.
+		// The registers from c0 to the last one it reads, in a new place: draws already recorded read the old one. All of a
+		// matrix the late latch turns, as each of its rows takes the others.
+		u32 count = shader->floatConstants;
+		const u32 cameraRowCount = stage == GFXVK_VS && !still ? s_cameraRowCount : 0;
+		for (u32 i = 0; i < cameraRowCount; i++)
+			if (s_cameraRows[i].first < shader->floatConstants && s_cameraRows[i].first + s_cameraRows[i].count > count)
+				count = s_cameraRows[i].first + s_cameraRows[i].count;
+		const VkDeviceSize alignment = gfxVk.properties.limits.minUniformBufferOffsetAlignment;
 		GfxVkUpload upload;
-		if (!GfxVkUpload_Alloc(size, gfxVk.properties.limits.minUniformBufferOffsetAlignment, &upload))
+		if (!GfxVkUpload_Alloc(count * 16, alignment > 16 ? alignment : 16, &upload))
 			return false;
-		memcpy(upload.data, constants->values, size);
+		memcpy(upload.data, constants->values, count * 16);
 		constants->buffer = upload.buffer;
 		constants->offset = upload.offset;
 		FirstConstants(shader->floatConstants, constants->copied);
+		for (u32 i = 0; i < cameraRowCount; i++)
+		{
+			const CameraRows *rows = &s_cameraRows[i];
+			if (rows->first < shader->floatConstants && !VkLatch_Patch(upload.offset + rows->first * 16, rows->count, rows->kind))
+				return false;
+		}
+		if (still)
+			memset(constants->copied, 0, sizeof(constants->copied));  // this copy is for this draw only
 	}
 	device->SetConstants(stage, 0, constants->buffer, constants->offset, size);
 	return true;
@@ -240,7 +330,9 @@ static bool GiveSamplers(GfxDevice *device, GfxVkStage stage, u32 first, u32 cha
 		const u32 slot = (u32)__builtin_ctz(changed);
 		const SamplerSlot *from = &s_samplers[first + slot];
 		VkTexture *texture = from->texture;
-		const VkSampler sampler = GfxVkD3d9_Sampler(from->decoded, s_mipBias,
+		// a cube map's faces end at their edges, whatever the addressing (each is filtered by itself, gfxVk.nonSeamlessCubes)
+		const u32 clamped = texture && texture->image.viewType == VK_IMAGE_VIEW_TYPE_CUBE ? 0x3F00000 : 0;
+		const VkSampler sampler = GfxVkD3d9_Sampler(from->decoded | clamped, s_mipBias,
 			stage == GFXVK_PS && texture && texture->format.depth);
 		if (!sampler)
 			return false;
@@ -276,7 +368,7 @@ static bool GiveShader(GfxDevice *device, GfxVkStage stage, u32 firstSampler, co
 	}
 	if (!run)
 		return GiveConstants(device, stage, shader);
-	device->SetConstants(stage, 0, run->constants.buffer, run->constants.offset, (VkDeviceSize)run->count * shader->floatConstants * 16);
+	device->SetConstants(stage, 0, run->constants.buffer, run->constants.offset, (VkDeviceSize)run->count * shader->instanceStride * 16);
 	return true;
 }
 
@@ -358,8 +450,12 @@ static void DrawIndexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 trian
 	GiveStreams(device, prim, 0);
 	device->SetIndexBuffer(indices->current, indices->currentOffset, VK_INDEX_TYPE_UINT16);  // all of the engine's are
 	device->SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+	const double spent = gfxVkPipelineStats.drawMs;
 	if (!device->DrawIndexed(triangles * 3, run ? run->count : 1, baseIndex, 0, 0))
 		Fail("a draw", gfxVk.error);
+	if (gfxVkPipelineStats.drawMs != spent)
+		VkPipelines_DrawWaited(StateOf(prim), gfxVkPipelineStats.drawMs - spent);
+	vkLatch.still = false;
 }
 
 void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles)
@@ -376,7 +472,7 @@ static void StartRun(ModelRun *run)
 	run->count = 0;
 	run->capacity = run->left < run->shader->instances ? run->left : run->shader->instances;
 	if (run->capacity < 2 || !VkRecording()  // starts the frame, whose ring it is
-		|| !GfxVkUpload_Alloc((VkDeviceSize)run->capacity * run->shader->floatConstants * 16,
+		|| !GfxVkUpload_Alloc((VkDeviceSize)run->capacity * run->shader->instanceStride * 16,
 			gfxVk.properties.limits.minUniformBufferOffsetAlignment, &run->constants))
 		run->shader = nullptr;
 }
@@ -385,7 +481,8 @@ void VkDraw_ModelsBegin(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 trian
 {
 	const MaterialVertexShader *vertexShader = StateOf(prim)->vertexShader;
 	s_run = {prim, baseIndex, triangles, models};
-	if (models < 2 || !triangles || !r_vkModelInstancing || !r_vkModelInstancing->current.enabled || !vertexShader || !vertexShader->vs)
+	// (what moves with the player's weapon has constants of its own: GiveConstants)
+	if (models < 2 || !triangles || vkLatch.still || !r_vkModelInstancing || !r_vkModelInstancing->current.enabled || !vertexShader || !vertexShader->vs)
 		return;
 	const VkEngineShader *shader = VkShaderOf(vertexShader->vs);
 	if (!shader->instanced)
@@ -402,8 +499,16 @@ void VkDraw_Model()
 		VkDraw_Indexed(run->prim, run->baseIndex, run->triangles);
 		return;
 	}
-	const u32 size = run->shader->floatConstants * 16;
-	memcpy((u8 *)run->constants.data + run->count++ * size, s_constants[GFXVK_VS].values, size);
+	const u32 size = run->shader->instanceStride * 16, at = run->count++ * size;
+	memcpy((u8 *)run->constants.data + at, s_constants[GFXVK_VS].values, size);
+	if (s_cameraFrame == gfxVk.frameNumber)
+		for (u32 i = 0; i < s_cameraRowCount; i++)
+		{
+			const CameraRows *rows = &s_cameraRows[i];
+			if (rows->first < run->shader->floatConstants
+				&& !VkLatch_Patch(run->constants.offset + at + rows->first * 16, rows->count, rows->kind))
+				Fail("a model's matrices", gfxVk.error);
+		}
 	run->left--;
 	if (run->count < run->capacity)
 		return;
@@ -443,8 +548,11 @@ void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primiti
 	GiveStreams(device, prim, 1);
 	device->SetVertexBuffer(0, upload.buffer, upload.offset, stride);
 	device->SetTopology((VkPrimitiveTopology)types[d3dPrimitiveType].topology);
+	const double spent = gfxVkPipelineStats.drawMs;
 	if (!device->Draw(count, 1, 0, 0))
 		Fail("a draw", gfxVk.error);
+	if (gfxVkPipelineStats.drawMs != spent)
+		VkPipelines_DrawWaited(StateOf(prim), gfxVkPipelineStats.drawMs - spent);
 }
 
 // ---- shaders and vertex layouts -------------------------------------------------------------------------------
@@ -454,7 +562,6 @@ void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primiti
 struct ShaderEntry
 {
 	u64 hash[2];
-	u32 tokens;
 	VkEngineShader shader;
 };
 
@@ -462,6 +569,7 @@ enum { SHADER_TABLE = 32768, MAX_LAYOUTS = 1024 };  // slots, a power of two, fi
 
 static ShaderEntry *s_shaders[SHADER_TABLE];
 static u32 s_shaderCount;
+static double s_shaderMs;             // spent making them, by all threads together
 static const GfxVkVertexLayout *s_layouts[MAX_LAYOUTS];
 static u32 s_layoutCount;
 static volatile char s_lock;
@@ -492,31 +600,46 @@ static void HashProgram(const u32 *program, u32 tokens, u64 hash[2])
 	hash[1] = b;
 }
 
-// The program's entry, or the free slot for it. The lock is held.
-static ShaderEntry **FindShader(const u64 hash[2], u32 tokens)
+// The program's entry, or the free slot for it. The lock is held. (128 bits tell programs apart without `tokens`, which
+// they were started from.)
+static ShaderEntry **FindShader(const u64 hash[2])
 {
 	u32 slot = (u32)hash[0] & (SHADER_TABLE - 1);
 	for (; s_shaders[slot]; slot = (slot + 1) & (SHADER_TABLE - 1))
 	{
 		const ShaderEntry *entry = s_shaders[slot];
-		if (entry->hash[0] == hash[0] && entry->hash[1] == hash[1] && entry->tokens == tokens)
+		if (entry->hash[0] == hash[0] && entry->hash[1] == hash[1])
 			break;
 	}
 	return &s_shaders[slot];
 }
 
+// A variant's identity from its program's, and back.
+static const u64 s_instancedMark[2] = {0x9A3C6E51D70B8F24ull, 0x5D1E92C7463FA8B0ull};
+
 // The variant of a vertex shader that draws several models. Without it they are drawn one by one.
 static void MakeInstanced(VkEngineShader *shader, const u32 *program, u32 tokens, GfxVkSm3Options options)
 {
-	u32 copies = gfxVk.properties.limits.maxUniformBufferRange / (shader->floatConstants * 16);
+	// A matrix the late latch turns is turned whole, and its last rows may be past the last register the shader reads: each
+	// copy has room for them.
+	u32 stride = shader->floatConstants + 3;
+	if (stride > FLOAT_CONSTANTS)
+		stride = FLOAT_CONSTANTS;
+	u32 copies = gfxVk.properties.limits.maxUniformBufferRange / (stride * 16);
 	if (copies > MAX_INSTANCES)
 		copies = MAX_INSTANCES;
 	if (copies < 2)
 		return;
 	options.constantCopies = copies;
+	options.constantStride = stride;
 	GfxVkSm3Shader converted;
 	if (GfxVkSm3_Convert(program, tokens, &options, &converted) && (shader->instanced = GfxVkShader_CreateSm3(&converted)))
+	{
 		shader->instances = copies;
+		shader->instanceStride = stride;
+		for (u32 i = 0; i < 2; i++)
+			shader->instanced->identity[i] = shader->shader->identity[i] ^ s_instancedMark[i];
+	}
 	GfxVkSm3_Free(&converted);
 }
 
@@ -525,10 +648,11 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 	u64 hash[2];
 	HashProgram(program, tokens, hash);
 	Lock();
-	ShaderEntry *found = *FindShader(hash, tokens);
+	ShaderEntry *found = *FindShader(hash);
 	Unlock();
 	if (!found)
 	{
+		const double start = GfxVkPlatform_Milliseconds();
 		GfxVkSm3Options options = {};
 		options.preserveInfNan = gfxVk.preserveInfNan;
 		options.flushDenormals = gfxVk.flushDenormals;
@@ -541,6 +665,8 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 			why = "out of memory";
 		else if (!(made->shader.shader = GfxVkShader_CreateSm3(&converted)))
 			why = gfxVk.error;
+		else if (converted.colorOutputs == 1 && !GfxVkShader_KeepForWide(made->shader.shader, program, tokens, &options))
+			why = "out of memory";
 		if (why)
 		{
 			Com_Error(ERR_FATAL, "\x15" "Vulkan: couldn't make the shader %s: %s", name, why);
@@ -550,7 +676,8 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 		}
 		made->hash[0] = hash[0];
 		made->hash[1] = hash[1];
-		made->tokens = tokens;
+		made->shader.shader->identity[0] = hash[0];
+		made->shader.shader->identity[1] = hash[1];
 		made->shader.floatConstants = converted.floatConstantCount;
 		FirstConstants(converted.floatConstantCount, made->shader.readConstants);
 		for (u32 i = 0; i < CONSTANT_WORDS && !converted.floatConstantsRelative; i++)
@@ -562,8 +689,9 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 		GfxVkSm3_Free(&converted);
 
 		Lock();
-		ShaderEntry **slot = FindShader(hash, tokens);
+		ShaderEntry **slot = FindShader(hash);
 		const bool full = s_shaderCount >= SHADER_TABLE / 2;
+		s_shaderMs += GfxVkPlatform_Milliseconds() - start;
 		found = *slot;  // another thread may have made it meanwhile
 		if (!found && !full)
 		{
@@ -578,6 +706,12 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 				GfxVkShader_Destroy(made->shader.instanced);
 			GfxVkPlatform_Free(made);
 		}
+		else
+		{
+			VkPipelines_ShaderMade(found->shader.shader);
+			if (found->shader.instanced)
+				VkPipelines_ShaderMade(found->shader.instanced);
+		}
 	}
 	if (!found || found->shader.shader->stage != stage)
 	{
@@ -588,14 +722,27 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 	return &found->shader;
 }
 
-const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements)
+u32 VkShader_Count(double *milliseconds)
 {
-	GfxVkVertexLayout layout;
-	if (!GfxVkD3d9_VertexLayout(elements, &layout))
-	{
-		Fail("couldn't make a vertex declaration", gfxVk.error);
-		return nullptr;
-	}
+	Lock();
+	const u32 count = s_shaderCount;
+	*milliseconds = s_shaderMs;
+	Unlock();
+	return count;
+}
+
+const GfxVkShader *VkShader_Find(const u64 hash[2])
+{
+	const u64 instanced[2] = {hash[0] ^ s_instancedMark[0], hash[1] ^ s_instancedMark[1]};
+	Lock();
+	const ShaderEntry *found = *FindShader(hash), *several = found ? nullptr : *FindShader(instanced);
+	Unlock();
+	return found ? found->shader.shader : several ? several->shader.instanced : nullptr;
+}
+
+const GfxVkVertexLayout *VkLayout_Shared(const GfxVkVertexLayout *description)
+{
+	const GfxVkVertexLayout &layout = *description;
 	const size_t skip = sizeof(layout.id);
 	const GfxVkVertexLayout *found = nullptr;
 	Lock();
@@ -605,6 +752,18 @@ const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements)
 	if (!found && s_layoutCount < MAX_LAYOUTS && (found = GfxVkVertexLayout_Create(&layout)))
 		s_layouts[s_layoutCount++] = found;
 	Unlock();
+	return found;
+}
+
+const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements)
+{
+	GfxVkVertexLayout layout;
+	if (!GfxVkD3d9_VertexLayout(elements, &layout))
+	{
+		Fail("couldn't make a vertex declaration", gfxVk.error);
+		return nullptr;
+	}
+	const GfxVkVertexLayout *found = VkLayout_Shared(&layout);
 	if (!found)
 		Fail("couldn't make a vertex declaration", "too many different ones, or out of memory");
 	return found;
@@ -612,6 +771,7 @@ const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements)
 
 void VkDraw_Shutdown()
 {
+	VkPipelines_Stop();  // its threads use the shaders and layouts
 	for (SamplerSlot &slot : s_samplers)
 		if (slot.texture)
 			VkTexture_Release(slot.texture);
@@ -630,6 +790,7 @@ void VkDraw_Shutdown()
 		entry = nullptr;
 	}
 	s_shaderCount = 0;
+	s_shaderMs = 0.0;
 	for (u32 i = 0; i < s_layoutCount; i++)
 		GfxVkPlatform_Free((void *)s_layouts[i]);
 	s_layoutCount = 0;

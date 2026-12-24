@@ -1,4 +1,4 @@
-// R_SkinXSurfaceSkinned (Store 1401EF0B0) beside enhanced/gfx_d3d/r_model_skin.cpp (P0050): every byte written, and
+// R_SkinXSurfaceSkinned (Store 1401EF0B0) beside enhanced/gfx_d3d/r_model_skin.cpp (P0055): every byte written, and
 // with "bench" how long each takes.
 //
 // A graphics card's memory joins the original's two kinds of store to one vertex; ordinary memory (what a program has

@@ -1,4 +1,4 @@
-// enhanced/ui/options_menu.cpp: the enhanced build's settings in the game's options (P0049), as black-ops-2-decomp's
+// enhanced/ui/options_menu.cpp: the enhanced build's settings in the game's options (P0054), as black-ops-2-decomp's
 // P0024.
 //
 // OPTIONS > VIDEO gets a last line, ENHANCED OPTIONS, which opens a page of its own: the player's name, the field of view,

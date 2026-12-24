@@ -1,4 +1,4 @@
-// enhanced/gdk/player_name.cpp: the player's name is a setting (P0048), as black-ops-2-decomp's P0025 and P0035.
+// enhanced/gdk/player_name.cpp: the player's name is a setting (P0053), as black-ops-2-decomp's P0025 and P0035.
 //
 // The Store build takes the player's name from the Xbox user, once, at sign-in (1401A5A10 reads the gamertag into the
 // player's record), and everything else reads that record: the lobby, the scoreboard, the DemonWare log-on. The enhanced

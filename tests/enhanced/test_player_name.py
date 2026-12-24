@@ -1,4 +1,4 @@
-"""P0048 (B0054): the player's name is a setting.
+"""P0053 (B0054): the player's name is a setting.
 
 - PlayerName_Get gives the setting cleaned: 15 characters, no character that ends or splits what a name is put into, and
   "Unknown Soldier" when nothing is left.
@@ -9,7 +9,7 @@ import struct
 from test_mouse import dll_static
 
 BUILDS = ["iw5mp_ship"]
-PATCH = "P0048"
+PATCH = "P0053"
 USER, GAMERTAG = 0, 0x201DE4  # GdkPlayerRecord
 NAMES = [
     ("lizardpeter", "lizardpeter"), ("", "Unknown Soldier"), ("   ", "Unknown Soldier"), ("  a b  ", "a b"),

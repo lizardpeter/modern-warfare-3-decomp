@@ -64,6 +64,7 @@ struct GfxVkImage
 	VkImageLayout layout;          // what the whole image is in, as of the commands recorded so far
 	GfxVkAllocation allocation;
 	bool ownsImage;                // false for swap chain images
+	struct GfxVkWide *wide;        // a render target's second image, for HDR (gfx_wide.h), or null
 };
 
 struct GfxVkImageParms
@@ -146,7 +147,9 @@ struct GfxVkFrame
 
 struct GfxVkSwapChain
 {
+	void *window;                 // the surface is this one's
 	VkSurfaceKHR surface;
+	bool surfaceLost;             // VK_ERROR_SURFACE_LOST_KHR: the next swap chain gets a new one
 	VkSwapchainKHR swapchain;
 	VkSurfaceFormatKHR format;
 	VkPresentModeKHR presentMode;
@@ -183,8 +186,10 @@ struct GfxVkContext
 	VkPhysicalDeviceProperties properties;
 	VkPhysicalDeviceMemoryProperties memory;
 	VkPhysicalDeviceFeatures enabled;
-	bool lowLatency2;             // VK_NV_low_latency2 (Reflex) is there to use
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
+	// VK_EXT_non_seamless_cube_map: Direct3D 9 filters each face of a cube map by itself, Vulkan over their edges, which
+	// shows as lines where a cube map wasn't made for that (the sky)
+	bool nonSeamlessCubes;
 	// what a shader may ask of 32-bit floats: infinities and NaN kept (shaderSignedZeroInfNanPreserveFloat32),
 	// denormals flushed to zero (shaderDenormFlushToZeroFloat32)
 	bool preserveInfNan, flushDenormals;
@@ -194,6 +199,9 @@ struct GfxVkContext
 	VkSemaphore timeline;         // counts the submissions finished
 	u64 position;                 // the submission being recorded, or the last one while none is (GfxVk_Position)
 	bool recording;               // between BeginFrame and EndFrame
+	// HDR (gfx_wide.h): draws write a target's second image too, where it has one; and whether what is drawn is the interface,
+	// over a scene that is finished.
+	bool wideTargets, wideInterface;
 	bool lost;                    // the GPU is gone: nothing submitted will finish any more
 	GfxVkSwapChain swap;
 	bool hasSwapChain;

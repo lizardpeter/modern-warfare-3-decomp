@@ -7,13 +7,26 @@
 
 void sub_1401D6FE0(GfxCmdBufState *state, const XSurface *surf);
 
+struct Material;
+struct XModel  // as far as read (tools/assets/store_types.h has all of it)
+{
+	const char *name;
+	unsigned char numBones, numRootBones;
+	unsigned char numsurfs;                // of all levels of detail together
+	char unknownB[0x58 - 0xB];
+	const Material *const *materialHandles;  // one a surface
+};
+static_assert(__builtin_offsetof(XModel, materialHandles) == 0x58, "XModel::materialHandles (Store)");
+
 // A static model as the world places it (GfxStaticModelDrawInst, as far as read).
 struct GfxStaticModelDrawInst
 {
 	float origin[3];                // placement: GfxPackedPlacement
 	float axis[3][3];
 	float scale;
-	char unknown34[0x42 - 0x34];
+	char unknown34[0x38 - 0x34];
+	const XModel *model;
+	char unknown40[0x42 - 0x40];
 	unsigned short lightingHandle;  // 1: lit by its ground lighting alone
 	char unknown44[0x48 - 0x44];
 	unsigned int groundLighting;    // GfxColor

@@ -8,7 +8,9 @@
 #include <windows.h>
 
 #include "client_mp/client_mp.h"
+#include "enhanced/camera_latch.h"
 #include "enhanced/console.h"
+#include "enhanced/frame_latency.h"
 #include "enhanced/raw_input.h"
 #include "universal/q_shared.h"
 #include "win32/win_local.h"
@@ -32,8 +34,10 @@ void IN_Frame()
 		                     "without it.",
 		          IN_RawInputError());
 	IN_TakeRawMouse(&rawDx, &rawDy);  // always: counts never wait for a later frame
+	R_LatencyInputRead();             // P0048: the frame's input is this old from here on
 	if (Con_IsOpen())
 		rawDx = rawDy = 0;  // P0025: the view doesn't turn while the console is open
+	CameraLatch_MouseGoesToView(false);  // P0049: until CL_MouseEvent takes it, below
 	IN_TimeWindowMessages();          // P0024: key events on the game's clock, once the window exists
 
 	if (Dvar_GetBool("ClickToContinue"))
@@ -81,6 +85,7 @@ void IN_Frame()
 	y = curPos.y * cls.displayHeight / cls.windowHeight;
 	// menus use the cursor's position; the game adds the counts for CL_MouseMove
 	g_wv.recenterMouse = CL_MouseEvent(x, y, rawDx, rawDy);
+	CameraLatch_MouseGoesToView(g_wv.recenterMouse && !Con_IsOpen());
 	if (g_wv.recenterMouse && (dx || dy))
 	{
 		IN_RecenterMouse();

@@ -34,7 +34,7 @@ extern "C" void Enhanced_SetClientDvarFromServer(const char *dvarName, const cha
 	Dvar_SetFromStringByName(dvarName, string);
 }
 
-// cg_drawFPS's registration (a call hook at 14009446D), P0049: archived, so the options page's choice is kept.
+// cg_drawFPS's registration (a call hook at 14009446D), P0054: archived, so the options page's choice is kept.
 extern "C" const dvar_t *Enhanced_RegisterDrawFps(const char *dvarName, const char **valueList, int defaultIndex,
                                                   unsigned int flags, const char *description)
 {

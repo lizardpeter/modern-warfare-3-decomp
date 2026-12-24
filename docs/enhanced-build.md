@@ -169,6 +169,13 @@ rates (often the monitor's own) were missing from the resolution and refresh-rat
 below 640x480 take no room, and if more than 256 are left the monitor's own size is kept first, then the highest
 rates. There's no cap at 240 Hz: any rate the driver lists is offered.
 
+**P0047, no stutter from new materials (Vulkan).** With `+set r_vulkan 1`, the renderer prepares everything a map's
+materials can be drawn with while the map loads, on threads that give way to the game's, instead of the moment you first
+see them. It also remembers what you were shown in earlier matches (`players2\vulkan\`) and prepares that first, and keeps
+the graphics driver's own cache there. If the preparation isn't done when the match could start, the loading screen stays
+for it, at most `r_vkPipelineWait` milliseconds (5000; 0 never waits; `seta` saves it). `r_vkPipelineThreads` (0: half of
+your processor's threads, at most 8) takes effect the next time the game starts. The folder can be deleted at any time.
+
 **P0032, a microsecond clock and fractional render time.** The game counted time in whole milliseconds, so at 333
 fps a frame lasts 3 ms one time and 2 or 4 the next while the screen shows it for 3.003 ms: other players and the
 world moved in uneven steps, the judder that grows with the frame rate. `Sys_Milliseconds` now reads the performance
@@ -188,21 +195,69 @@ your mouse every frame, aim is interpolated between frames for the commands in b
 two commands is never lost. Below 200 fps a frame makes several commands, above it most frames make none; your view
 is drawn from the newest command carried forward to the frame's exact time.
 
-**P0049, ENHANCED OPTIONS.** OPTIONS > VIDEO has a new last line, ENHANCED OPTIONS, in the main menu and in a match: your
+**P0050, full screen** (with the Vulkan renderer, `+set r_vulkan 1`). The Store version ignored "Fullscreen" in the menu and ran
+borderless. Now it is full screen: the monitor changes to the resolution and refresh rate you chose, and where the graphics
+driver allows it, belongs to the game alone, which skips Windows' desktop composition. If the driver doesn't, a window covers the
+monitor instead. Alt+Tab gives the desktop its own mode back and minimises the game; coming back takes it again. The refresh rate
+defaults to the highest your monitor has. V-Sync, display mode, resolution, refresh rate and anti-aliasing
+all work from the game's own menu. The game opens on the monitor it was last on.
+- With V-Sync off frames are shown at once and may tear, in every mode.
+- "Windowed (no border)" remains the default. On Windows 10 and 11 it can reach the same latency when nothing is on top of the
+  game. On NVIDIA, set "Vulkan/OpenGL present method" to "Prefer layered on DXGI Swapchain" in the control panel.
+
+**P0051, HDR** (with the Vulkan renderer). `r_hdr 1` in the console, with HDR on for the monitor in Windows' display settings.
+Everything up to white looks as it does without HDR, with finer steps; what the game had to cut off at white (sunlit
+surfaces, reflections, muzzle flashes, glow) now shows as bright as it computed it, up to what your monitor can do. The sky's
+picture stops at white in the game's files, so it doesn't get brighter.
+- It is off by default: it costs the graphics card extra work every frame, and its brightness is a matter of taste. Off, nothing changes.
+- `r_hdrPaperWhite` (200): the scene's white in nits. `r_hdrInterfaceWhite` (200): the HUD's and menus'. Raise both in a bright room.
+- `r_hdrPeak` (0): the brightest highlights in nits; 0 takes what the monitor reports. Set it yourself if that is wrong.
+- All of them are saved and apply at once. Screenshots and recorded video are the ordinary SDR picture.
+**P0048, low latency modes** (with `r_vulkan 1`; docs/vulkan.md "Low latency"). When the graphics card is the limit, frames
+built as fast as the game can wait in line for it, and what you see is as old as the line is long. A low latency mode holds
+each frame back at its start, before it reads your mouse and keys, just long enough that it doesn't wait. `r_lowLatency`
+(saved in the config; changes at once):
+
+| `r_lowLatency` | Mode | Needs |
+| --- | --- | --- |
+| -1 (default) | Automatic: Reflex or Anti-Lag 2 where the graphics card has it, else built-in | |
+| 0 | Off: the game's own limit, one frame waiting | |
+| 1 | Built-in | any graphics card |
+| 2, 3 | NVIDIA Reflex; Reflex + Boost, which also keeps the card's clocks up when the processor is the limit | an NVIDIA driver with `VK_NV_low_latency2` |
+| 4 | AMD Radeon Anti-Lag 2 | an AMD driver with `VK_AMD_anti_lag` |
+
+- A mode your card doesn't have counts as automatic. The debug output (DebugView) says once which there are and which is used.
+- `com_maxfps` works with all of them. Reflex and Anti-Lag 2 are told it and do the capping themselves.
+- In every mode, off too, keys and mouse buttons are now read after the frame's wait like the mouse. The original read them before
+  it, so at 144 fps a shot could be up to 7 ms older than the aim it was fired with (B0058).
+- **See it:** `cg_drawFPS 3` has a second line with the time from reading the mouse to the end of the graphics card's work, and
+  the mode: `input to GPU done 6.42 ms  NVIDIA Reflex, says 6.31 ms` ("says" is Reflex's own measure). It doesn't include
+  the mouse's and the monitor's own delays. `r_lowLatencyLog 1` writes that and where the time goes to the debug output every second.
+
+**P0049, late latch** (with Vulkan, `+set r_vulkan 1`; docs/vulkan.md). The frame on its way to the screen is turned by the mouse
+movement that came after the frame had read the mouse, so what you see of your aim is a few milliseconds newer.
+- `r_lateLatch 2` (the default): the graphics card reads the mouse itself when it gets to the scene. `1`: the camera is turned as the
+  frame is handed over. `0`: off. It can be changed while playing and is saved.
+- Only the picture is newer: your shots go where they always went, which is where the next frame looks.
+- The weapon, its muzzle flash and the HUD stay where they are on the screen; names over heads and objective markers are where they are without it.
+- It does nothing while something else decides where you look: menus, killcams, spectating, prone, ladders, turrets, vehicles, being frozen in place.
+- With Vulkan the view also follows the mouse on every frame. Since P0033 it moved at the 200 Hz of the commands (B0062).
+
+**P0054, ENHANCED OPTIONS.** OPTIONS > VIDEO has a new last line, ENHANCED OPTIONS, in the main menu and in a match: your
 name, field of view, mouse sensitivity, max FPS, the FPS counter and the microphone's mute. All of it is saved. The page is made in
 memory from the game's own menus, so no game file changes. LOOK's sensitivity slider now sets `m_sens` too (0.1 to 10; the page's
 field takes anything from 0.01 to 100). `cg_drawFPS` is saved in the config from now on.
 
-**P0048, your name.** `name` sets what other players see, up to 15 characters (`name lizardpeter`, or the options page). It is
+**P0053, your name.** `name` sets what other players see, up to 15 characters (`name lizardpeter`, or the options page). It is
 "Unknown Soldier" until you do. Your stats and saves belong to the local account, not to the name, so changing it keeps them.
 
-**P0047, `unlockall`.** Typed in the console in the menus, after PLAY has loaded your stats, it unlocks everything that can be earned:
+**P0052, `unlockall`.** Typed in the console in the menus, after PLAY has loaded your stats, it unlocks everything that can be earned:
 prestige 20, level 80, every weapon with its attachments and camouflages, perks and their Pro versions, killstreaks, deathstreaks,
 challenges, titles, emblems and 15 custom classes. It only raises values and can't be undone, so copy `players2\` first if
 you want your progress back. Still locked is what playing never gave: Call of Duty Elite's items (two camouflages, 7 titles and 19 emblems)
 and items the online service handed out.
 
-**P0050-P0052, faster drawing work.** The parts of the renderer that prepare a frame on the processor, measured against the exe's own
+**P0055-P0057, faster drawing work.** The parts of the renderer that prepare a frame on the processor, measured against the exe's own
 code on the same data (`python3 tests/speedups/run.py --bench`, on a server processor, one thread):
 
 | Work | Original | Enhanced |
@@ -216,8 +271,8 @@ code on the same data (`python3 tests/speedups/run.py --bench`, on a server proc
 They use AVX2 where the processor has it and SSE2 otherwise, and give exactly the same bytes. What this does to the frame rate
 hasn't been measured: it depends on whether the processor or the graphics card is what holds the frame up.
 
-**P0053, repeated models at once (Vulkan only).** With `+set r_vulkan 1`, copies of a map model that are seen together are drawn in
-one call. In one view of Seatown that made 1151 draws 985. `r_vkModelInstancing 0` turns it off.
+**P0058, repeated models at once (Vulkan only).** With `+set r_vulkan 1`, copies of a map model that are seen together are drawn in
+one call. In two views of Seatown that made 1151 draws 985, and 1899 draws 1835. `r_vkModelInstancing 0` turns it off.
 
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.

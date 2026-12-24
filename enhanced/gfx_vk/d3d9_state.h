@@ -64,6 +64,9 @@ void GfxVkD3d9_Describe(const GfxVkD3d9RenderState *state, GfxVkBlendState *blen
 // or of room (GfxVk_SetError).
 const GfxVkD3d9States *GfxVkD3d9_States(const GfxVkD3d9RenderState *state);
 
+// The blend state object of a description (its id ignored): the same one a draw with it gets. From any thread.
+const GfxVkBlendState *GfxVkD3d9_Blend(const GfxVkBlendState *description);
+
 // ---- samplers ----------------------------------------------------------------------------------------------
 // A decoded sampler state word (GfxCmdBufState::decodedSamplerState) with the global mip bias (dx.mipBias); depthCompare
 // when the texture has a depth format. The word's sRGB bit is the texture's view, not the sampler.

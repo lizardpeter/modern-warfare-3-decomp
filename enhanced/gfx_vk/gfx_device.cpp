@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx_device.h"
+#include "gfx_wide.h"
 
 void GfxDevice::Begin(VkCommandBuffer commands)
 {
@@ -10,7 +11,7 @@ void GfxDevice::Begin(VkCommandBuffer commands)
 	cmd = commands;
 	topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 	pixelVariant.alphaFunc = VK_COMPARE_OP_ALWAYS;
-	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = true;
+	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = statesDirty = statesUnknown = true;
 	vertexDirty = indexDirty = imagesDirty = true;
 	for (u32 i = 0; i < GFXVK_STAGES; i++)
 		bindings[i].dirty = true;
@@ -22,7 +23,7 @@ void GfxDevice::Continue(VkCommandBuffer commands)
 	pipeline = nullptr;
 	boundPipeline = VK_NULL_HANDLE;
 	boundLayout = VK_NULL_HANDLE;
-	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = true;
+	pipelineDirty = viewportDirty = scissorDirty = stencilDirty = topologyDirty = statesDirty = statesUnknown = true;
 	vertexDirty = indexDirty = imagesDirty = true;
 	for (u32 i = 0; i < GFXVK_STAGES; i++)
 		bindings[i].dirty = true;
@@ -98,6 +99,12 @@ void GfxDevice::EndRendering()
 	}
 }
 
+// The target's second image, when draws write it too.
+GfxVkImage *GfxDevice::Wide() const
+{
+	return gfxVk.wideTargets && colorCount == 1 && color[0]->wide ? &color[0]->wide->color : nullptr;
+}
+
 bool GfxDevice::BeginRendering()
 {
 	if (rendering)
@@ -117,6 +124,13 @@ bool GfxDevice::BeginRendering()
 			area.width = color[i]->extent.width;
 		if (color[i]->extent.height < area.height)
 			area.height = color[i]->extent.height;
+	}
+	GfxVkImage *const wide = Wide();
+	if (wide)
+	{
+		GfxVkImage_Transition(cmd, wide, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+		colorInfo[1] = colorInfo[0];
+		colorInfo[1].imageView = wide->view;
 	}
 	VkRenderingAttachmentInfo depthInfo = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
 	if (depth)
@@ -139,7 +153,7 @@ bool GfxDevice::BeginRendering()
 	VkRenderingInfo info = {VK_STRUCTURE_TYPE_RENDERING_INFO};
 	info.renderArea.extent = area;
 	info.layerCount = 1;
-	info.colorAttachmentCount = colorCount;
+	info.colorAttachmentCount = colorCount + (wide ? 1 : 0);
 	info.pColorAttachments = colorInfo;
 	info.pDepthAttachment = depth ? &depthInfo : nullptr;
 	info.pStencilAttachment = depth && (depth->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) ? &depthInfo : nullptr;
@@ -147,7 +161,7 @@ bool GfxDevice::BeginRendering()
 	rendering = true;
 	renderPasses++;
 	// dynamic state does not survive into a new render pass instance on every driver: set it again
-	viewportDirty = scissorDirty = stencilDirty = topologyDirty = true;
+	viewportDirty = scissorDirty = stencilDirty = topologyDirty = statesDirty = statesUnknown = true;
 	return true;
 }
 
@@ -163,6 +177,12 @@ void GfxDevice::ClearColor(GfxVkImage *image, const float *rgba)
 		VK_REMAINING_ARRAY_LAYERS};
 	vk.CmdClearColorImage(cmd, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &value, 1, &range);
 	imagesDirty = true;
+	if (image->wide && gfxVk.wideTargets)
+	{
+		image->wide->settled = true;
+		image->wide->graded = image->wide->linearMade = false;
+		ClearColor(&image->wide->color, rgba);
+	}
 }
 
 void GfxDevice::ClearDepthStencil(GfxVkImage *image, bool clearDepth, float depthValue, bool clearStencil,
@@ -198,6 +218,12 @@ bool GfxDevice::ClearTargets(VkImageAspectFlags aspects, const float *rgba, floa
 		clear->aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
 		clear->colorAttachment = i;
 		memcpy(clear->clearValue.color.float32, rgba, sizeof(clear->clearValue.color.float32));
+	}
+	if (clearsColor && Wide())
+	{
+		clears[clearCount] = clears[0];
+		clears[clearCount++].colorAttachment = 1;
+		color[0]->wide->graded = color[0]->wide->linearMade = false;
 	}
 	if (depthAspects)
 	{
@@ -403,13 +429,13 @@ void GfxDevice::SetScissor(const int *rect)
 void GfxDevice::SetRenderStates(const GfxVkBlendState *newBlend, const GfxVkDepthStencilState *newDepthStencil,
 	const GfxVkRasterizerState *newRasterizer, u8 newStencilRef)
 {
-	if (blend != newBlend || depthStencil != newDepthStencil || rasterizer != newRasterizer)
-	{
-		blend = newBlend;
-		depthStencil = newDepthStencil;
-		rasterizer = newRasterizer;
-		pipelineDirty = true;
-	}
+	// the rest of the depth-stencil and rasterizer states is set between draws (FlushStates)
+	pipelineDirty |= blend != newBlend || !rasterizer || rasterizer->polygonMode != newRasterizer->polygonMode
+		|| rasterizer->depthClip != newRasterizer->depthClip;
+	statesDirty |= depthStencil != newDepthStencil || rasterizer != newRasterizer;
+	blend = newBlend;
+	depthStencil = newDepthStencil;
+	rasterizer = newRasterizer;
 	if (stencilRef != newStencilRef)
 	{
 		stencilRef = newStencilRef;
@@ -642,6 +668,13 @@ static const GfxVkView *SampledView(const GfxVkShader *shader, const GfxVkStageB
 	return HoldsDepth(view->image) == (binding >= GFXVK_BINDING_DEPTH) ? view : &nothing;
 }
 
+// What the second drawing reads where the first reads a target (gfx_wide.h).
+static GfxVkImage *SecondImage(const GfxVkView *view)
+{
+	GfxVkWide *wide = view->image->wide;
+	return view->imageView == view->image->srgbTextureView ? &wide->linear : &wide->color;
+}
+
 static VkImageLayout ReadLayout(const GfxVkImage *image)
 {
 	return image->aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
@@ -675,9 +708,11 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 			{
 				image = bindings[stage].unordered[binding - GFXVK_BINDING_UNORDERED].image;
 			}
-			if (!image || image->layout == layout)
+			if (image && graphics && IsTarget(image, color, colorCount, depth))
 				continue;
-			if (graphics && IsTarget(image, color, colorCount, depth))
+			if (image && wideDraw == GFXVK_WIDE_SECOND && image->wide && type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
+				image = SecondImage(SampledView(shader, &bindings[stage], &shader->bindings[i]));
+			if (!image || image->layout == layout)
 				continue;
 			EndRendering();
 			GfxVkImage_Transition(cmd, image, layout);
@@ -775,7 +810,13 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 				const GfxVkImage *image = view->image;
 				if (image && graphics && IsTarget(image, color, colorCount, depth))
 					image = nullptr;
-				if (image)
+				if (image && wideDraw == GFXVK_WIDE_SECOND && image->wide && sampled)
+				{
+					image = SecondImage(view);
+					images[i].imageView = image->view;
+					images[i].imageLayout = ReadLayout(image);
+				}
+				else if (image)
 				{
 					images[i].imageView = view->imageView ? view->imageView : image->view;
 					images[i].imageLayout = sampled ? ReadLayout(image) : VK_IMAGE_LAYOUT_GENERAL;
@@ -820,6 +861,50 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 }
 
 // ---- drawing -----------------------------------------------------------------------------------------------
+// The depth and stencil state, culling and depth bias: only what differs from what was last given.
+void GfxDevice::FlushStates()
+{
+	const bool all = statesUnknown;
+	GfxVkRasterizerState raster = *rasterizer;
+	raster.depthBiasClamp = gfxVk.enabled.depthBiasClamp ? raster.depthBiasClamp : 0.0f;
+	const GfxVkRasterizerState *was = &givenRaster;
+	const bool bias = raster.depthBias != 0.0f || raster.slopeScaledDepthBias != 0.0f;
+	if (all || raster.cullMode != was->cullMode)
+		vk.CmdSetCullMode(cmd, raster.cullMode);
+	// the viewport is flipped (SetViewport), so winding on screen is Direct3D's
+	if (all || raster.frontCounterClockwise != was->frontCounterClockwise)
+		vk.CmdSetFrontFace(cmd, raster.frontCounterClockwise ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE);
+	if (all || bias != (was->depthBias != 0.0f || was->slopeScaledDepthBias != 0.0f))
+		vk.CmdSetDepthBiasEnable(cmd, bias);
+	if (all || raster.depthBias != was->depthBias || raster.depthBiasClamp != was->depthBiasClamp
+		|| raster.slopeScaledDepthBias != was->slopeScaledDepthBias)
+		vk.CmdSetDepthBias(cmd, raster.depthBias, raster.depthBiasClamp, raster.slopeScaledDepthBias);
+	givenRaster = raster;
+
+	const GfxVkDepthStencilState *now = depthStencil;
+	const GfxVkDepthStencilState *given = &givenDepth;
+	if (all || now->depthTest != given->depthTest)
+		vk.CmdSetDepthTestEnable(cmd, now->depthTest);
+	if (all || now->depthWrite != given->depthWrite)
+		vk.CmdSetDepthWriteEnable(cmd, now->depthWrite);
+	if (all || now->depthCompare != given->depthCompare)
+		vk.CmdSetDepthCompareOp(cmd, now->depthCompare);
+	if (all || now->stencilTest != given->stencilTest)
+		vk.CmdSetStencilTestEnable(cmd, now->stencilTest);
+	const VkStencilOpState *const faces[2] = {&now->front, &now->back}, *const old[2] = {&given->front, &given->back};
+	for (u32 i = 0; i < 2; i++)
+	{
+		if (!all && !memcmp(faces[i], old[i], sizeof(VkStencilOpState)))
+			continue;
+		const VkStencilFaceFlags face = i ? VK_STENCIL_FACE_BACK_BIT : VK_STENCIL_FACE_FRONT_BIT;
+		vk.CmdSetStencilOp(cmd, face, faces[i]->failOp, faces[i]->passOp, faces[i]->depthFailOp, faces[i]->compareOp);
+		vk.CmdSetStencilCompareMask(cmd, face, faces[i]->compareMask);
+		vk.CmdSetStencilWriteMask(cmd, face, faces[i]->writeMask);
+	}
+	givenDepth = *now;
+	statesDirty = statesUnknown = false;
+}
+
 bool GfxDevice::FlushDraw()
 {
 	if (!shaders[GFXVK_VS] || !blend || !depthStencil || !rasterizer)
@@ -831,33 +916,18 @@ bool GfxDevice::FlushDraw()
 	{
 		GfxVkPipelineKey key;
 		memset(&key, 0, sizeof(key));
-		for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
-			key.shaders[i] = shaders[i] ? shaders[i]->id : 0;
-		key.vertexLayout = vertexLayout ? vertexLayout->id : 0;
-		key.blend = blend->id;
-		key.depthStencil = depthStencil->id;
-		key.rasterizer = rasterizer->id;
+		GfxVkPipelineParts parts;
+		memcpy(parts.shaders, shaders, sizeof(parts.shaders));
+		parts.layout = vertexLayout;
+		parts.blend = blend;
+		key.polygonMode = rasterizer->polygonMode;
+		key.depthClip = rasterizer->depthClip;
 		key.topologyClass = TopologyClass(topology);
-		key.patchControlPoints = shaders[GFXVK_HS] ? shaders[GFXVK_HS]->patchControlPoints : 0;
-		key.colorCount = colorCount;
-		for (u32 i = 0; i < colorCount; i++)
-			key.colorFormats[i] = srgbWrite && color[i]->srgbTargetView ? color[i]->srgbTargetFormat : color[i]->format;
-		key.depthFormat = depth ? depth->format : VK_FORMAT_UNDEFINED;
-		key.samples = colorCount ? color[0]->samples : depth ? depth->samples : VK_SAMPLE_COUNT_1_BIT;
-		// only what this pixel shader can tell apart: states it ignores must not build another pipeline
-		const GfxVkShader *ps = shaders[GFXVK_PS];
-		if (ps && ps->pixelVariants)
-		{
-			key.pixelVariant = pixelVariant;
-			key.pixelVariant.depthTextures = depthTextures & ps->depthSamplers;
-		}
-		if (!ps || !ps->pixelVariants || pixelVariant.alphaFunc == VK_COMPARE_OP_ALWAYS)
-		{
-			key.pixelVariant.alphaFunc = VK_COMPARE_OP_ALWAYS;
-			key.pixelVariant.alphaRef = 0;
-			key.pixelVariant.alphaMax = 255;
-		}
-		pipeline = GfxVkPipeline_Get(&key, shaders, vertexLayout, blend, depthStencil, rasterizer);
+		GfxVkPipeline_SetTargets(&key, colorCount, color, depth, srgbWrite, wideDraw);
+		GfxVkPixelVariant variant = pixelVariant;
+		variant.depthTextures = depthTextures;
+		GfxVkPipeline_FinishKey(&key, &parts, &variant);
+		pipeline = GfxVkPipeline_Get(&key, &parts);
 		if (!pipeline)
 			return false;
 		pipelineDirty = false;
@@ -905,6 +975,8 @@ bool GfxDevice::FlushDraw()
 		vk.CmdSetPrimitiveTopology(cmd, topology);
 		topologyDirty = false;
 	}
+	if (statesDirty)
+		FlushStates();
 	if (vertexDirty && vertexLayout && vertexLayout->streamCount)
 	{
 		VkBuffer streams[GFXVK_VERTEX_STREAMS];
@@ -916,18 +988,101 @@ bool GfxDevice::FlushDraw()
 	return BindDescriptors(0, GFXVK_GRAPHICS_STAGES, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->layout);
 }
 
+// Whether the pixel shader reads a target that has a second image; *linear: without the sRGB curve.
+bool GfxDevice::WideReads(bool *linear) const
+{
+	const GfxVkShader *shader = shaders[GFXVK_PS];
+	bool reads = false;
+	for (u32 i = 0; shader && i < shader->bindingCount; i++)
+	{
+		if (shader->bindings[i].type != VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
+			continue;
+		const GfxVkView *view = SampledView(shader, &bindings[GFXVK_PS], &shader->bindings[i]);
+		if (!view->image || !view->image->wide || IsTarget(view->image, color, colorCount, depth))
+			continue;
+		reads = true;
+		*linear |= view->imageView == view->image->srgbTextureView;
+	}
+	return reads;
+}
+
+// Before a draw: which images it writes. True when it has to be drawn twice, once for each kind of image that it reads.
+bool GfxDevice::StartWide()
+{
+	u32 wanted = GFXVK_WIDE_NONE;
+	if (Wide())
+	{
+		wanted = GFXVK_WIDE_BOTH;
+		bool linear = false;
+		if (GfxVkWide_DrawsTwice(depthStencil) && WideReads(&linear))
+			wanted = GFXVK_WIDE_FIRST;
+		GfxVkWide *wide = color[0]->wide;
+		wide->linearMade = false;
+		if (!gfxVk.wideInterface)
+		{
+			const VkPipelineColorBlendAttachmentState *target = blend ? &blend->targets[0] : nullptr;
+			const VkExtent3D *size = &color[0]->extent;
+			if (wanted == GFXVK_WIDE_BOTH)
+				wide->settled &= wide->graded;
+			else if (target && !target->blendEnable && (target->colorWriteMask & 7) == 7 && viewport.width >= (float)size->width
+				&& -viewport.height >= (float)size->height)
+				wide->settled = wide->graded = true;  // the whole picture anew, from settled ones
+		}
+	}
+	pipelineDirty |= wideDraw != wanted;
+	wideDraw = wanted;
+	return wanted == GFXVK_WIDE_FIRST;
+}
+
+// Before a draw's second time: everything as for the first, but for the images. `counted`: draws count for queries.
+bool GfxDevice::SecondWide(bool counted)
+{
+	bool linear = false;
+	WideReads(&linear);
+	for (u32 slot = 0; linear && slot < GFXVK_SAMPLER_SLOTS; slot++)
+	{
+		const GfxVkView *view = &bindings[GFXVK_PS].resources[slot];
+		if (!view->image || !view->image->wide || view->imageView != view->image->srgbTextureView
+			|| IsTarget(view->image, color, colorCount, depth))
+			continue;
+		EndRendering();
+		bool recorded;
+		if (!GfxVkWide_Linear(cmd, view->image, &recorded))
+			return false;
+		if (recorded)
+			Continue(cmd);
+	}
+	EndSegment();
+	countsSamples = false;
+	wideDraw = GFXVK_WIDE_SECOND;
+	pipelineDirty = imagesDirty = bindings[GFXVK_PS].dirty = true;
+	const bool ready = FlushDraw();
+	countsSamples = counted;
+	wideDraw = GFXVK_WIDE_NONE;
+	pipelineDirty = imagesDirty = bindings[GFXVK_PS].dirty = true;
+	return ready;
+}
+
 bool GfxDevice::Draw(u32 vertexCount, u32 instanceCount, u32 firstVertex, u32 firstInstance)
 {
+	const bool twice = StartWide();
 	if (!FlushDraw())
 		return false;
 	vk.CmdDraw(cmd, vertexCount, instanceCount, firstVertex, firstInstance);
 	drawCount++;
+	if (twice)
+	{
+		if (!SecondWide(countsSamples))
+			return false;
+		vk.CmdDraw(cmd, vertexCount, instanceCount, firstVertex, firstInstance);
+	}
 	return true;
 }
 
 bool GfxDevice::DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, int vertexOffsetValue,
 	u32 firstInstance)
 {
+	const bool twice = StartWide();
 	if (!FlushDraw())
 		return false;
 	if (indexDirty)
@@ -937,6 +1092,13 @@ bool GfxDevice::DrawIndexed(u32 indexCount, u32 instanceCount, u32 firstIndex, i
 	}
 	vk.CmdDrawIndexed(cmd, indexCount, instanceCount, firstIndex, vertexOffsetValue, firstInstance);
 	drawCount++;
+	if (twice)
+	{
+		if (!SecondWide(countsSamples))
+			return false;
+		vk.CmdBindIndexBuffer(cmd, indexBuffer, indexOffset, indexType);
+		vk.CmdDrawIndexed(cmd, indexCount, instanceCount, firstIndex, vertexOffsetValue, firstInstance);
+	}
 	return true;
 }
 

@@ -16,6 +16,7 @@ build/shaders/shaders.bin, or --shaders names another file); without them that p
 """
 import argparse
 import concurrent.futures
+import os
 import shutil
 import subprocess
 import sys
@@ -25,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "build" / "vulkan-tests"
-SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "vk_query.cpp", "gfx_copy.cpp",
+SOURCES = ["vk_api.cpp", "vk_device.cpp", "vk_resources.cpp", "vk_pipeline.cpp", "gfx_device.cpp", "vk_query.cpp", "vk_present.cpp", "gfx_copy.cpp", "gfx_wide.cpp", "vk_latency.cpp",
            "sm3_spirv.cpp", "d3d9_state.cpp"]
 TESTS = {"test_device": ["test_device.cpp"], "test_state": ["test_state.cpp", "sm3_asm.cpp"],
          "test_shaders": ["test_shaders.cpp", "sm3_asm.cpp", "sm3_interp.cpp"]}
@@ -39,6 +40,8 @@ def compile_shader(name, source, *flags):
 
 
 def build():
+    # the late latch's compute shaders are committed compiled: from these sources
+    subprocess.run([sys.executable, ROOT / "tools" / "renderer" / "compile_latch.py", "--check"], check=True)
     for shader in sorted((HERE / "shaders").iterdir()):
         compile_shader(shader.name, shader.name)
     for name, (source, flags) in VARIANTS.items():
@@ -79,6 +82,15 @@ def validate(folder):
     return bad
 
 
+def validation_messages(out):
+    """The validation layer's messages in a test's output. Not one: a colour written with no colour target bound at all
+    (newer layers warn). The game draws its shadow maps so, for the pixel shader's alpha test, and nobody gets the colour in
+    Direct3D or in Vulkan. A colour lost beside a target that is there (location 1 up) stays a failure."""
+    lines = out.splitlines()
+    return [line for line, after in zip(lines, lines[1:] + [""]) if ("VUID" in line or "Validation Error" in line or "Validation Warning" in line)
+            and not ("ShaderOutputNotConsumed" in line and "writes to output Location 0 but there is no" in after)]
+
+
 def run(exe, *args, spirv=None):
     """Runs one test; returns whether it passed."""
     command = [OUT / exe, *args]
@@ -87,9 +99,11 @@ def run(exe, *args, spirv=None):
         spirv.mkdir(parents=True)
         command.append(spirv)
     start = time.time()
-    r = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    # every message, or ten that are allowed would hide the next one of the same name
+    r = subprocess.run(command, capture_output=True, text=True, errors="replace",
+                       env={**os.environ, "VK_LAYER_ENABLE_MESSAGE_LIMIT": "false"})
     out = r.stdout + r.stderr
-    messages = [l for l in out.splitlines() if "VUID" in l or "Validation Error" in l or "Validation Warning" in l]
+    messages = validation_messages(out)
     print(out.rstrip() if len(messages) < 20 else "\n".join(messages[:20] + [out[-2000:]]))
     if r.returncode or messages:
         print(f"FAILED {exe} {args[0]}: exit {r.returncode}, {len(messages)} validation message(s)")

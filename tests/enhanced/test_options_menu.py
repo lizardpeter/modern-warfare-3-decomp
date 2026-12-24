@@ -1,4 +1,4 @@
-"""P0049 (B0055): the enhanced options page's sensitivity field.
+"""P0054 (B0055): the enhanced options page's sensitivity field.
 
 The page itself is made from the game's own menus and is checked by playing. Its sensitivity is typed into a text setting,
 and OptionsMenu_Frame gives m_sens what the text says: once for each change, within m_sens's range, and nothing for a text
@@ -12,7 +12,7 @@ from unicorn import x86_const as x86
 from test_mouse import dll_static
 
 BUILDS = ["iw5mp_ship"]
-PATCH = "P0049"
+PATCH = "P0054"
 
 
 def atof(m, mu):

@@ -53,9 +53,12 @@ def objects(layer):
     return {"VkGeometryBuffer_Release": release, "VkTexture_Release": release, "VkQuery_Release": release,
             "VkTexture_AddReference": quiet(on(1)), "VkQuery_Issue": quiet(on(6, "i")), "VkQuery_GetData": on(7, "a", "i", "i"),
             "VkTargets_Clear": clear, "VkFrame_Present": lambda mu: D.log_line(mu, "present"),
-            "VkWindow_Frame": lambda mu: None, "VkWindow_SetFullscreen": lambda mu: D.log_line(mu, "windowed"),
+            "VkWindow_AnswerMessages": lambda mu: None, "VkWindow_Ends": lambda mu: None,
+            "VkHdr_RegisterDvars": lambda mu: None, "VkWindow_SetFullscreen": lambda mu: D.log_line(mu, "windowed"),
             "VkRenderer_WaitIdle": lambda mu: D.log_line(mu, "idle"), "VkDraw_Shutdown": lambda mu: D.log_line(mu, "forget draws"),
-            "VkRenderer_Stop": lambda mu: D.log_line(mu, "stop")}
+            "VkRenderer_Stop": lambda mu: D.log_line(mu, "stop"),
+            # Vulkan's own settings (P0047, P0049)
+            "VkPipelines_RegisterDvars": lambda mu: None, "VkLatch_RegisterDvars": lambda mu: None}
 
 
 def well(module, name):
@@ -73,9 +76,10 @@ def well(module, name):
     return type("M", (), {"CASES": [{**case, "inputs": [{**i, "setup": on_a_good_device(i["setup"])} for i in case["inputs"]]}]})
 
 
-def same(ctx, module, *names, **options):
+def same(ctx, module, *names, extra=None, **options):
+    """extra: more fakes, beside the objects'."""
     for name in names:
-        compare(ctx, well(module, name), name, extra=objects, **options)
+        compare(ctx, well(module, name), name, extra=lambda layer: {**objects(layer), **(extra or {})}, **options)
 
 
 @with_addresses
@@ -122,7 +126,8 @@ def check_vulkan_view_and_swap(ctx):
 
 @with_addresses
 def check_vulkan_start_and_end(ctx):
-    same(ctx, device, "R_BeginRegistration", drop=("dev.TestCooperativeLevel",))
+    same(ctx, device, "R_BeginRegistration", drop=("dev.TestCooperativeLevel", "latency settings"),
+         extra={"Vk_RegisterLatencyDvars": lambda mu: D.log_line(mu, "latency settings")})  # P0048
 
     def released(index, want, got, logs, layer):
         # Vulkan's windows have no swap chain to release: the first call, and the pointer

@@ -1,4 +1,4 @@
-// enhanced/gfx_d3d/r_light_grid.cpp: the light on models, faster (P0052; B0060).
+// enhanced/gfx_d3d/r_light_grid.cpp: the light on models, faster (P0057; B0069).
 //
 // A model's light is 56 colours, one for each direction, mixed from the corners of the light grid around it, with the
 // map's lights that are for characters only added, and written to a 4 x 4 x 4 box of a volume texture. The Store does

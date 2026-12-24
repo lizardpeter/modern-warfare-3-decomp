@@ -141,6 +141,8 @@ inline GfxVkShader *Shader(const char *text)
 		return nullptr;
 	}
 	GfxVkShader *shader = GfxVkShader_CreateSm3(&converted);
+	if (shader && converted.colorOutputs == 1)
+		CHECK(GfxVkShader_KeepForWide(shader, tokens.data(), (u32)tokens.size(), &options), "out of memory");
 	GfxVkSm3_Free(&converted);
 	return shader;
 }

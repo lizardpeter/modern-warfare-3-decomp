@@ -18,6 +18,7 @@
 #include <math.h>
 
 #include "client_mp/client_mp.h"
+#include "enhanced/camera_latch.h"
 #include "universal/com_math.h"
 
 // MW2019's mouse scale: degrees per count per unit of m_sens
@@ -106,6 +107,19 @@ static double CL_CapTurn(double turn, float cap)
 	return turn > limit ? limit : turn < -limit ? -limit : turn;
 }
 
+// P0049: what more of the mouse's movement would do to the view the way CL_MouseMove below does it; nothing where it goes to
+// moving the player or a speed cap holds the turn back.
+static void CL_LatchMouse(clientActive_t *cl, LocalClientNum_t localClientNum, double degreesPerCount, float countsX, float countsY)
+{
+	const double radiansPerCount = degreesPerCount * 0.017453292519943295;
+	const float pitchSign = m_pitch->current.value > 0.0f ? 1.0f : m_pitch->current.value < 0.0f ? -1.0f : 0.0f;
+	const bool follows = !playersKb[localClientNum][KB_STRAFE].active
+		&& (playersKb[localClientNum][KB_MLOOK].active || cl_freelook->current.enabled)
+		&& !(cl->cgameMaxYawSpeed > 0.0f) && !(cl->cgameMaxPitchSpeed > 0.0f);
+	const float most = fabsf(countsX) > fabsf(countsY) ? fabsf(countsX) : fabsf(countsY);
+	CameraLatch_MouseTurned(follows, (float)-radiansPerCount, pitchSign * (float)radiansPerCount, most * (float)radiansPerCount);
+}
+
 void CL_MouseMove(LocalClientNum_t localClientNum, usercmd_s *cmd, float frametime_base)
 {
 	clientActive_t *cl;
@@ -123,16 +137,23 @@ void CL_MouseMove(LocalClientNum_t localClientNum, usercmd_s *cmd, float frameti
 
 	cl = CL_GetLocalClientGlobals(localClientNum);
 	if (!frame_msec)
+	{
+		CameraLatch_MouseHeld();
 		return;  // the movement waits for the next frame, as in the original
+	}
 	CL_TakeMouseMovement(cl, &countsX, &countsY);
 	sens = CL_MouseSensitivity();
 	if ((cl->ps.pm_flags & PMF_ON_LADDER_OR_FROZEN) && !CL_Demo_IsPlaying(localClientNum))
+	{
+		CameraLatch_MouseTurned(false, 0.0f, 0.0f, 0.0f);
 		return;
+	}
 
 	degreesPerCount = (double)sens * MOUSE_DEGREES_PER_COUNT;
 	scale = sens * (float)(MOUSE_DEGREES_PER_COUNT / MOUSE_ORIGINAL_YAW);  // the original's sensitivity * FOV scale
 	mx = countsX * scale;
 	my = countsY * scale;
+	CL_LatchMouse(cl, localClientNum, degreesPerCount, countsX, countsY);
 	if (mx != 0.0f || my != 0.0f)
 	{
 		if (playersKb[localClientNum][KB_STRAFE].active)

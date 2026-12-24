@@ -91,6 +91,7 @@ struct VkEngineShader
 	// copies it takes; null and 0 where not even two fit. VkDraw_Models draws with it.
 	GfxVkShader *instanced;
 	u32 instances;
+	u32 instanceStride;            // the registers from one copy to the next
 };
 inline VkEngineShader *VkShaderOf(IDirect3DVertexShader9 *shader) { return (VkEngineShader *)shader; }
 inline VkEngineShader *VkShaderOf(IDirect3DPixelShader9 *shader) { return (VkEngineShader *)shader; }
@@ -130,6 +131,9 @@ bool VkRenderer_Start(const VkRendererParms *parms, const char **error);
 // In place of IDirect3DDevice9::Reset: another size, format, sample count, mode or V-Sync on the same window. Nothing made
 // is lost but the back buffer, its content and the targets set.
 bool VkRenderer_Reset(const VkRendererParms *parms, const char **error);
+// The swap chain made again for the window as it is now (vk_present.h: exclusive full screen or not), by the window's thread
+// while no other uses the renderer. False: not yet; the frames after try again.
+bool VkRenderer_RemakeSwapChain();
 // The engine's own textures, buffers, queries and shaders must have been released, after VkRenderer_WaitIdle.
 void VkRenderer_Stop();
 // Submits what is recorded and waits until the GPU has finished everything.
@@ -148,6 +152,7 @@ VkTexture *VkRenderer_BackBuffer();
 void VkFrame_Present();
 // IDirect3DDevice9::SetGammaRamp. Kept in windowed mode, where Direct3D 9 leaves the desktop's ramp alone.
 void VkRenderer_SetGammaRamp(const D3DGAMMARAMP *ramp);
+bool VkRenderer_ShowsGammaRamp();  // full screen
 
 // ---- render targets (vk_frame.cpp) -----------------------------------------------------------------------------
 // What Direct3D 9 keeps of them, from call to call and frame to frame.
@@ -239,6 +244,8 @@ inline bool VkResources_Waiting() { return __atomic_load_n(&vkResourcesWaiting, 
 
 // Direct3D 9's float registers of each stage, as SetVertexShaderConstantF and SetPixelShaderConstantF leave them.
 void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count);
+// The same for a matrix the late latch may turn (vk_latch.h): `kind` is VkLatch_MatrixKind's, 0 for one it doesn't.
+void VkConstants_SetMatrix(u32 firstRegister, const float *values, u32 count, u32 kind);
 // D3DRS_DEPTHBIAS and D3DRS_SLOPESCALEDEPTHBIAS.
 void VkState_SetDepthBias(float bias, float slopeScaledBias);
 // Samplers by Direct3D's numbers: 0-15 the pixel shader's, 0x101-0x104 the vertex shader's (D3DVERTEXTEXTURESAMPLER0 on).
@@ -274,6 +281,15 @@ void VkDraw_Shutdown();
 // what the original releases, a replacement only forgets.
 VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens, const char *name);
 const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements);
+// For the pipelines made ahead (vk_pipelines.h), from any thread. The shader made from the program with this hash
+// (GfxVkShader::identity; its instanced variant has one of its own), or null: not loaded. A layout by its content: the one VkLayout_Create gives; null: out of memory.
+const GfxVkShader *VkShader_Find(const u64 hash[2]);
+u32 VkShader_Count(double *milliseconds);  // how many there are, and the time converting and making them took
+const GfxVkVertexLayout *VkLayout_Shared(const GfxVkVertexLayout *description);
+// What a draw's state words, whether blending is on (the reference word's 0x700) and its targets ask of d3d9_state.h; the
+// depth bias is left alone. Returns whether it is drawn through the target's sRGB form (GfxDevice::SetSrgbWrite).
+bool VkDraw_RenderState(const u32 activeStateBits[2], u32 blends, bool pixelShader, const VkTexture *color,
+	const VkTexture *depth, GfxVkD3d9RenderState *state);
 
 // ---- starting (install.cpp) ------------------------------------------------------------------------------------
 // Whether this run of the game draws with Vulkan: "+set r_vulkan 1" on its command line.

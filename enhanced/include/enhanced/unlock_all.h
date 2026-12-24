@@ -1,4 +1,4 @@
-// enhanced/unlock_all.h: the unlockall console command (P0047).
+// enhanced/unlock_all.h: the unlockall console command (P0052).
 #pragma once
 
 void UnlockAll_Init();  // once, after Com_Init

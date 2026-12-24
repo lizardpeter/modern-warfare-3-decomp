@@ -1,4 +1,4 @@
-// enhanced/gfx_d3d/r_model_skin.cpp: moving a model's vertices with its bones, faster (P0050; B0058).
+// enhanced/gfx_d3d/r_model_skin.cpp: moving a model's vertices with its bones, faster (P0055; B0067).
 //
 // R_SkinXSurfaceSkinned (Store 1401EF0B0) picks one of fourteen loops: vertices on one to four bones, whole models or
 // parts of them on one bone, each with the normals turned, turned and kept for the other views of the frame, or taken

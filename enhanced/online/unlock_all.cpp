@@ -1,4 +1,4 @@
-// enhanced/online/unlock_all.cpp: the unlockall console command (P0047), as black-ops-2-decomp's P0134.
+// enhanced/online/unlock_all.cpp: the unlockall console command (P0052), as black-ops-2-decomp's P0134.
 //
 // Nothing in MW3 is unlocked by a flag: mp/unlocktable.csv gives each item a level and a challenge, and
 // LiveStorage_IsItemUnlockedFromTable (140276F10) compares them with the player's stats, weapon attachments with the

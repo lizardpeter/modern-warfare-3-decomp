@@ -1,4 +1,4 @@
-"""P0047: unlockall raises the stats to what the game's own tables ask, through the game's own functions.
+"""P0052: unlockall raises the stats to what the game's own tables ask, through the game's own functions.
 
 - In a match, or before the stats are loaded, it changes nothing.
 - It raises: a value that is higher already stays. Names without a rank or a tier, the tables' heading rows and "none"
@@ -8,7 +8,7 @@
 import struct
 
 BUILDS = ["iw5mp_ship"]
-PATCH = "P0047"
+PATCH = "P0052"
 
 TABLES = {
     "mp/allChallengesTable.csv": [

@@ -1,4 +1,4 @@
-// enhanced/player_name.h: the local player's name (P0048).
+// enhanced/player_name.h: the local player's name (P0053).
 #pragma once
 
 void PlayerName_Init();         // registers `name`, before the configs run

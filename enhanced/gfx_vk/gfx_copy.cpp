@@ -96,14 +96,14 @@ static bool MakeObjects()
 		&& s_objects.rasterizer && s_objects.layout && s_objects.nearest && s_objects.linear;
 }
 
-bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy)
+// Draws `pass`, its second texture read with `second`.
+static bool DrawPass(VkCommandBuffer cmd, const GfxVkPass *pass, VkSampler second)
 {
-	if (!MakeObjects())
-		return false;
-	const float width = (float)copy->from->extent.width, height = (float)copy->from->extent.height;
-	const float left = (float)copy->fromRect.offset.x / width, top = (float)copy->fromRect.offset.y / height;
-	const float right = left + (float)copy->fromRect.extent.width / width;
-	const float bottom = top + (float)copy->fromRect.extent.height / height;
+	const GfxVkImage *from = pass->textures[0];
+	const float width = (float)from->extent.width, height = (float)from->extent.height;
+	const float left = (float)pass->fromRect.offset.x / width, top = (float)pass->fromRect.offset.y / height;
+	const float right = left + (float)pass->fromRect.extent.width / width;
+	const float bottom = top + (float)pass->fromRect.extent.height / height;
 	const float vertices[4][6] = {
 		{-1, 1, 0, 1, left, top}, {1, 1, 0, 1, right, top}, {-1, -1, 0, 1, left, bottom}, {1, -1, 0, 1, right, bottom}};
 	GfxVkUpload upload;
@@ -113,9 +113,9 @@ bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy)
 
 	static GfxDevice device;  // the render thread's, as every copy is; a kilobyte-sized object better not on its stack
 	device.Begin(cmd);
-	device.SetRenderTargets(1, &copy->to, nullptr);
-	const int rect[4] = {copy->toRect.offset.x, copy->toRect.offset.y, (int)copy->toRect.extent.width,
-		(int)copy->toRect.extent.height};
+	device.SetRenderTargets(1, &pass->to, nullptr);
+	const int rect[4] = {pass->toRect.offset.x, pass->toRect.offset.y, (int)pass->toRect.extent.width,
+		(int)pass->toRect.extent.height};
 	device.SetViewport(rect, 0.0f, 1.0f);
 	device.SetScissor(rect);
 	device.SetRenderStates(s_objects.blend, s_objects.depthStencil, s_objects.rasterizer, 0);
@@ -123,14 +123,36 @@ bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy)
 	device.SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP);
 	device.SetVertexBuffer(0, upload.buffer, upload.offset, sizeof(vertices[0]));
 	device.SetShader(GFXVK_VS, s_objects.vertex);
-	device.SetShader(GFXVK_PS, copy->ramp ? s_objects.ramp : s_objects.plain);
-	device.SetTexture(GFXVK_PS, 0, copy->from, copy->from->textureView);
-	device.SetSampler(GFXVK_PS, 0, copy->linear ? s_objects.linear : s_objects.nearest);
-	device.SetTexture(GFXVK_PS, 1, copy->ramp, copy->ramp ? copy->ramp->view : VK_NULL_HANDLE);
-	device.SetSampler(GFXVK_PS, 1, s_objects.nearest);
+	device.SetShader(GFXVK_PS, pass->shader);
+	if (pass->constantCount && !device.UploadStageConstants(GFXVK_PS, 0, pass->constants, pass->constantCount * 16))
+		return false;
+	device.SetTexture(GFXVK_PS, 0, pass->textures[0], from->textureView);
+	device.SetSampler(GFXVK_PS, 0, pass->linear ? s_objects.linear : s_objects.nearest);
+	device.SetTexture(GFXVK_PS, 1, pass->textures[1], pass->textures[1] ? pass->textures[1]->view : VK_NULL_HANDLE);
+	device.SetSampler(GFXVK_PS, 1, second);
 	const bool drawn = device.Draw(4, 1, 0, 0);
 	device.End();
 	return drawn;
+}
+
+bool GfxVkCopy_Pass(VkCommandBuffer cmd, const GfxVkPass *pass)
+{
+	return MakeObjects() && DrawPass(cmd, pass, s_objects.linear);
+}
+
+bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy)
+{
+	if (!MakeObjects())
+		return false;
+	GfxVkPass pass = {};
+	pass.to = copy->to;
+	pass.toRect = copy->toRect;
+	pass.fromRect = copy->fromRect;
+	pass.shader = copy->ramp ? s_objects.ramp : s_objects.plain;
+	pass.textures[0] = copy->from;
+	pass.textures[1] = copy->ramp;
+	pass.linear = copy->linear;
+	return DrawPass(cmd, &pass, s_objects.nearest);
 }
 
 // The rectangle of an image of several samples, resolved, at its place in an image of one sample kept for that.

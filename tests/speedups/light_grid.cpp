@@ -1,5 +1,5 @@
 // The Store's model lighting (1401B3210, 1401B2A70, 1401B4C00, 1401F0990) beside enhanced/gfx_d3d/r_light_grid.cpp
-// (P0052): the colours and texels, and with "bench" how long each takes. What they call is the exe's on both sides.
+// (P0057): the colours and texels, and with "bench" how long each takes. What they call is the exe's on both sides.
 #include "exe.h"
 #include "../../enhanced/gfx_d3d/r_light_grid.cpp"
 #include <cmath>

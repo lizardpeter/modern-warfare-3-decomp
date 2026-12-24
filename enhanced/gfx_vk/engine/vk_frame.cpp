@@ -4,7 +4,10 @@
 
 #include "engine.h"
 #include "gfx_copy.h"
+#include "vk_hdr.h"
+#include "vk_latch.h"
 #include "vk_platform.h"
+#include "vk_present.h"
 
 static GfxDevice s_device;
 static VkCommandBuffer s_commands;  // null between a present and the next use
@@ -44,6 +47,7 @@ static struct
 
 static void ApplyTargets()
 {
+	VkHdr_Target(s_targets.color[0]);
 	GfxVkImage *color[COLOR_TARGETS];
 	u32 count = 0;
 	while (count < COLOR_TARGETS && s_targets.color[count] && s_targets.color[count]->image.image)
@@ -115,11 +119,6 @@ GfxDevice *VkRecording()
 		s_device.EndPass();
 		VkResources_Flush(s_commands);
 	}
-	if (VkResources_Waiting())
-	{
-		s_device.EndPass();
-		VkResources_Flush(s_commands);
-	}
 	return &s_device;
 }
 
@@ -137,9 +136,11 @@ void VkFrame_Flush()
 	if (!s_commands)
 		return;
 	s_device.EndPass();
+	VkLatch_Submitting(false);
 	s_commands = GfxVk_Flush();
 	if (!s_commands)
 		Lost();
+	VkLatch_Flushed(s_commands);
 	s_device.Continue(s_commands);
 }
 
@@ -154,6 +155,7 @@ void VkFrame_Submit()
 		return;
 	s_device.End();
 	s_commands = VK_NULL_HANDLE;
+	VkLatch_Submitting(true);
 	if (!GfxVk_EndFrame())
 		Lost();
 }
@@ -236,6 +238,7 @@ bool VkRenderer_Start(const VkRendererParms *parms, const char **error)
 		return false;
 	}
 	s_renderer.parms = *parms;
+	VkLatch_Start();
 	return true;
 }
 
@@ -253,6 +256,12 @@ bool VkRenderer_Reset(const VkRendererParms *parms, const char **error)
 		return Failed(error);
 	s_renderer.parms = *parms;
 	return true;
+}
+
+bool VkRenderer_RemakeSwapChain()
+{
+	VkFrame_Submit();
+	return !gfxVk.hasSwapChain || GfxVk_ResizeSwapChain(gfxVk.swap.width, gfxVk.swap.height, gfxVk.swap.vsync);
 }
 
 void VkRenderer_WaitIdle()
@@ -273,11 +282,14 @@ void VkRenderer_Stop()
 			// not VkFrame_Submit: a GPU that is lost here is no reason to stop stopping
 			s_device.End();
 			s_commands = VK_NULL_HANDLE;
+			VkLatch_Submitting(true);
 			GfxVk_EndFrame();
 		}
 		GfxVk_WaitIdle();
+		VkLatch_Stop();
 		GfxVkImage_Destroy(&s_renderer.backBuffer.image);
 		GfxVkImage_Destroy(&s_renderer.rampImage);
+		VkHdr_Stop();
 		GfxVkCopy_Shutdown();
 		GfxVkPipelines_Shutdown();
 		GfxVkD3d9_Shutdown();
@@ -308,6 +320,12 @@ void VkRenderer_SetGammaRamp(const D3DGAMMARAMP *ramp)
 		}
 	}
 	s_renderer.rampNew = true;
+	VkHdr_SetGammaRamp(ramp, s_renderer.rampChanges);
+}
+
+bool VkRenderer_ShowsGammaRamp()
+{
+	return s_renderer.parms.fullscreen;
 }
 
 // The ramp's image with the ramp in it, or null.
@@ -352,7 +370,12 @@ void VkFrame_Present()
 	GfxVkImage *image;
 	if (!GfxVk_AcquireBackBuffer(&image))
 		Lost();
-	if (image)
+	if (image && GfxVkPresent_Output() != GFXVK_OUTPUT_SDR)
+	{
+		if (!VkHdr_Show(&s_renderer.backBuffer.image, image))
+			Lost();
+	}
+	else if (image)
 	{
 		GfxVkImage *from = &s_renderer.backBuffer.image;
 		GfxVkCopy copy = {};
@@ -370,6 +393,7 @@ void VkFrame_Present()
 		}
 	}
 	VkFrame_Submit();
+	VkHdr_NextFrame();
 }
 
 // ---- render targets ----------------------------------------------------------------------------------------

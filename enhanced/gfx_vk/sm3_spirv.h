@@ -42,6 +42,7 @@ enum GfxVkSm3SpecConstant
 	GFXVK_SM3_SPEC_ALPHA_MAX,
 	GFXVK_SM3_SPEC_SRGB_WRITE,
 	GFXVK_SM3_SPEC_DEPTH_TEXTURES,
+	GFXVK_SM3_SPEC_WIDE,
 	GFXVK_SM3_SPEC_COUNT,
 };
 
@@ -76,13 +77,15 @@ struct GfxVkSm3Options
 	// Asks for denormal floats to be flushed to zero, as Direct3D 9 hardware does (DenormFlushToZero). Only where
 	// shaderDenormFlushToZeroFloat32 is set: gfxVk.flushDenormals.
 	bool flushDenormals;
+	// oC0 goes to location 1 too, when GfxVkPixelVariant::wide asks for it (GfxVkShader_KeepForWide).
+	bool wideOutput;
 	// bit n: s<n> never has a texture of a depth format, so the comparison Direct3D 9 makes with one is left out, and
 	// its descriptor.
 	u32 neverDepth;
-	// Vertex shaders: over 1, b0 holds this many copies of c[], floatConstantCount registers each, one after the other,
+	// Vertex shaders: over 1, b0 holds this many copies of c[], constantStride registers apart (at least floatConstantCount),
 	// and an instance reads the copy of its number (gl_InstanceIndex): one draw for models that differ in their constants.
 	// The buffer bound may be shorter, down to the instances drawn.
-	u32 constantCopies;
+	u32 constantCopies, constantStride;
 };
 
 struct GfxVkSm3Shader
@@ -129,3 +132,7 @@ u8 GfxVkSm3_VaryingLocation(u32 usage, u32 usageIndex);
 
 // The shader object for a converted program (vk_pipeline.cpp).
 GfxVkShader *GfxVkShader_CreateSm3(const GfxVkSm3Shader *shader);
+// For a pixel shader with one colour that may draw to a target with a second image (gfx_wide.h): keeps the program, to be
+// converted once more with wideOutput when the first such pipeline is made. The shader's own module doesn't write to an
+// output most pipelines haven't got. options as it was converted with. False: out of memory.
+bool GfxVkShader_KeepForWide(GfxVkShader *shader, const u32 *tokens, u32 tokenCount, const GfxVkSm3Options *options);

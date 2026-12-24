@@ -1,4 +1,4 @@
-// enhanced/gfx_d3d/r_dpvs_static.cpp: what of the map a view can see, faster (P0051; B0059).
+// enhanced/gfx_d3d/r_dpvs_static.cpp: what of the map a view can see, faster (P0056; B0068).
 //
 // R_AddAabbTreeSurfacesInFrustum_r (Store 1401D1380) walks the tree of boxes the map's surfaces and static models are
 // in, and tests each box with one plane of the view at a time. Here the planes are laid out once for the whole walk,

@@ -144,6 +144,7 @@ class Layer:
         void = {
             "VkTargets_SetColor": self.set_color, "VkTargets_SetViewport": self.set_viewport,
             "VkTargets_SetScissor": self.set_scissor, "VkRenderer_SetGammaRamp": self.gamma, "VkFrame_Submit": self.submit,
+            "VkHdr_EndScene": lambda mu: None,
             "VkTargets_SetDepthStencil": lambda mu: self.device(mu, "SetDepthStencilSurface", arg(mu, 0)),
             "VkTargets_SetScissorTest": lambda mu: self.device(mu, "SetRenderState", 174, arg(mu, 0) & 0xFF),
             "VkState_SetTexture": lambda mu: self.device(mu, "SetTexture", u32(arg(mu, 0)), arg(mu, 1)),
@@ -176,8 +177,8 @@ def log_of(result):
     return D.calls(bytes(raw)), kept
 
 
-def compare(ctx, module, name, replacement=None, drop=(), extra=None, special=None):
-    """Every input of the original's case; returns the layer. special(index, want, got, logs) replaces the comparison where
+def compare(ctx, module, name, replacement=None, drop=(), extra=None, special=None, apart=(), gone=lambda call: False):
+    """apart: addresses the fakes keep their own count of dropped calls in; gone: the observed calls left out of the comparison. Every input of the original's case; returns the layer. special(index, want, got, logs) replaces the comparison where
     it returns True."""
     build, m = ctx.build, ctx.m
     case = next(c for c in module.CASES if c["name"] == name)
@@ -207,11 +208,12 @@ def compare(ctx, module, name, replacement=None, drop=(), extra=None, special=No
                                          f"{got_lines[differential.first_diff(want_lines, got_lines):][:3]}")
         assert differential.same(want[0], got[0]), f"input {index}: returned {got[0]}, not {want[0]}"
         assert want[1] == got[1], f"input {index}: the arguments' buffers"
-        where = sorted(a for a in set(want_writes) | set(got_writes) if want_writes.get(a) != got_writes.get(a))
+        where = sorted(a for a in set(want_writes) | set(got_writes) if want_writes.get(a) != got_writes.get(a) and a not in apart)
         assert not where, f"input {index}: memory differs at {[(hex(a), want_writes.get(a), got_writes.get(a)) for a in where[:6]]}"
         calls = [tuple(ctx.canon.code(x) if k == "q" and isinstance(x, int) else x
                        for k, x in zip("q" + observe.get(c[0], ""), c)) if isinstance(c[0], int) else c for c in got[3]]
-        assert want[3] == calls, f"input {index}: the observed calls differ: {want[3][:4]} / {calls[:4]}"
+        want_calls, calls = ([c for c in listed if not gone(c)] for listed in (want[3], calls))
+        assert want_calls == calls, f"input {index}: the observed calls differ: {want_calls[:4]} / {calls[:4]}"
     assert used, "no input could be used"
     return layer
 
@@ -257,8 +259,13 @@ def check_vulkan_render_command_frame(ctx):
         lost = not any("dev.BeginScene" in line for line in logs[0]) and "RB_SwapBuffers" not in logs[0]
         assert layer.submits <= 1 and (not layer.submits or logs[1][-1] == "submit"), f"input {index}: {logs[1][-3:]}"
         assert layer.submits or lost, f"input {index}: a frame was left open"
+        # a frame is shown without waiting for the GPU to finish the last one (P0048, B0060); a lost device, where nothing is
+        # shown, waits as the original does
+        assert lost or not any(line.startswith("query.GetData") for line in logs[1]), f"input {index}: {logs[1]}"
         return False
-    compare(ctx, backend, "RB_RenderCommandFrame", drop=(*SCENE, "dev.SetIndices 0x0"), special=submitted)
+    compare(ctx, backend, "RB_RenderCommandFrame", drop=(*SCENE, "dev.SetIndices 0x0", "query.GetData"), special=submitted,
+            apart=range(backend.QUERY + 8, backend.QUERY + 0x14),
+            gone=lambda call: call[1:2] == (ctx.original_address("RB_SwapTimeout"),))
 
 
 @with_addresses

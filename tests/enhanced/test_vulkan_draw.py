@@ -3,7 +3,7 @@ vk_material.cpp, vk_surfaces.cpp) against the originals, on the inputs of the or
 
 The originals run on fake_d3d9's device, which logs what it is given. Then the exe's functions are pointed at their Vulkan
 versions as the game does it (install.cpp's jump), so they call each other's, and run on the same inputs with the drawing
-layer (engine.h: VkConstants_Set, VkState_*, VkDraw_*, VkShader_Create, VkLayout_Create) replaced by hooks that log. Every
+layer (engine.h: VkConstants_*, VkState_*, VkDraw_*, VkShader_Create, VkLayout_Create) replaced by hooks that log. Every
 engine structure and global must end up the same, and every draw must find the same in force:
 
 - what the drawing layer is told (constants, textures, samplers, the depth bias) must be what the device was told;
@@ -79,6 +79,26 @@ def layer_hooks(ctx, fails):
         stage = ("Vertex", "Pixel")[arg(mu, 0) & 0xFFFFFFFF]
         D.log_line(mu, f"dev.Set{stage}ShaderConstantF {arg(mu, 1) & 0xFFFFFFFF:#x} 0 {count:#x} [" + " ".join(f"{w:#x}" for w in words) + "]")
 
+    def matrix(mu):
+        count = arg(mu, 2) & 0xFFFFFFFF
+        words = struct.unpack(f"<{count * 4}I", bytes(mu.mem_read(arg(mu, 1), count * 16)))
+        assert arg(mu, 3) & 0xFFFFFFFF == 0, "a matrix for the late latch while no scene is latched"
+        D.log_line(mu, f"dev.SetVertexShaderConstantF {arg(mu, 0) & 0xFFFFFFFF:#x} 0 {count:#x} [" + " ".join(f"{w:#x}" for w in words) + "]")
+
+    models = {}
+
+    def models_begin(mu):  # each model as the draw it stands for; tests/vulkan/engine/test_draw.cpp has the rest
+        assert not models, "models in models"
+        models.update(prim=arg(mu, 0), draw=f"{arg(mu, 1) & 0xFFFFFFFF:#x} {arg(mu, 2) & 0xFFFFFFFF:#x}", left=arg(mu, 3) & 0xFFFFFFFF)
+
+    def model(mu):
+        models["left"] -= 1
+        D.log_line(mu, f"dev.DrawIndexedPrimitive {models['draw']} {drawn_with(mu, models['prim'])}")
+
+    def models_end(mu):
+        assert models["left"] == 0, f"{models['left']} models fewer than said"
+        models.clear()
+
     def draw_up(mu):
         kind, count, vertices, stride = arg(mu, 1) & 0xFF, arg(mu, 2) & 0xFFFFFFFF, arg(mu, 3), arg(mu, 4) & 0xFFFFFFFF
         raw = bytes(mu.mem_read(vertices, D._vertex_count(kind, count) * stride)).hex()
@@ -98,7 +118,7 @@ def layer_hooks(ctx, fails):
         return created()
 
     spec = {
-        "VkConstants_Set": constants,
+        "VkConstants_Set": constants, "VkConstants_SetMatrix": matrix,
         "VkState_SetTexture": lambda mu: D.log_line(mu, f"dev.SetTexture {arg(mu, 0) & 0xFFFFFFFF:#x} {arg(mu, 1) & 0xFFFFFFFF:#x}"),
         "VkState_SetSampler": lambda mu: D.log_line(mu, f"dev.Sampler {arg(mu, 0) & 0xFFFFFFFF:#x} {arg(mu, 1) & 0xFFFFFFFF:#x}"),
         "VkState_SetMipBias": lambda mu: D.log_line(mu, f"dev.MipBias {xmm(mu, X.UC_X86_REG_XMM0):#x}"),
@@ -106,6 +126,7 @@ def layer_hooks(ctx, fails):
             mu, f"dev.DepthBias {xmm(mu, X.UC_X86_REG_XMM0):#x} {xmm(mu, X.UC_X86_REG_XMM1):#x}"),
         "VkDraw_Indexed": lambda mu: D.log_line(
             mu, f"dev.DrawIndexedPrimitive {arg(mu, 1) & 0xFFFFFFFF:#x} {arg(mu, 2) & 0xFFFFFFFF:#x} {drawn_with(mu, arg(mu, 0))}"),
+        "VkDraw_ModelsBegin": models_begin, "VkDraw_Model": model, "VkDraw_ModelsEnd": models_end,
         "VkDraw_Up": draw_up, "VkLayout_Create": layout, "VkShader_Create": shader}
     return {ctx.enhanced(name): fn for name, fn in spec.items()}
 
@@ -210,6 +231,8 @@ def chosen(inputs):
 def check_draw_functions(ctx):
     cases, table = differential.load_cases(), mine(ctx)
     assert len(table) == 46, f"{len(table)} replacements found in {SOURCES}"
+    warm_up = next((name, va) for name, va in table if name == "sub_1401BC4A0")
+    table.remove(warm_up)
     originals, inputs, draws = {}, 0, 0
     for name, va in table:
         case = cases[name]
@@ -244,6 +267,13 @@ def check_draw_functions(ctx):
                 compare(name, index, told(want_log, False), told(got_log, True))
                 inputs += 1
                 draws += sum("Draw" in line for line in got_log)
+        # the warm-up, whose original draws with every pass and says how many: nothing drawn, nothing told, and 0 (P0047)
+        case = cases[warm_up[0]]
+        fakes, observe = ctx.hooks(case.get("fakes")), ctx.hooks(case.get("observe"))
+        for inp in chosen(case["inputs"]):
+            got, got_log = run_one(ctx, ctx.recon.exports["Vk_sub_1401BC4A0"], case, inp, {**fakes, **layer_hooks(ctx, False)},
+                                   observe)
+            assert got[0] == 0 and not got_log, f"the warm-up: {got[0]}, {got_log[:3]}"
     finally:
         for va, code in before.items():
             ctx.m.patch_code(va, code)

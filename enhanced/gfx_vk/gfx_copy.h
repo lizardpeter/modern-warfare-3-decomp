@@ -22,5 +22,20 @@ bool GfxVkCopy_Rect(GfxDevice *device, VkCommandBuffer cmd, const GfxVkCopy *cop
 bool GfxVkCopy_Draw(VkCommandBuffer cmd, const GfxVkCopy *copy);
 void GfxVkCopy_Shutdown();
 
+// A rectangle drawn over by a pixel shader of the renderer's own (GfxVkShader_FromSm3): v0.xy is where it is in `fromRect` of
+// the first texture, s0 and s1 are the textures, each as wide as its image is.
+struct GfxVkPass
+{
+	GfxVkImage *to;
+	VkRect2D toRect, fromRect;
+	const GfxVkShader *shader;
+	GfxVkImage *textures[2];
+	bool linear;                   // the first with a linear filter; the second always has one
+	float constants[8][4];         // c0 on
+	u32 constantCount;
+};
+// As GfxVkCopy_Draw records.
+bool GfxVkCopy_Pass(VkCommandBuffer cmd, const GfxVkPass *pass);
+
 // A shader from Direct3D 9 bytecode, for the renderer's own drawing. Null: GfxVk's error says why.
 GfxVkShader *GfxVkShader_FromSm3(const u32 *tokens, u32 tokenCount);

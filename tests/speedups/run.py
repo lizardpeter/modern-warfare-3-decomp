@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The enhanced build's faster inner loops (P0050 to P0052) beside the Store exe's own code, both run natively: every
+"""The enhanced build's faster inner loops (P0055 to P0057) beside the Store exe's own code, both run natively: every
 byte they write must be the same, on made-up models, maps and lights. Each source is the one the game DLL is built from.
 
     python3 tests/speedups/run.py [--bench] [-k NAME]
