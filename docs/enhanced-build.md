@@ -180,6 +180,36 @@ Free-for-all on the launch maps) the online menu needs, unless `publisher\` next
 Under Wine in CI, PLAY → Private Match → Start Game reaches a running match on Seatown through the native menus. A
 Windows run remains to be confirmed. Online matchmaking (Find Game) has no other players to find.
 
+## Voice chat (P0043)
+
+Voice chat is Opus 1.6.1 at 48 kHz and 64 kbit/s, where the original records 8192 samples a second for Speex at about 9 kbit/s.
+**Everyone in the match needs this build to hear each other.**
+
+- **Every talker has a decoder.** The original shares one, so two players talking at once garble each other (B0044).
+- **Less delay.** From the microphone's buffer to the speaker's, 86 ms in the tests instead of 426, without the network and the sound
+  devices' own share. Packets go out in the game frame that recorded them (the original waits for 200 ms of them), and a
+  talker starts to play with 80 ms waiting instead of 366.
+- **20 ms frames.** In the tests 10 ms ones gave the same delay: what counts is how much sound waits to be played, and that has
+  to cover a game frame at each end, uneven arrival and the sound card's own lead. They would allow about 10 ms less of it, for
+  twice the packets.
+- **Lost packets are made up for.** Packets are numbered. The last lost one is rebuilt from the rough copy Opus puts in the next
+  packet, up to two before it are concealed, and late or repeated ones are left out. After the newest sound there is silence;
+  the original repeats what its buffer held seconds before.
+- **What it costs.** About 81 kbit/s with the packets' headers, for each player it is sent straight to: up to eight for a client
+  (650 kbit/s) and two for the host, as before; the others get it passed on by a player it was sent to. `sv_voiceQuality`, the host's
+  setting, is 40 to 88 kbit/s over 0 to 9. The game drops voice messages past a number a second (`maxVoicePacketsPerSec`, 100, and
+  `maxVoicePacketsPerSecForServer`, 20): the defaults are now 1000 and 200, for ten times the messages.
+- **No microphone, no problem.** The original switches voice chat off for a player with no recording device, so they hear nobody
+  (B0045). Now they hear everyone.
+- **Bad messages are harmless.** A voice message is checked whole before any of it is played or passed on. In the original one
+  made for it overruns the stack of a player asked to pass it on (B0046); besides the check, the function that sends packets now
+  drops what doesn't fit its buffer, whatever it came from.
+- `winvoice_mic_mute` (P0021), muting other players, the talking icons, the microphone meter, `winvoice_mic_scaler` (which no longer
+  distorts above 1), `winvoice_loopback` and `winvoice_save_voice` (now 48 kHz) work as before.
+
+Not tested: real microphones and speakers, and two machines over a network. The tests run the game's own code from one buffer to
+the other in an emulator.
+
 ## Testing
 
 `tests/differential/run.py --enhanced` shows every function the enhanced build doesn't replace still matches the

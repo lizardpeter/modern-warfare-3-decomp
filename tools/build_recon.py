@@ -186,6 +186,7 @@ def import_slots(pe):
 BY_ORDINAL = {(dll, ordinal): name for dll in ("xinput1_3.dll", "xinput1_4.dll")
               for ordinal, name in ((2, "XInputGetState"), (3, "XInputSetState"), (4, "XInputGetCapabilities"))}
 BY_ORDINAL["dsound.dll", 11] = "DirectSoundCreate8"
+BY_ORDINAL["dsound.dll", 6] = "DirectSoundCaptureCreate"
 
 
 def hybrid_entry(exe_base, enhanced=False):
@@ -261,7 +262,7 @@ def main():
             # ours, on the render thread's path: nothing to compare it with. The exe calls it and it calls the exe, so a
             # Com_Error longjmp can unwind through it.
             flags += ["-O2", "-funwind-tables", f"-I{ROOT / 'enhanced' / 'gfx_vk'}"]
-        if src in hook_sources:
+        if src in hook_sources or ROOT / "enhanced" / "groupvoice" in src.parents or src == ROOT / "enhanced" / "win32" / "win_net.cpp":
             flags.append("-funwind-tables")  # the exe's code (a Com_Error longjmp included) can unwind through it
         compile_unit(src, obj, arch, flags)
         objs.append(obj)

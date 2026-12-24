@@ -56,3 +56,31 @@ extern SocksRelayAddr socksRelayAddr;
 void NET_OpenSocks(int port);
 
 extern "C" __declspec(dllimport) int __stdcall closesocket(SOCKET s);
+
+// Where a packet goes: 24 bytes, passed by address in the Store build.
+enum netadrtype_t
+{
+	NA_BOT = 0,
+	NA_BAD = 1,
+	NA_LOOPBACK = 2,
+	NA_BROADCAST = 3,
+	NA_IP = 4,
+};
+struct netadr_t
+{
+	int type;
+	unsigned char ip[4];
+	unsigned short port;
+	unsigned short unknownA;
+	int unknownC;
+	long long unknown10;
+};
+static_assert(sizeof(netadr_t) == 24, "netadr_t (Store)");
+
+enum
+{
+	NET_MAX_DATAGRAM = 1262,  // the longest packet BdSendPacket (140258850) takes; Sys_SendPacket's own buffer holds 1264
+	NET_MAX_MESSAGE = NET_MAX_DATAGRAM - 4 - 2,  // less the out-of-band mark before a message and the checksum after it
+};
+
+bool Sys_SendPacket(int length, const unsigned char *data, netadr_t to);

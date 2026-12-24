@@ -53,6 +53,14 @@ CALL_HOOKS = [
     # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
     CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
              "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
+    # P0043: CL_VoicePacket's read of the packet count, the whole message checked first
+    CallHook(0xD6A25, 0x281170, "?MSG_ReadByte@@YAHPEAUmsg_t@@@Z", "Enhanced_ReadVoicePacketCount",
+             "enhanced/client_mp/cl_voice.cpp"),
+    # P0043: the registrations of maxVoicePacketsPerSec and maxVoicePacketsPerSecForServer, for a message each frame
+    CallHook(0x33829D, 0x3144C0, "?Dvar_RegisterInt@@YAPEBUdvar_t@@PEBDHHHI0@Z", "Enhanced_RegisterVoicePacketLimit",
+             "enhanced/client_mp/cl_voice.cpp"),
+    CallHook(0x3382CC, 0x3144C0, "?Dvar_RegisterInt@@YAPEBUdvar_t@@PEBDHHHI0@Z", "Enhanced_RegisterVoicePacketLimit",
+             "enhanced/client_mp/cl_voice.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

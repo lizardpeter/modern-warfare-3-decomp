@@ -1672,3 +1672,37 @@ iw5mp_ship	1402013D0	function	R_BeginView		gfx_d3d/r_state_utils.cpp	semantic	(s
 iw5mp_ship	140201200	function	R_SetViewportStruct		gfx_d3d/r_state_utils.cpp	semantic	(source, viewport): the reference's R_SetViewportStruct	0.95
 iw5mp_ship	14442F0A0	data	developer		gfx_d3d/r_dvars.cpp	semantic	registered with the name "developer" (1401D91DE)	0.9
 iw5mp_ship	14021C6D0	function	sub_14021C6D0		gfx_d3d/r_video_convert.cpp	semantic	(): frees the planes and releases the seven device objects sub_14021C3D0 makes; called by 140217ED0 when the capture ends	0.9
+iw5mp_ship	14020B260	function	Decode_Init		groupvoice/decode.cpp	semantic	(bandwidth): speex_decoder_init of the narrowband, wideband or ultra-wideband mode, SPEEX_SET_ENH, the 8192 Hz rate and the frame size; Voice_Init (14033E7B0) calls it, as black-ops-2-decomp's	0.95
+iw5mp_ship	14020B310	function	Decode_Sample		groupvoice/decode.cpp	semantic	(data, size, out, frame samples): speex_bits_read_from and speex_decode on the one decoder, floats to 16-bit; Voice_IncomingVoiceData's only decode	0.95
+iw5mp_ship	14020B3E0	function	Decode_Shutdown		groupvoice/decode.cpp	semantic	(): speex_bits_destroy and speex_decoder_destroy; the end of Voice_Shutdown	0.95
+iw5mp_ship	14020B420	function	Encode_GetFrameSize		groupvoice/encode.cpp	semantic	() -> the encoder's frame size (14489A7DC), as black-ops-2-decomp's	0.9
+iw5mp_ship	14020B430	function	Encode_Init		groupvoice/encode.cpp	semantic	(bandwidth): speex_encoder_init of the mode, the rate, quality, frame size, VAD and DTX; Voice_Init calls it with 0	0.95
+iw5mp_ship	14020B560	function	Encode_Sample		groupvoice/encode.cpp	semantic	(samples, out, room): sets sv_voiceQuality when it changed, then speex_bits_reset, speex_encode_int and speex_bits_write	0.95
+iw5mp_ship	14020B5F0	function	Encode_Shutdown		groupvoice/encode.cpp	semantic	(): speex_encoder_destroy and speex_bits_destroy	0.95
+iw5mp_ship	14020BC50	function	Record_Init		groupvoice/record.cpp	semantic	(unused, hwnd): sets the recording's callback (14489BD48) and goes on to 14020C130; Voice_Init switches voice chat off when it returns 0	0.9
+iw5mp_ship	14020C130	function	DSoundRecord_Init		groupvoice/dsound_record.cpp	semantic	(hwnd): the sample pool's start, DirectSoundCaptureCreate, whether recording is set up. Descriptive name	0.6
+iw5mp_ship	14033E520	function	Voice_GetLocalVoiceData		win32/win_voice.cpp	semantic	starts the recording the first time, keeps winvoice_mic_scaler to 0.5 to 1.5 and calls DSoundRecord_Frame; CL_VoiceFrame's (1400D67A0) call, as black-ops-2-decomp's and the reference 82359650	0.9
+iw5mp_ship	14033E5C0	function	Voice_GetVoiceLevel		win32/win_voice.cpp	semantic	() -> the recording's average level over the last six calls, for the options menu (1402FB8E0). Descriptive name	0.7
+iw5mp_ship	14033E660	function	Voice_IncomingVoiceData		win32/win_voice.cpp	semantic	(session, talker, data, size): decodes a frame's bytes at a time into the talker's sample, winvoice_save_voice; called by CL_VoicePacket where the reference 82359118 calls Voice_IncomingVoiceData	0.95
+iw5mp_ship	14033E9B0	function	Voice_IsClientTalking		win32/win_voice.cpp	semantic	(clientNum): the talker's last packet came less than 300 ms ago, as black-ops-2-decomp's	0.9
+iw5mp_ship	14033E9E0	function	Voice_Playback		win32/win_voice.cpp	semantic	sets the record level when winvoice_mic_reclevel changed, then DSound_PlayFrame for each client's sample; the end of CL_VoiceFrame	0.9
+iw5mp_ship	1400D67A0	function	CL_VoiceFrame		client_mp/cl_voice.cpp	semantic	reference 82359650 CL_VoiceFrame: the running lobby's or party's session, Voice_GetLocalVoiceData, the connection test packets, the packetsPerSec reset after 1000 ms	0.95
+iw5mp_ship	1400D5940	function	CL_SendPeerVoiceData_Real		client_mp/cl_voice.cpp	semantic	reference 82356200: the maxVoicePacketsPerSec test, packetsPerSec counted, the member's address, NET_OutOfBandVoiceData twice around CL_RebuildConnectionToClient, 'icanthear'	0.95
+iw5mp_ship	140285520	function	NET_OutOfBandVoiceData		qcommon/net_chan_mp.cpp	semantic	(sock, address, data, length): -1 and the data in one packet; the send of 1400D5940, as the reference's CL_SendPeerVoiceData_Real calls it	0.9
+iw5mp_ship	1402855C0	function	NET_SendPacket		qcommon/net_chan_mp.cpp	semantic	(sock, length, data, address): nothing for a bad address, a loopback slot of 0x4F0 bytes, else Sys_SendPacket; the callee of every NET_OutOfBand function	0.9
+iw5mp_ship	14033CD30	function	Sys_SendPacket		win32/win_net.cpp	string	(length, data, address): 'NET_SendPacket: bad address type %i'; copies the packet into 1264 bytes of stack with a checksum after it, then BdSendPacket or sendto	0.95
+iw5mp_ship	140258850	function	BdSendPacket		win32/win_net.cpp	semantic	(length, data, address) -> below 0 on failure: sends through DemonWare's socket router to the address's handle, up to 1262 bytes. Descriptive name	0.6
+iw5mp_ship	14030D630	function	NetadrToSockadr		universal/com_net.cpp	semantic	(address, sockaddr): fills the sockaddr_in Sys_SendPacket gives sendto; Quake 3's name	0.85
+iw5mp_ship	140E1A958	data	cl_voice		client_mp/cl_main_mp.cpp	string	the dvar registered as "cl_voice"; Voice_SendVoiceData and CL_VoicePacket test it	0.95
+iw5mp_ship	1487DF4D0	data	sv_voiceQuality		server_mp/sv_init_mp.cpp	string	the dvar registered as "sv_voiceQuality" (3, 0 to 9) by 1402A9340	0.99
+iw5mp_ship	148A804E8	data	maxVoicePacketsPerSec		win32/win_live.cpp	string	the dvar registered as "maxVoicePacketsPerSec" (100)	0.99
+iw5mp_ship	148A804F0	data	maxVoicePacketsPerSecForServer		win32/win_live.cpp	string	the dvar registered as "maxVoicePacketsPerSecForServer" (20)	0.99
+iw5mp_ship	148A8D4E0	data	winvoice_save_voice		win32/win_voice.cpp	string	the dvar registered as "winvoice_save_voice"	0.99
+iw5mp_ship	148A8D4F8	data	voice_current_voicelevel		groupvoice/record.cpp	semantic	the last recorded block's average level, set by Record_QueueAudioDataForEncoding and read by 14033E5C0	0.9
+iw5mp_ship	14056BCA8	data	voice_current_scaler		groupvoice/record.cpp	semantic	winvoice_mic_scaler kept to 0.5 to 1.5 by 14033E520, applied by Record_QueueAudioDataForEncoding	0.9
+iw5mp_ship	148A8D530	data	s_clientSamples		win32/win_voice.cpp	semantic	the 18 talkers' samples Voice_Init makes with DSound_NewSample	0.95
+iw5mp_ship	148A8D5D0	data	s_clientTalkTime		win32/win_voice.cpp	semantic	when each of the 18 talkers was last heard; Voice_IsClientTalking compares it with 300 ms	0.95
+iw5mp_ship	14489BD50	data	data_14489BD50		groupvoice/dsound_record.cpp	semantic	the 19 dsound_sample_t of the pool, up to 14489C340	0.9
+iw5mp_ship	14489C340	data	data_14489C340		groupvoice/dsound_record.cpp	semantic	the pool's next free sample, set to its start by 14020C130 and moved on by 14020C180	0.95
+iw5mp_ship	148A8CB58	data	ip_socket		win32/win_net.cpp	semantic	the UDP socket packets are sent and received on (Sys_SendPacket 14033CD30, 14033CB00)	0.9
+iw5mp_ship	148A8CD50	data	data_148A8CD50		win32/win_net.cpp	semantic	the second UDP socket, for address types 5 and 6	0.8
