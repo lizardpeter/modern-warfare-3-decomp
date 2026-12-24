@@ -1185,6 +1185,7 @@
 {"path": "external/speex/libspeex/speex_callbacks.c", "subsystem": "external"}
 {"path": "external/speex/libspeex/vbr.c", "subsystem": "external"}
 {"path": "external/speex/libspeex/vq.c", "subsystem": "external"}
+{"path": "external/stb_image/Libraries/stb/stb_image.c", "subsystem": "external"}
 {"path": "external/xbox-live-api/Source/Services/Achievements/achievement_service_internal.cpp", "subsystem": "external"}
 {"path": "external/xbox-live-api/Source/Services/MultiplayerActivity/multiplayer_activity_info.cpp", "subsystem": "external"}
 {"path": "external/xbox-live-api/Source/Services/MultiplayerActivity/multiplayer_activity_service.cpp", "subsystem": "external"}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The open-source libraries' functions in the Store exes against their published source (replay.py).
 
-    python3 tests/library/run.py [--build iw5mp_ship] [--check-records] [zlib|tomcrypt ...]
+    python3 tests/library/run.py [--build iw5mp_ship] [--check-records] [zlib|tomcrypt|stb_image ...]
 
 Needs mingw-w64, the exes ($IW5_ORIGINALS, default originals/), unicorn, pefile and cryptography. Writes
 build/<build>/library-results.tsv. --check-records fails if records/functions.tsv says `matches` for a library function
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from model import read_tsv  # noqa: E402
 
-TESTS = ("zlib", "tomcrypt")
+TESTS = ("zlib", "tomcrypt", "stb_image")
 BUILDS = ("iw5mp_ship", "iw5sp_ship")
 
 
@@ -39,6 +39,8 @@ def main():
                     # the exe's descriptor calls it AES, the source the functions Rijndael
                     functions[va] = (file, name.replace("aes_", "rijndael_") if file == "aes.c" else name)
                     address[name].append(va), address[f"{file}:{name}"].append(va)
+            if not functions:
+                continue  # not in this exe
             m = module.run(exe, build_id, functions, address)
             ran |= functions.keys()
             good = {va for va, (n, bad) in m.results.items() if n and not bad}

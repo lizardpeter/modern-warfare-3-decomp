@@ -35,7 +35,7 @@ STUBS, SORT, STUBS_SIZE = 0x30000000, 0x30008000, 0x10000
 RETURN, TEB = 0x31000000, 0x32000000
 FILLS = (0xA7, 0x5C)
 # return types narrower or wider than an int
-WIDTHS = {"unsigned char": 1, "char": 1, "Byte": 1, "ulong64": 8, "mp_word": 8}
+WIDTHS = {"unsigned char": 1, "uint8": 1, "char": 1, "Byte": 1, "ulong64": 8, "mp_word": 8}
 POINTERS = {"voidpf", "voidp"}
 
 

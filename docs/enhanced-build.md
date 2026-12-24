@@ -84,6 +84,11 @@ little faster. Files, network messages and keys keep their form, so players with
 damaged or hostile archive gives an error or an empty file instead of a hang or a read outside the game's buffers, and listing the archives
 at startup is faster.
 
+**P0044, JPEG pictures** (docs/external-libraries.md). The pictures the menus download — other players' screenshots and their
+thumbnails, and the message of the day — go through libjpeg-turbo 3.2.2 instead of the game's stb_image 1.29. Progressive and
+gray JPEGs now show, and three ways a hostile or broken download could crash or hang the game are closed (B0047, B0048, B0049).
+The screenshot and video writer is unchanged.
+
 **P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
 `/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
 
