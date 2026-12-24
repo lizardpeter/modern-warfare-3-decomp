@@ -702,6 +702,7 @@
 {"path": "DemonWare/bdNet/bdUPnP/bdUPnP.cpp", "subsystem": "DemonWare"}
 {"path": "DemonWare/bdNet/bdUPnP/bdUPnPConfig.cpp", "subsystem": "DemonWare"}
 {"path": "DemonWare/bdNet/bdUPnP/bdUPnPDevice.cpp", "subsystem": "DemonWare"}
+{"path": "DemonWare/bdPlatform/bdPlatformLog/bdPlatformLog.cpp", "subsystem": "DemonWare"}
 {"path": "DemonWare/bdPlatform/bdPlatformSocket/bdPlatformSocket-xboxone.cpp", "subsystem": "DemonWare"}
 {"path": "DemonWare/bdPlatform/bdPlatformSocket/bdPlatformStreamSocket-xboxone.cpp", "subsystem": "DemonWare"}
 {"path": "DemonWare/bdSocket/bdAddressMap.cpp", "subsystem": "DemonWare"}

@@ -91,8 +91,8 @@ current release (`ENHANCED` in `tools/external/libraries.py`), compiled into the
 |---|---|---|---|
 | [zlib](../external/zlib-1.4) | 1.1.4 | 1.4 | P0041 |
 | [minizip's zip reader](../external/minizip-1.4) | 0.15 | the one with zlib 1.4 | P0045 |
-| [libtomcrypt](../external/libtomcrypt-1.18.2) (key exchange only) | 1.17 | 1.18.2 | P0042 |
-| [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042 |
+| [libtomcrypt](../external/libtomcrypt-1.18.2) | 1.17 | 1.18.2 | P0042, P0046 |
+| [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042, P0046 |
 
 **zlib (P0041).** Seven functions are all the game calls, and nothing outside them looks into a stream's state, so
 `enhanced/zlib/zlib_current.cpp` replaces them together. `inflateInit_` is a jump to `inflateInit2_` too short to patch, and
@@ -119,10 +119,30 @@ reader decompresses into a buffer it throws away.
 One place gives a handle to something that isn't the reader, in the original and here alike: the list of recorded matches (`1400B8B00`,
 `1400B8F70`, `1400B9050`) asks the C runtime for the length of the file behind a handle, which is wrong for a `.demo` inside an archive.
 
-**libtomcrypt and libtommath (P0042).** Five functions carry the key exchange (`enhanced/DW/ecc.cpp`). `external/config/libtom/`
-holds the options (the P-224 curve and what it needs), the random numbers from `bcrypt.dll`, and `ecc_current.c`, which also
-checks a peer's key more strictly. The same files as black-ops-2-decomp's. The exe's other uses stay on 1.17: the hashes and the RSA
-signature check of fast files.
+**libtomcrypt and libtommath (P0042, P0046).** 1.18.2 and 1.3.0 are the newest releases (libtommath 1.3.1 is only a release
+candidate). In multiplayer nothing of the old versions runs any more, but for `ecc_import`, a jump to the replaced `ecc_import_ex`:
+
+- **The key exchange** (P0042, `enhanced/DW/ecc.cpp`): five functions, with stricter checks of a peer's key. P0046 also replaces
+  `bdECCKey::init`, which set up a Yarrow generator that nothing read since P0042: the last use of the old AES and generators.
+- **The signature check of fast files** (P0046, `enhanced/libtomcrypt/tomcrypt_current.cpp`): `rsa_import`, `rsa_verify_hash_ex` and
+  `rsa_free`. The game's own `DBX_AuthLoad_ValidateSignature` still calls them with its key, padding (PSS), salt length (8) and
+  hash (SHA-256), and decides. 1.18.2 knows one looser padding that 1.17 doesn't, so any padding but PSS is refused.
+- **Hashes** (P0046): SHA-256 for fast files, Tiger and MD5 for DemonWare, SHA-1 for the online memory hash. A state is no larger
+  than the 0x70 bytes the game keeps for one.
+
+Three functions in the exe still copy the old `ltm_desc` into the old `ltc_mp`; nothing reads it.
+
+The tables of hashes, generators and big-number functions:
+
+- The library's own are filled in when it is compiled (`external/config/libtom/tables.c`) and never written, so threads can't meet in them.
+- The game's table of hashes stays, because `MemoryHashInfo` reads it directly. `register_hash` puts the current library's functions in
+  it. The original looked for a free place and filled it with no lock, though zones load on a thread of their own (B0053); now each
+  hash has a fixed place and its name is written last.
+
+`external/config/libtom/` also holds the options (only what the game uses), the random numbers from `bcrypt.dll`, `ecc_current.c`
+(the key exchange's checks, as in black-ops-2-decomp) and `sha256.c`. That one is upstream's file built without
+`LTC_CLEAN_STACK`, which wipes the stack after every 64 bytes; the exe's copy doesn't wipe it either. Timed natively side by side on 0x2000-byte pieces, SHA-256 runs
+at 295 to 345 MB/s against the exe's 280 to 315, and one signature check takes 0.11 ms against 0.19.
 
 Not replaced yet:
 

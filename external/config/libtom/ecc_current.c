@@ -1,8 +1,5 @@
-/* What enhanced/DW/ecc.cpp calls: libtomcrypt's key functions, set up to run on libtommath and the system's
-   random numbers. */
+/* What enhanced/DW/ecc.cpp calls: libtomcrypt's key functions. tables.c sets them up. */
 #include <tomcrypt.h>
-
-int s_mp_rand_platform(void *out, size_t size);  /* random.c: 0 when it worked */
 
 /* The game's key, as its older library has it: no pointer to the curve's numbers, which `index` tells. bdECCKey has room
    for this and no more. Every call works on the library's own ecc_key, made from it. */
@@ -37,24 +34,10 @@ static void Give(const ecc_key *key, GameEccKey *to)
 	to->k = key->k;
 }
 
-static unsigned long SystemRandom(unsigned char *out, unsigned long size, prng_state *state)
-{
-	return s_mp_rand_platform(out, size) == 0 ? size : 0;
-}
-
-/* Each call sets up what it needs, always to the same values: the sessions are opened from more than one thread. */
-static void SetUp(void)
-{
-	ltc_mp = ltm_desc;
-	prng_descriptor[0].name = "system";
-	prng_descriptor[0].read = SystemRandom;
-}
-
 int current_ecc_make_key(int size, GameEccKey *to)
 {
 	ecc_key key;
 	int error;
-	SetUp();
 	if ((error = ecc_make_key(0, 0, size, &key)) == CRYPT_OK)
 		Give(&key, to);
 	return error;
@@ -63,7 +46,6 @@ int current_ecc_make_key(int size, GameEccKey *to)
 int current_ecc_export(unsigned char *out, unsigned long *size, int type, const GameEccKey *from)
 {
 	ecc_key key;
-	SetUp();
 	Take(from, &key);
 	return ecc_export(out, size, type, &key);
 }
@@ -96,7 +78,6 @@ int current_ecc_import(const unsigned char *in, unsigned long size, GameEccKey *
 {
 	ecc_key key;
 	int error;
-	SetUp();
 	if ((error = ecc_import(in, size, &key)) != CRYPT_OK)
 		return error;
 	if (!IsStrictPublicKey(in, size, &key)) {
@@ -110,7 +91,6 @@ int current_ecc_import(const unsigned char *in, unsigned long size, GameEccKey *
 void current_ecc_free(const GameEccKey *from)
 {
 	ecc_key key;
-	SetUp();
 	Take(from, &key);
 	ecc_free(&key);
 }
@@ -118,7 +98,6 @@ void current_ecc_free(const GameEccKey *from)
 int current_ecc_shared_secret(const GameEccKey *own, const GameEccKey *theirs, unsigned char *out, unsigned long *size)
 {
 	ecc_key ours, peers;
-	SetUp();
 	Take(own, &ours);
 	Take(theirs, &peers);
 	return ecc_shared_secret(&ours, &peers, out, size);

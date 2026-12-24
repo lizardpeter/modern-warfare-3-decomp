@@ -75,9 +75,10 @@ the local DemonWare. The engine's own UDP networking remains available.
 discovery are served on loopback inside the DLL; the local networking interface reports the network present. That is
 what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 
-**P0041 and P0042, current libraries** (docs/external-libraries.md). Decompression and compression run on zlib 1.4 instead of 1.1.4
-from 2002, and the key exchange between players on LibTomCrypt 1.18.2 instead of 1.17, with stricter checks of a key another player
-sends. Files, network messages and keys keep their form, so players with and without the enhanced build still meet.
+**P0041, P0042 and P0046, current libraries** (docs/external-libraries.md). Decompression and compression run on zlib 1.4 instead of
+1.1.4 from 2002. The key exchange between players, the signature check of fast files and every hash run on LibTomCrypt 1.18.2 instead
+of 1.17, with stricter checks of a key another player sends. The signature check accepts and refuses the same as before, and is a
+little faster. Files, network messages and keys keep their form, so players with and without the enhanced build still meet.
 
 **P0045, the archive reader** (docs/external-libraries.md). `.iwd` files are read by minizip from zlib 1.4 instead of the 1998 version. A
 damaged or hostile archive gives an error or an empty file instead of a hang or a read outside the game's buffers, and listing the archives
