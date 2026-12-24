@@ -331,7 +331,7 @@ static std::vector<u32> Picture()
 	return pixels;
 }
 // Its second image, resolved: r, g, b of each pixel.
-static std::vector<double> Wide()
+static std::vector<double> Wide(VkTexture *of = nullptr)
 {
 	GfxVkImageParms parms = {};
 	parms.format = VK_FORMAT_R16G16B16A16_SFLOAT;
@@ -344,7 +344,7 @@ static std::vector<double> Wide()
 	CHECK(GfxVkImage_Create(&copy, &parms), "%s", gfxVk.error);
 	const VkRect2D all = {{0, 0}, {W, H}};
 	VkCommands();
-	CHECK(VkRecording()->CopyRect(&s_back->image.wide->color, &all, &copy, &all, VK_FILTER_NEAREST), "resolve the second");
+	CHECK(VkRecording()->CopyRect(&(of ? of : s_back)->image.wide->color, &all, &copy, &all, VK_FILTER_NEAREST), "resolve the second");
 	VkFrame_Flush();
 	const std::vector<u8> bytes = Bytes(copy, copy.layout, 8);
 	GfxVkImage_Destroy(&copy);
@@ -507,6 +507,16 @@ static void TestValues()
 		CHECK(fabs(shown(value, true) / (Encode(value) * 0.9) - 1) < 2e-3, "graded, %f became %f", value, shown(value, true));
 	// out of proportion: finite
 	CHECK(shown(1e30f, true) < 10, "%f", shown(1e30f, true));
+
+	// a copy that the post effects read is settled: smoke over what 8 bits cut at white is what it is in 8 bits
+	VkFrame_Present();
+	VkTargets_SetColor(0, s_back, W, H);
+	VkTargets_Clear(1, nullptr, 0, 0xFF000000, 0, 0, false);
+	Fill(0, 0, W, H, 4, 4, 4, 1, REPLACE, true, s_back);
+	Fill(0, 0, W, H, 0.2f, 0.2f, 0.2f, 0.5f, OVER, false, s_back);
+	VkTexture_StretchRect(s_back, nullptr, s_resolved, nullptr, 2);
+	CHECK(fabs(Wide(s_resolved)[0] * 255 - (Pixels(s_resolved)[0] & 255)) < 0.51, "smoke over white is %f in the copy, not %f",
+		Wide(s_resolved)[0], (Pixels(s_resolved)[0] & 255) / 255.0);
 
 	// the whites the player sets: the interface at its own, the scene's white at the scene's
 	s_paperWhite->current.value = 160;

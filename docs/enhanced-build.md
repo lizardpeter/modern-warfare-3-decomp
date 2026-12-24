@@ -170,6 +170,25 @@ your mouse every frame, aim is interpolated between frames for the commands in b
 two commands is never lost. Below 200 fps a frame makes several commands, above it most frames make none; your view
 is drawn from the newest command carried forward to the frame's exact time.
 
+**P0044, full screen** (with the Vulkan renderer, `+set r_vulkan 1`). The Store version ignored "Fullscreen" in the menu and ran
+borderless. Now it is full screen: the monitor changes to the resolution and refresh rate you chose, and where the graphics
+driver allows it, belongs to the game alone, which skips Windows' desktop composition. If the driver doesn't, a window covers the
+monitor instead. Alt+Tab gives the desktop its own mode back and minimises the game; coming back takes it again. The refresh rate
+defaults to the highest your monitor has. V-Sync, display mode, resolution, refresh rate and anti-aliasing
+all work from the game's own menu. The game opens on the monitor it was last on.
+- With V-Sync off frames are shown at once and may tear, in every mode.
+- "Windowed (no border)" remains the default. On Windows 10 and 11 it can reach the same latency when nothing is on top of the
+  game. On NVIDIA, set "Vulkan/OpenGL present method" to "Prefer layered on DXGI Swapchain" in the control panel.
+
+**P0045, HDR** (with the Vulkan renderer). `r_hdr 1` in the console, with HDR on for the monitor in Windows' display settings.
+Everything up to white looks as it does without HDR, with finer steps; what the game had to cut off at white (sunlit
+surfaces, reflections, muzzle flashes, glow) now shows as bright as it computed it, up to what your monitor can do. The sky's
+picture stops at white in the game's files, so it doesn't get brighter.
+- It is off by default: it costs the graphics card extra work every frame, and its brightness is a matter of taste. Off, nothing changes.
+- `r_hdrPaperWhite` (200): the scene's white in nits. `r_hdrInterfaceWhite` (200): the HUD's and menus'. Raise both in a bright room.
+- `r_hdrPeak` (0): the brightest highlights in nits; 0 takes what the monitor reports. Set it yourself if that is wrong.
+- All of them are saved and apply at once. Screenshots and recorded video are the ordinary SDR picture.
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

@@ -169,4 +169,74 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    - Multisampling, ambient occlusion, the high resolution screenshot and the video capture have only run in tests; a
      player's own view with a weapon, and effects, haven't been compared.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
-   flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).
+   flip and HDR (written, below; to be tried on Windows), then Reflex and late latch (flip model was deferred to this,
+   docs/roadmap.md).
+
+## Presentation (P0044)
+
+`vk_device.cpp` makes the swap chain, `vk_present.cpp` says with what beyond plain Vulkan, `engine/window.cpp` decides when.
+
+- **How settings are applied.** The menus write `ui_r_*`, `options_graphics_set.cfg` copies them to `r_mode`, `r_displayMode`,
+  `r_displayRefresh`, `r_vsync`, `r_aaSamples` (all latched), and `vid_restart` (1400D00B0) runs `R_Shutdown(1)` and
+  `R_BeginRegistration` again: window, device and swap chain are all new. Nothing else applies them. The game only restarts them from the menus: in a match
+  `vid_restart` does nothing (14033A360), and what was chosen applies after it.
+- **`r_displayMode 0`.** The Store build turns it into 1 as it registers the setting (B0056); `install.cpp` changes that one
+  jump, with Vulkan only.
+- **One thread.** Drivers send the window messages while they take or give back a monitor and while a swap chain is made for
+  it, and wait for the answers. So all of it happens on the window's thread, the main one, with the render thread stopped:
+  in `Vk_R_CheckLostDevice`, where the original reset a lost device. The render thread only notes that the monitor or the
+  surface was lost and shows nothing until then. Where the main thread waits for the render thread (`sub_140288EE0`,
+  `sub_1401E04D0`) it answers messages *sent* to its windows, never input.
+- **The states.** Window in front: mode set if it differs (`CDS_FULLSCREEN`, which Windows undoes when a process ends, however
+  it ends), window over the monitor, swap chain made with `VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT` and the
+  monitor's handle, monitor taken (20 tries, 100 ms apart, frames shown meanwhile). Another window in front: given back,
+  mode restored, minimised. Without the extension, or refused for this monitor or window: a plain swap chain on the same
+  window; the log says which, once.
+- **`VK_ERROR_SURFACE_LOST_KHR`** from any call: the surface and swap chain are made again, retried each frame until it works.
+- **V-Sync off** asks for `IMMEDIATE`, which tears; `MAILBOX` and then `FIFO` only where the driver doesn't list it. In
+  exclusive full screen the list is asked for with the monitor (`vkGetPhysicalDeviceSurfacePresentModes2EXT`).
+- **Borderless and the hardware flip.** Nothing in Vulkan asks for it. Windows shows a window's buffers without composing
+  (independent flip) when the swap chain is a flip-model one, the window covers the monitor, nothing is drawn over it, and the
+  buffer's size and format suit the display hardware. Whether a Vulkan swap chain is flip-model is the driver's choice:
+  on NVIDIA the control panel's "Vulkan/OpenGL present method", "Prefer layered on DXGI Swapchain". The renderer's part is a
+  window of exactly the monitor's size, never topmost, `OPAQUE` alpha, and no full screen request at all: "disallowed" would
+  forbid drivers what they do by themselves for such windows. PresentMon's `PresentMode` column tells what it came to
+  (Hardware: Independent Flip, Hardware: Legacy Flip, or Composed).
+- **DPI.** The exe's manifest declares PerMonitorV2, so sizes are the monitor's pixels; nothing is needed.
+
+`tests/vulkan/engine/test_window.cpp` runs it on a stand-in for Windows (two monitors, modes, focus, messages between threads)
+and for a driver with the extension over the real one's headless swap chains.
+
+## HDR (P0045)
+
+**What the game leaves to show.** Of the 2,368 pixel shaders in the default zones all but two write colours without a clamp. World
+and model shaders add up linear light with no upper bound; it is the 8-bit target that cuts it at white. Effects add in
+the target, which cuts the sum. The sky is a texture's square, so it never passes white. The scene is drawn straight into the back
+buffer; post effects (blur, film, depth of field) read a copy of it and of the two that do clamp, one draws a detail map and one reads the depth, neither the picture.
+
+**Why the targets aren't simply floats.** Blending happens in both spaces: mostly on the stored, sRGB-curved values, but
+38 of 127 state words blend with sRGB writes, decoded. Only an sRGB format does both, and there is none with more than 8 bits.
+Ten bits (A2R10G10B10) hold nothing above white.
+
+**So each target has two images** (`gfx_wide.h`): the 8 bits, written exactly as without HDR, and floats beside them, written by the
+same draws as a second attachment (the converted shaders' output at location 1, `GfxVkPixelVariant::wide`) with the curve
+continued past 1. Blending in the second differs from the first where a draw blends decoded or over a sum that was cut, so it is
+*settled* before anything uses it: where the 8 bits are below white it may differ by half a step (that is the
+precision 8 bits lose), where they are white it says how much more there was. Draws that read a target run twice, once per kind.
+After the scene (`VkHdr_EndScene`) the picture is brought to units of the interface's white; the interface is drawn on that.
+
+**Out.** `wide/show_pq.ps` or `show_scrgb.ps`: gamma ramp (full screen only, all 16 bits), sRGB curve off, times white in nits;
+above the brighter of the two whites the largest channel is bent towards the peak, `peak - start` wide, hue kept; then
+BT.709 to BT.2020 and ST 2084, or scRGB (1.0 = 80 nits). HDR10 is preferred: half scRGB's size.
+
+**When.** `r_hdr 1`, and DXGI says the monitor is in HDR mode (`IDXGIOutput6::GetDesc1`, asked again when a display changes): a driver
+offers the formats on monitors shown as SDR too. Otherwise SDR, and the log says why. It goes on and off between frames, without a
+restart.
+
+**Rules for other code.** Anything that adds passes on the scene's targets has to go through `GfxDevice` or `VkTexture_StretchRect`; a
+copy made with raw commands misses the second image. What reads the back buffer for a picture (screenshots, video) reads
+the 8 bits, which are the SDR picture. Pipelines have another key with HDR on (`wideDraw`, a second format): a list of
+pipelines recorded without HDR doesn't warm them.
+
+`tests/vulkan/engine/test_hdr.cpp`: the 8 bits are the same to the bit with HDR on and off, with 1 and 4 samples, with and without post
+effects; the output is within 0.75 of a 10-bit step of the formulas worked out in doubles (rounding alone is 0.5).
