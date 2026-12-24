@@ -50,7 +50,7 @@ static struct
 	FullScreenExclusiveWin32Info win32;
 	bool madeExclusive, held;
 
-	bool hdr;
+	bool hdr, offersHdr;
 	GfxVkHdrRange range;
 } s;
 
@@ -234,8 +234,10 @@ static int FormatRank(const VkSurfaceFormatKHR *format, bool hdr)
 bool GfxVkPresent_PickFormat(const VkSurfaceFormatKHR *formats, u32 count, VkSurfaceFormatKHR *out)
 {
 	int best = 0;
+	bool offers = false;
 	for (u32 i = 0; i < count; i++)
 	{
+		offers |= s.colorSpaces && FormatRank(&formats[i], true) >= 4;
 		const int rank = FormatRank(&formats[i], s.hdr && s.colorSpaces);
 		if (rank > best)
 		{
@@ -243,7 +245,13 @@ bool GfxVkPresent_PickFormat(const VkSurfaceFormatKHR *formats, u32 count, VkSur
 			*out = formats[i];
 		}
 	}
+	__atomic_store_n(&s.offersHdr, offers, __ATOMIC_RELEASE);
 	return best > 0;
+}
+
+bool GfxVkPresent_OffersHdr()
+{
+	return __atomic_load_n(&s.offersHdr, __ATOMIC_ACQUIRE);
 }
 
 void GfxVkPresent_SetRange(const GfxVkHdrRange *range)

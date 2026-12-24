@@ -8,7 +8,10 @@
 
 #include "engine.h"
 #include "vk_hdr.h"
+#include "r_latency.h"
+#include "vk_latch.h"
 #include "vk_platform.h"
+#include "vk_pipelines.h"
 #include "window.h"
 #include "client_mp/client_mp.h"
 #include "gfx_d3d/r_buffers.h"
@@ -85,6 +88,9 @@ extern "C" long Vk_R_CreateDeviceInternal(HWND hwnd, unsigned int behavior, D3DP
 		return (long)0x8876086A;  // D3DERR_NOTAVAILABLE
 	}
 	dx.device = VkRenderer_Device();
+	if (VkHdr_Wanted())
+		VkHdrMonitor_Update(hwnd);
+	VkPipelines_Start(VkRenderer_SampleCount(dx.multiSampleType), VkHdr_Expected());
 	// the monitor's mode while the game shows, for its pixels' shape: in full screen the game's own, as Direct3D had set it
 	// by now
 	if (parms.fullscreen || !VkWindow_DesktopSize(hwnd, &dx.adapterFullscreenWidth, &dx.adapterFullscreenHeight))
@@ -202,6 +208,7 @@ extern "C" bool Vk_R_CheckLostDevice()
 	VkWindow_KeepPlace(window);
 	if (VkHdr_Wanted())
 		VkHdrMonitor_Update(window);
+	VkPipelines_SetHdr(VkHdr_Expected());
 	if (!VkWindow_NeedsUpdate())
 		return true;
 	const int nesting = R_PopRemoteScreenUpdate();
@@ -274,6 +281,9 @@ extern "C" void Vk_R_BeginRegistration(vidConfig_t *vidConfigOut)
 	Swap_Init();
 	R_RegisterDvars();
 	VkHdr_RegisterDvars();
+	VkPipelines_RegisterDvars();
+	Vk_RegisterLatencyDvars();
+	VkLatch_RegisterDvars();
 	R_RegisterCmds();
 
 	memset(data_144431D80, 0, sizeof(data_144431D80));
@@ -354,6 +364,7 @@ extern "C" void Vk_R_Shutdown(int destroyWindow)
 		if (dx.device)
 		{
 			VkRenderer_WaitIdle();
+			Vk_ShutdownLatency();
 			VkDraw_Shutdown();
 			VkRenderer_Stop();
 			dx.device = nullptr;
@@ -398,6 +409,7 @@ extern "C" void Vk_sub_1401E04D0()
 // For sub_1401DF650, into which the compiler put sub_1401E04D0.
 extern "C" void Vk_sub_1401DF650()
 {
+	Vk_LatencyHandsOver();
 	for (;;)
 	{
 		sub_1401E04D0();
@@ -408,6 +420,7 @@ extern "C" void Vk_sub_1401DF650()
 	_InterlockedIncrement((volatile long *)&g_frontEndSwapFrame);
 	if (data_144440B80)
 		((GfxBackEndData *)data_144440B80)->endSwapFrame = g_frontEndSwapFrame;
+	Vk_LatencyHandedOver(g_frontEndSwapFrame);
 }
 
 // For sub_1401B00F0.

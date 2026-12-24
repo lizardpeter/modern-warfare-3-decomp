@@ -139,7 +139,7 @@ void sub_1401BC8F0();
 void sub_1401C2DB0(int arg);
 void RB_BeginFrame(const GfxBackEndData *data);
 
-extern const GfxBackEndData *data_144440B80;  // the back end data being drawn
+extern const GfxBackEndData *data_144440B80;  // frontEndDataOut: the back end data the front end is filling
 extern int data_144435C9C;                    // the frame whose GPU completion sub_1401E04D0 waits for
 void sub_1401F3630();
 void sub_1401F5560();
@@ -239,3 +239,7 @@ extern void *data_1448CD4D8;               // the one it answers with
 extern IDirect3DSurface9 *data_1448CD4E0;  // the frame in system memory
 extern IDirect3DSurface9 *data_1448CD4E8;  // the frame without multisampling
 extern void *data_1448CD4F8;               // the frame's pixels, while it is locked
+
+// gfx_d3d/r_scene.cpp: culls a scene and fills its draw lists: with one view, for another (r_lockPvs tells them apart).
+void R_GenerateSortedDrawSurfs(int localClientNum, int viewInfoIndex, void *sceneParms, const GfxViewParms *viewParmsDpvs,
+	const GfxViewParms *viewParmsDraw);

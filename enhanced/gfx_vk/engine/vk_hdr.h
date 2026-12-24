@@ -2,10 +2,22 @@
 #pragma once
 
 #include "engine.h"
+#include "gfx_d3d/r_rendertarget.h"
 
 // r_hdr and what goes with it. Beside R_RegisterDvars.
 void VkHdr_RegisterDvars();
 bool VkHdr_Wanted();  // r_hdr is on
+// Whether frames show HDR, or will once the next is through: what pipelines are to be prepared for. The main thread's.
+bool VkHdr_Expected();
+// Whether a render target gets a second image when HDR is on: the saved screen, the scene, its copies and what the post
+// effects work in (R_InitRenderTargets).
+inline bool VkHdr_GetsSecond(const VkTexture *texture)
+{
+	for (int i = 0; i < 10; i++)
+		if (gfxRenderTargets[i].color && VkTextureOf(gfxRenderTargets[i].color) == texture)
+			return texture->d3dFormat == 0x15;
+	return false;
+}
 
 // ---- the render thread's ---------------------------------------------------------------------------------------
 // A texture becomes the first colour target, or is copied to: one the scene goes through gets its second image.

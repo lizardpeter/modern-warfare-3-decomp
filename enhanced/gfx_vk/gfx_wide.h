@@ -24,6 +24,13 @@ struct GfxVkWide
 };
 
 bool GfxVkWide_Supported();
+// Whether a draw that reads a target can go through twice, once for each kind of image: not when the first time would keep
+// the second from passing. Both images then get what the 8 bits give.
+inline bool GfxVkWide_DrawsTwice(const GfxVkDepthStencilState *d)
+{
+	return d && !d->stencilTest && (!d->depthTest || !d->depthWrite || d->depthCompare == VK_COMPARE_OP_ALWAYS
+		|| d->depthCompare == VK_COMPARE_OP_LESS_OR_EQUAL || d->depthCompare == VK_COMPARE_OP_GREATER_OR_EQUAL);
+}
 // Gives the target its second image, black. True when it has one.
 bool GfxVkWide_Attach(GfxDevice *device, GfxVkImage *target);
 void GfxVkWide_Detach(GfxVkImage *target);

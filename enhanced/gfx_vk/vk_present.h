@@ -52,4 +52,5 @@ void GfxVkPresent_SetHdr(const GfxVkHdrRange *range);
 void GfxVkPresent_SetRange(const GfxVkHdrRange *range);
 // The surface's format to use, and what it shows; false: none shows colours as they are.
 bool GfxVkPresent_PickFormat(const VkSurfaceFormatKHR *formats, u32 count, VkSurfaceFormatKHR *out);
+bool GfxVkPresent_OffersHdr();  // the surface had an HDR format when the last swap chain was made; any thread's
 GfxVkColorOutput GfxVkPresent_Output();  // of the swap chain there is

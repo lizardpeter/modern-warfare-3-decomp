@@ -239,6 +239,8 @@ inline bool VkResources_Waiting() { return __atomic_load_n(&vkResourcesWaiting, 
 
 // Direct3D 9's float registers of each stage, as SetVertexShaderConstantF and SetPixelShaderConstantF leave them.
 void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count);
+// The same for a matrix the late latch may turn (vk_latch.h): `kind` is VkLatch_MatrixKind's, 0 for one it doesn't.
+void VkConstants_SetMatrix(u32 firstRegister, const float *values, u32 count, u32 kind);
 // D3DRS_DEPTHBIAS and D3DRS_SLOPESCALEDEPTHBIAS.
 void VkState_SetDepthBias(float bias, float slopeScaledBias);
 // Samplers by Direct3D's numbers: 0-15 the pixel shader's, 0x101-0x104 the vertex shader's (D3DVERTEXTEXTURESAMPLER0 on).
@@ -262,6 +264,15 @@ void VkDraw_Shutdown();
 // what the original releases, a replacement only forgets.
 VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens, const char *name);
 const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements);
+// For the pipelines made ahead (vk_pipelines.h), from any thread. The shader made from the program with this hash
+// (GfxVkShader::identity), or null: not loaded. A layout by its content: the one VkLayout_Create gives; null: out of memory.
+const GfxVkShader *VkShader_Find(const u64 hash[2]);
+u32 VkShader_Count(double *milliseconds);  // how many there are, and the time converting and making them took
+const GfxVkVertexLayout *VkLayout_Shared(const GfxVkVertexLayout *description);
+// What a draw's state words, whether blending is on (the reference word's 0x700) and its targets ask of d3d9_state.h; the
+// depth bias is left alone. Returns whether it is drawn through the target's sRGB form (GfxDevice::SetSrgbWrite).
+bool VkDraw_RenderState(const u32 activeStateBits[2], u32 blends, bool pixelShader, const VkTexture *color,
+	const VkTexture *depth, GfxVkD3d9RenderState *state);
 
 // ---- starting (install.cpp) ------------------------------------------------------------------------------------
 // Whether this run of the game draws with Vulkan: "+set r_vulkan 1" on its command line.

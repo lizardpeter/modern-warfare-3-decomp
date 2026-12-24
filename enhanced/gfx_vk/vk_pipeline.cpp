@@ -1,9 +1,13 @@
 // Shaders, state objects and the pipeline cache (gfx_device.h).
 //
-// Direct3D takes a draw's state piece by piece (Direct3D 9 as render states, one at a time); Vulkan wants one pipeline that already
-// contains the shaders, the vertex layout and the blend, depth and rasterizer state, built for the target formats
-// in use. The game keeps few distinct states (its state objects are made once from material state bits and shared),
-// so pipelines are found by the identities of the objects in force and built the first time a combination is drawn.
+// Direct3D takes a draw's state piece by piece (Direct3D 9 as render states, one at a time); Vulkan wants one pipeline that
+// already contains the shaders, the vertex layout and the blend state, built for the target formats in use. The game keeps few
+// distinct states (its state objects are made once from material state bits and shared), so pipelines are found by the
+// identities of the objects in force.
+//
+// A pipeline is made by whoever takes it out of the queue: a thread of the renderer's own, ahead of the draws, or the draw
+// that needs it first. One lock guards the queue and every change of a pipeline's state, and is never held while one is
+// made. Finding one takes no lock: entries are only ever added, each published whole.
 
 #include <string.h>
 
@@ -18,7 +22,6 @@ enum
 
 static GfxVkPipeline *s_pipelines[PIPELINE_TABLE];
 static u32 s_pipelineCount;
-static volatile char s_pipelineLock;
 static u32 s_nextId;
 
 static u32 NextId()
@@ -170,10 +173,13 @@ const GfxVkVertexLayout *GfxVkVertexLayout_Create(const GfxVkVertexLayout *descr
 
 static u32 HashKey(const GfxVkPipelineKey *key)
 {
-	const u8 *bytes = (const u8 *)key;
+	const u32 *words = (const u32 *)key;
 	u32 hash = 2166136261u;
-	for (u32 i = 0; i < sizeof(*key); i++)
-		hash = (hash ^ bytes[i]) * 16777619u;
+	for (u32 i = 0; i < sizeof(*key) / 4; i++)
+	{
+		hash = (hash ^ words[i]) * 16777619u;
+		hash ^= hash >> 15;
+	}
 	return hash;
 }
 
@@ -183,15 +189,14 @@ static bool HasStencil(VkFormat format)
 		|| format == VK_FORMAT_D16_UNORM_S8_UINT;
 }
 
-static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShader *const *shaders,
-	const GfxVkVertexLayout *layout, const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
-	const GfxVkRasterizerState *rasterizer)
-{
-	GfxVkPipeline *entry = (GfxVkPipeline *)GfxVkPlatform_Alloc(sizeof(GfxVkPipeline));
-	if (!entry)
-		return nullptr;
-	entry->key = *key;
+static VkPipelineCache s_cache;
 
+static VkResult BuildPipeline(GfxVkPipeline *entry)
+{
+	const GfxVkPipelineKey *key = &entry->key;
+	const GfxVkShader *const *shaders = entry->parts.shaders;
+	const GfxVkVertexLayout *layout = entry->parts.layout;
+	const GfxVkBlendState *blend = entry->parts.blend;
 	VkDescriptorSetLayout sets[GFXVK_GRAPHICS_STAGES];
 	VkPipelineShaderStageCreateInfo stages[GFXVK_GRAPHICS_STAGES];
 	u32 stageCount = 0;
@@ -220,10 +225,7 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	layoutInfo.pSetLayouts = sets;
 	VkResult result = vk.CreatePipelineLayout(gfxVk.device, &layoutInfo, nullptr, &entry->layout);
 	if (result != VK_SUCCESS)
-	{
-		GfxVk_SetError("vkCreatePipelineLayout", result);
-		return nullptr;
-	}
+		return result;
 
 	VkVertexInputBindingDescription streams[GFXVK_VERTEX_STREAMS];
 	u32 streamCount = 0;
@@ -254,15 +256,8 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	viewport.scissorCount = 1;
 
 	VkPipelineRasterizationStateCreateInfo raster = {VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
-	raster.depthClampEnable = !rasterizer->depthClip && gfxVk.enabled.depthClamp;
-	raster.polygonMode = gfxVk.enabled.fillModeNonSolid ? rasterizer->polygonMode : VK_POLYGON_MODE_FILL;
-	raster.cullMode = rasterizer->cullMode;
-	// the viewport is flipped (GfxDevice::SetViewport), so winding on screen is Direct3D's
-	raster.frontFace = rasterizer->frontCounterClockwise ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
-	raster.depthBiasEnable = rasterizer->depthBias != 0.0f || rasterizer->slopeScaledDepthBias != 0.0f;
-	raster.depthBiasConstantFactor = rasterizer->depthBias;
-	raster.depthBiasClamp = gfxVk.enabled.depthBiasClamp ? rasterizer->depthBiasClamp : 0.0f;
-	raster.depthBiasSlopeFactor = rasterizer->slopeScaledDepthBias;
+	raster.depthClampEnable = !key->depthClip;
+	raster.polygonMode = (VkPolygonMode)key->polygonMode;
 	raster.lineWidth = 1.0f;
 
 	VkPipelineMultisampleStateCreateInfo multisample = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
@@ -270,12 +265,6 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	multisample.alphaToCoverageEnable = blend->alphaToCoverage;
 
 	VkPipelineDepthStencilStateCreateInfo depth = {VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
-	depth.depthTestEnable = depthStencil->depthTest;
-	depth.depthWriteEnable = depthStencil->depthWrite;
-	depth.depthCompareOp = depthStencil->depthCompare;
-	depth.stencilTestEnable = depthStencil->stencilTest;
-	depth.front = depthStencil->front;
-	depth.back = depthStencil->back;
 
 	VkPipelineColorBlendAttachmentState targets[GFXVK_MAX_COLOR_TARGETS];
 	for (u32 i = 0; i < key->colorCount; i++)
@@ -290,7 +279,10 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 
 	const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR,
 		VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY,
-		VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE};
+		VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE, VK_DYNAMIC_STATE_CULL_MODE, VK_DYNAMIC_STATE_FRONT_FACE,
+		VK_DYNAMIC_STATE_DEPTH_BIAS_ENABLE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+		VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
+		VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK};
 	VkPipelineDynamicStateCreateInfo dynamic = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
 	dynamic.dynamicStateCount = sizeof(dynamicStates) / sizeof(dynamicStates[0]);
 	dynamic.pDynamicStates = dynamicStates;
@@ -319,56 +311,363 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 	info.pColorBlendState = &colorBlend;
 	info.pDynamicState = &dynamic;
 	info.layout = entry->layout;
-	result = vk.CreateGraphicsPipelines(gfxVk.device, VK_NULL_HANDLE, 1, &info, nullptr, &entry->pipeline);
+	result = vk.CreateGraphicsPipelines(gfxVk.device, s_cache, 1, &info, nullptr, &entry->pipeline);
 	if (result != VK_SUCCESS)
 	{
+		vk.DestroyPipelineLayout(gfxVk.device, entry->layout, nullptr);
+		entry->pipeline = VK_NULL_HANDLE;
+		entry->layout = VK_NULL_HANDLE;
+	}
+	return result;
+}
+
+void GfxVkPipeline_SetTargets(GfxVkPipelineKey *key, u32 colorCount, GfxVkImage *const *color, const GfxVkImage *depth,
+	bool srgbWrite, u32 wideDraw)
+{
+	key->colorCount = colorCount;
+	for (u32 i = 0; i < colorCount; i++)
+		key->colorFormats[i] = srgbWrite && color[i]->srgbTargetView ? color[i]->srgbTargetFormat : color[i]->format;
+	key->wideDraw = wideDraw;
+	key->pixelVariant.wide = !wideDraw ? 0 : srgbWrite ? 2 : 1;
+	if (wideDraw)
+	{
+		key->colorCount = 2;
+		key->colorFormats[1] = GFXVK_WIDE_FORMAT;
+	}
+	key->depthFormat = depth ? depth->format : VK_FORMAT_UNDEFINED;
+	key->samples = colorCount ? color[0]->samples : depth ? depth->samples : VK_SAMPLE_COUNT_1_BIT;
+}
+
+void GfxVkPipeline_FinishKey(GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, const GfxVkPixelVariant *variant)
+{
+	for (u32 i = 0; i < GFXVK_GRAPHICS_STAGES; i++)
+		key->shaders[i] = parts->shaders[i] ? parts->shaders[i]->id : 0;
+	key->vertexLayout = parts->layout ? parts->layout->id : 0;
+	key->blend = parts->blend->id;
+	if (!gfxVk.enabled.fillModeNonSolid)
+		key->polygonMode = VK_POLYGON_MODE_FILL;
+	key->depthClip = key->depthClip || !gfxVk.enabled.depthClamp;
+	key->patchControlPoints = parts->shaders[GFXVK_HS] ? parts->shaders[GFXVK_HS]->patchControlPoints : 0;
+	// only what this pixel shader can tell apart: states it ignores must not build another pipeline
+	const GfxVkShader *ps = parts->shaders[GFXVK_PS];
+	const u32 wide = key->pixelVariant.wide;
+	memset(&key->pixelVariant, 0, sizeof(key->pixelVariant));
+	if (key->wideDraw && !(ps && ps->pixelVariants))
+		key->wideDraw = GFXVK_WIDE_FIRST;  // a pixel shader that isn't Direct3D's has nothing to say to the second image
+	if (ps && ps->pixelVariants)
+	{
+		key->pixelVariant = *variant;
+		key->pixelVariant.wide = wide && variant->srgbWrite ? 2 : wide;
+		key->pixelVariant.depthTextures &= ps->depthSamplers;
+	}
+	if (!ps || !ps->pixelVariants || variant->alphaFunc == VK_COMPARE_OP_ALWAYS)
+	{
+		key->pixelVariant.alphaFunc = VK_COMPARE_OP_ALWAYS;
+		key->pixelVariant.alphaRef = 0;
+		key->pixelVariant.alphaMax = 255;
+	}
+}
+
+// ---- the queue ---------------------------------------------------------------------------------------------
+enum { MAX_THREADS = 16, NOBODY = MAX_THREADS };
+
+static struct
+{
+	GfxVkPipeline *first, *last;
+} s_queues[GFXVK_URGENCIES];
+static u32 s_pending[GFXVK_URGENCIES];  // queued or being made ahead
+static volatile char s_lock;
+static GfxVkThread s_threads[MAX_THREADS];
+static u32 s_threadCount;
+static u32 s_stopping;
+static GfxVkPipelinePace s_pace;
+static GfxVkSemaphore s_work;           // counts at least what is queued
+static GfxVkSemaphore s_made;           // posted for a draw that waits
+static u32 s_waiters;
+static void (*s_idle)();
+GfxVkPipelineStats gfxVkPipelineStats;
+
+// Held for a few instructions at a time.
+static void Lock()
+{
+	while (__atomic_test_and_set(&s_lock, __ATOMIC_ACQUIRE))
+		__builtin_ia32_pause();
+}
+
+static void Unlock()
+{
+	__atomic_clear(&s_lock, __ATOMIC_RELEASE);
+}
+
+static void Append(GfxVkPipeline *entry, u32 urgency)
+{
+	entry->urgency = urgency;
+	entry->next = nullptr;
+	entry->previous = s_queues[urgency].last;
+	(entry->previous ? entry->previous->next : s_queues[urgency].first) = entry;
+	s_queues[urgency].last = entry;
+}
+
+static void Unlink(GfxVkPipeline *entry)
+{
+	(entry->previous ? entry->previous->next : s_queues[entry->urgency].first) = entry->next;
+	(entry->next ? entry->next->previous : s_queues[entry->urgency].last) = entry->previous;
+	entry->next = entry->previous = nullptr;
+}
+
+// Makes an entry this thread has put into GFXVK_PIPELINE_BEING_MADE. False: it can't be made.
+static bool Make(GfxVkPipeline *entry, bool wasQueued)
+{
+	const VkResult result = BuildPipeline(entry);
+	if (result != VK_SUCCESS && entry->maker == NOBODY)
 		GfxVk_SetError("vkCreateGraphicsPipelines", result);
+	Lock();
+	__atomic_store_n(&entry->state, result == VK_SUCCESS ? GFXVK_PIPELINE_READY : GFXVK_PIPELINE_FAILED, __ATOMIC_RELEASE);
+	if (wasQueued)
+		__atomic_sub_fetch(&s_pending[entry->urgency], 1, __ATOMIC_RELAXED);
+	const u32 waiters = s_waiters;
+	Unlock();
+	if (waiters)
+		GfxVkPlatform_Post(&s_made, waiters);
+	return result == VK_SUCCESS;
+}
+
+static GfxVkPipeline *Find(const GfxVkPipelineKey *key, u32 *slot)
+{
+	const u32 mask = PIPELINE_TABLE - 1;
+	for (*slot = HashKey(key) & mask;; *slot = (*slot + 1) & mask)
+	{
+		GfxVkPipeline *entry = __atomic_load_n(&s_pipelines[*slot], __ATOMIC_ACQUIRE);
+		if (!entry || !memcmp(&entry->key, key, sizeof(*key)))
+			return entry;
+	}
+}
+
+// The key's entry, new when there was none: then in the queue, or with urgency GFXVK_URGENCIES the caller's to make.
+static GfxVkPipeline *Add(const GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, u32 urgency, bool *added)
+{
+	*added = false;
+	GfxVkPipeline *made = (GfxVkPipeline *)GfxVkPlatform_Alloc(sizeof(GfxVkPipeline));
+	if (!made)
+	{
+		GfxVk_SetError("out of memory for a pipeline", 0);
 		return nullptr;
+	}
+	made->key = *key;
+	made->parts = *parts;
+	made->maker = NOBODY;
+	Lock();
+	u32 slot;
+	GfxVkPipeline *entry = Find(key, &slot);  // another thread may have added it meanwhile
+	const bool full = s_pipelineCount >= PIPELINE_TABLE / 2;
+	if (!entry && !full)
+	{
+		entry = made;
+		*added = true;
+		if (urgency < GFXVK_URGENCIES)
+		{
+			Append(entry, urgency);
+			__atomic_add_fetch(&s_pending[urgency], 1, __ATOMIC_RELAXED);
+		}
+		else
+			entry->state = GFXVK_PIPELINE_BEING_MADE;
+		__atomic_store_n(&s_pipelines[slot], entry, __ATOMIC_RELEASE);
+		s_pipelineCount++;
+	}
+	Unlock();
+	if (entry != made)
+		GfxVkPlatform_Free(made);
+	if (!entry)
+		GfxVk_SetError("the pipeline table is full", 0);
+	return entry;
+}
+
+bool GfxVkPipeline_Queue(const GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, u32 urgency)
+{
+	u32 slot;
+	bool added = false;
+	GfxVkPipeline *entry = Find(key, &slot);
+	if (!entry && !(entry = Add(key, parts, urgency, &added)))
+		return false;
+	if (added)
+	{
+		GfxVkPlatform_Post(&s_work, s_threadCount ? 1 : 0);
+		return true;
+	}
+	if (__atomic_load_n(&entry->state, __ATOMIC_ACQUIRE) != GFXVK_PIPELINE_QUEUED)
+		return true;
+	Lock();
+	if (entry->state == GFXVK_PIPELINE_QUEUED && urgency < entry->urgency)
+	{
+		Unlink(entry);
+		s_pending[entry->urgency]--;
+		Append(entry, urgency);
+		s_pending[urgency]++;
+	}
+	Unlock();
+	return true;
+}
+
+// A draw's pipeline that isn't ready: `added` when this draw is the first to ask for it.
+static bool Finish(GfxVkPipeline *entry, bool added)
+{
+	GfxVkPipelineStats *stats = &gfxVkPipelineStats;
+	const double start = GfxVkPlatform_Milliseconds();
+	bool mine = added;
+	if (added)
+		stats->byDraws++;
+	else
+	{
+		Lock();
+		if (entry->state == GFXVK_PIPELINE_QUEUED)
+		{
+			Unlink(entry);
+			entry->state = GFXVK_PIPELINE_BEING_MADE;
+			mine = true;
+			stats->taken++;
+		}
+		else if (entry->state == GFXVK_PIPELINE_BEING_MADE)
+			stats->waited++;
+		s_waiters += !mine;
+		Unlock();
+	}
+	if (mine)
+		Make(entry, !added);
+	else
+	{
+		const u32 maker = entry->maker;
+		bool hurried = false;
+		while (__atomic_load_n(&entry->state, __ATOMIC_ACQUIRE) == GFXVK_PIPELINE_BEING_MADE)
+		{
+			if (!hurried && maker < s_threadCount)
+				GfxVkPlatform_HurryThread(&s_threads[maker], hurried = true);
+			GfxVkPlatform_Wait(&s_made, 1000);
+		}
+		if (hurried)
+			GfxVkPlatform_HurryThread(&s_threads[maker], false);
+		Lock();
+		s_waiters--;
+		Unlock();
+	}
+	const double took = GfxVkPlatform_Milliseconds() - start;
+	stats->drawMs += took;
+	if (took > stats->longestDrawMs)
+		stats->longestDrawMs = took;
+	if (entry->state == GFXVK_PIPELINE_READY)
+		return true;
+	if (!mine)
+		GfxVk_SetError("a pipeline that couldn't be made", 0);
+	return false;
+}
+
+const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkPipelineParts *parts)
+{
+	u32 slot;
+	bool added = false;
+	GfxVkPipeline *entry = Find(key, &slot);
+	if (!entry && !(entry = Add(key, parts, GFXVK_URGENCIES, &added)))
+		return nullptr;
+	if (__atomic_load_n(&entry->state, __ATOMIC_ACQUIRE) != GFXVK_PIPELINE_READY && !Finish(entry, added))
+		return nullptr;
+	const u32 mode = gfxVk.wideTargets ? GFXVK_DRAWN_HDR : GFXVK_DRAWN_SDR;
+	if (!(entry->drawn & mode))
+	{
+		__atomic_or_fetch(&entry->drawn, mode, __ATOMIC_RELEASE);
+		__atomic_add_fetch(&gfxVkPipelineStats.drawn, 1, __ATOMIC_RELEASE);
 	}
 	return entry;
 }
 
-const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkShader *const *shaders,
-	const GfxVkVertexLayout *layout, const GfxVkBlendState *blend, const GfxVkDepthStencilState *depthStencil,
-	const GfxVkRasterizerState *rasterizer)
+// ---- the threads ---------------------------------------------------------------------------------------------
+static void RunThread(void *argument)
 {
-	const u32 mask = PIPELINE_TABLE - 1;
-	u32 slot = HashKey(key) & mask;
-	while (__atomic_test_and_set(&s_pipelineLock, __ATOMIC_ACQUIRE))
-		;
-	const GfxVkPipeline *found = nullptr;
-	for (;; slot = (slot + 1) & mask)
+	const u32 self = (u32)(size_t)argument;
+	while (!__atomic_load_n(&s_stopping, __ATOMIC_ACQUIRE))
 	{
-		GfxVkPipeline *entry = s_pipelines[slot];
-		if (!entry)
-			break;
-		if (!memcmp(&entry->key, key, sizeof(*key)))
+		GfxVkPipeline *entry = nullptr;
+		Lock();
+		for (u32 i = 0; i < GFXVK_URGENCIES && !entry && (!self || s_pace != GFXVK_PACE_PLAYING); i++)
+			entry = s_queues[i].first;
+		if (entry)
 		{
-			found = entry;
-			break;
+			Unlink(entry);
+			entry->maker = self;
+			entry->state = GFXVK_PIPELINE_BEING_MADE;
 		}
+		Unlock();
+		if (entry)
+		{
+			const double start = GfxVkPlatform_Milliseconds();
+			Make(entry, true);
+			const double took = GfxVkPlatform_Milliseconds() - start;
+			Lock();
+			gfxVkPipelineStats.ahead++;
+			gfxVkPipelineStats.aheadMs += took;
+			Unlock();
+		}
+		if ((entry || !GfxVkPlatform_Wait(&s_work, 500)) && !self && s_idle)
+			s_idle();
 	}
-	if (!found)
+}
+
+void GfxVkPipelines_Start(u32 threads, const void *cacheData, u64 cacheSize, void (*idle)())
+{
+	VkPipelineCacheCreateInfo info = {VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+	info.initialDataSize = cacheSize;
+	info.pInitialData = cacheData;
+	if (vk.CreatePipelineCache(gfxVk.device, &info, nullptr, &s_cache) != VK_SUCCESS)
 	{
-		if (s_pipelineCount >= PIPELINE_TABLE / 2)
-		{
-			GfxVk_SetError("the pipeline table is full", 0);
-		}
-		else
-		{
-			// Built under the lock: a second thread wanting the same new pipeline waits for it instead of
-			// building it twice. First use of a state combination is the only time this is slow.
-			GfxVkPipeline *built = BuildPipeline(key, shaders, layout, blend, depthStencil, rasterizer);
-			if (built)
-			{
-				s_pipelines[slot] = built;
-				s_pipelineCount++;
-				found = built;
-			}
-		}
+		info.initialDataSize = 0;
+		info.pInitialData = nullptr;
+		if (vk.CreatePipelineCache(gfxVk.device, &info, nullptr, &s_cache) != VK_SUCCESS)
+			s_cache = VK_NULL_HANDLE;  // made without one
 	}
-	__atomic_clear(&s_pipelineLock, __ATOMIC_RELEASE);
-	return found;
+	s_idle = idle;
+	s_stopping = 0;
+	s_pace = GFXVK_PACE_LOADING;
+	if (!GfxVkPlatform_CreateSemaphore(&s_work))
+		return;
+	if (!GfxVkPlatform_CreateSemaphore(&s_made))
+	{
+		GfxVkPlatform_DestroySemaphore(&s_work);
+		return;
+	}
+	for (u32 i = 0; i < threads && i < MAX_THREADS; i++)
+	{
+		if (!GfxVkPlatform_StartThread(&s_threads[i], RunThread, (void *)(size_t)i))
+			break;
+		s_threadCount = i + 1;
+	}
+	if (!s_threadCount)
+	{
+		GfxVkPlatform_DestroySemaphore(&s_work);
+		GfxVkPlatform_DestroySemaphore(&s_made);
+	}
+}
+
+void GfxVkPipelines_SetPace(GfxVkPipelinePace pace)
+{
+	Lock();
+	const GfxVkPipelinePace was = s_pace;
+	s_pace = pace;
+	Unlock();
+	for (u32 i = 0; i < s_threadCount && (was == GFXVK_PACE_AWAITED) != (pace == GFXVK_PACE_AWAITED); i++)
+		GfxVkPlatform_HurryThread(&s_threads[i], pace == GFXVK_PACE_AWAITED);
+	if (was == GFXVK_PACE_PLAYING && pace != was && s_threadCount)
+		GfxVkPlatform_Post(&s_work, s_threadCount);
+}
+
+void GfxVkPipelines_StopThreads()
+{
+	if (!s_threadCount)
+		return;
+	__atomic_store_n(&s_stopping, 1, __ATOMIC_RELEASE);
+	GfxVkPlatform_Post(&s_work, s_threadCount);
+	for (u32 i = 0; i < s_threadCount; i++)
+		GfxVkPlatform_JoinThread(&s_threads[i]);
+	s_threadCount = 0;
+	GfxVkPlatform_DestroySemaphore(&s_work);
+	GfxVkPlatform_DestroySemaphore(&s_made);
 }
 
 u32 GfxVkPipelines_Count()
@@ -376,17 +675,56 @@ u32 GfxVkPipelines_Count()
 	return s_pipelineCount;
 }
 
+u32 GfxVkPipelines_Pending(u32 urgencies)
+{
+	u32 count = 0;
+	for (u32 i = 0; i < urgencies && i < GFXVK_URGENCIES; i++)
+		count += __atomic_load_n(&s_pending[i], __ATOMIC_RELAXED);
+	return count;
+}
+
+void *GfxVkPipelines_CacheData(u64 *size)
+{
+	size_t bytes = 0;
+	if (!s_cache || vk.GetPipelineCacheData(gfxVk.device, s_cache, &bytes, nullptr) != VK_SUCCESS || !bytes)
+		return nullptr;
+	void *data = GfxVkPlatform_Alloc(bytes);
+	// it may have grown since: then VK_INCOMPLETE, and what fits is a whole cache all the same
+	if (data && vk.GetPipelineCacheData(gfxVk.device, s_cache, &bytes, data) < 0)
+	{
+		GfxVkPlatform_Free(data);
+		data = nullptr;
+	}
+	*size = bytes;
+	return data;
+}
+
+void GfxVkPipelines_Visit(void (*visit)(const GfxVkPipeline *pipeline, void *data), void *data)
+{
+	for (GfxVkPipeline *&slot : s_pipelines)
+		if (const GfxVkPipeline *entry = __atomic_load_n(&slot, __ATOMIC_ACQUIRE))
+			visit(entry, data);
+}
+
 void GfxVkPipelines_Shutdown()
 {
-	for (u32 i = 0; i < PIPELINE_TABLE; i++)
+	GfxVkPipelines_StopThreads();
+	for (GfxVkPipeline *&entry : s_pipelines)
 	{
-		GfxVkPipeline *entry = s_pipelines[i];
 		if (!entry)
 			continue;
-		vk.DestroyPipeline(gfxVk.device, entry->pipeline, nullptr);
-		vk.DestroyPipelineLayout(gfxVk.device, entry->layout, nullptr);
+		if (entry->pipeline)
+			vk.DestroyPipeline(gfxVk.device, entry->pipeline, nullptr);
+		if (entry->layout)
+			vk.DestroyPipelineLayout(gfxVk.device, entry->layout, nullptr);
 		GfxVkPlatform_Free(entry);
-		s_pipelines[i] = nullptr;
+		entry = nullptr;
 	}
 	s_pipelineCount = 0;
+	memset(s_queues, 0, sizeof(s_queues));
+	memset(s_pending, 0, sizeof(s_pending));
+	memset(&gfxVkPipelineStats, 0, sizeof(gfxVkPipelineStats));
+	if (s_cache)
+		vk.DestroyPipelineCache(gfxVk.device, s_cache, nullptr);
+	s_cache = VK_NULL_HANDLE;
 }

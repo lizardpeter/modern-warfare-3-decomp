@@ -8,10 +8,13 @@
 //   Simple: "333 FPS"; SimpleRanges: and the lowest and highest frame rate of the last second ("290-340"); Verbose
 //   (and Verbose+Viewpos): and the average and the longest frame of the last second in milliseconds, which is where a
 //   hitch shows. cg_drawFPSLabels off drops the "FPS" and "ms" labels.
+// With Vulkan, Verbose has a second line (P0042): the low latency mode in use and the time from reading the mouse to the end of
+// the GPU's work (R_LatencyText).
 // It's drawn in menus too, not only in a match, and with the console font.
 #include <windows.h>
 
 #include "client_mp/client_mp.h"
+#include "enhanced/frame_latency.h"
 #include "qcommon/dvar.h"
 
 struct Font_s;
@@ -131,6 +134,20 @@ static void Fps_UpdateText(int mode, bool labels)
 		Fps_Add(out, &n, size, " ms max");
 }
 
+// A line that ends `margin` from the right edge.
+static void Fps_DrawLine(Font_s *font, const char *text, float margin, float y, float scale)
+{
+	int width = 0;
+	for (const char *c = text; *c; ++c)
+	{
+		const unsigned char *glyph = R_GetCharacterGlyph(font, (unsigned char)*c);
+		if (glyph)
+			width += glyph[4];  // Glyph::dx
+	}
+	R_AddCmdDrawText(text, 0x7FFFFFFF, font, (float)cls.displayWidth - margin - (float)width * scale, y, scale, scale, 0.0f,
+	                 s_colorFps, 3);
+}
+
 void CG_DrawFPS()
 {
 	LARGE_INTEGER now;
@@ -168,14 +185,9 @@ void CG_DrawFPS()
 	if (lineHeight < 14.0f)
 		lineHeight = 14.0f;
 	const float scale = lineHeight / (float)pixelHeight;
-	int width = 0;
-	for (const char *c = s_fps.text; *c; ++c)
-	{
-		const unsigned char *glyph = R_GetCharacterGlyph(font, (unsigned char)*c);
-		if (glyph)
-			width += glyph[4];  // Glyph::dx
-	}
 	const float margin = (float)(int)(lineHeight * 0.6f);
-	R_AddCmdDrawText(s_fps.text, 0x7FFFFFFF, font, (float)cls.displayWidth - margin - (float)width * scale,
-	                 margin + lineHeight, scale, scale, 0.0f, s_colorFps, 3);
+	Fps_DrawLine(font, s_fps.text, margin, margin + lineHeight, scale);
+	char latency[128];
+	if (mode >= 3 && R_LatencyText(latency, sizeof(latency)))
+		Fps_DrawLine(font, latency, margin, margin + 2.0f * lineHeight, scale);
 }

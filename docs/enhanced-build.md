@@ -151,6 +151,13 @@ rates (often the monitor's own) were missing from the resolution and refresh-rat
 below 640x480 take no room, and if more than 256 are left the monitor's own size is kept first, then the highest
 rates. There's no cap at 240 Hz: any rate the driver lists is offered.
 
+**P0041, no stutter from new materials (Vulkan).** With `+set r_vulkan 1`, the renderer prepares everything a map's
+materials can be drawn with while the map loads, on threads that give way to the game's, instead of the moment you first
+see them. It also remembers what you were shown in earlier matches (`players2\vulkan\`) and prepares that first, and keeps
+the graphics driver's own cache there. If the preparation isn't done when the match could start, the loading screen stays
+for it, at most `r_vkPipelineWait` milliseconds (5000; 0 never waits; `seta` saves it). `r_vkPipelineThreads` (0: half of
+your processor's threads, at most 8) takes effect the next time the game starts. The folder can be deleted at any time.
+
 **P0032, a microsecond clock and fractional render time.** The game counted time in whole milliseconds, so at 333
 fps a frame lasts 3 ms one time and 2 or 4 the next while the screen shows it for 3.003 ms: other players and the
 world moved in uneven steps, the judder that grows with the frame rate. `Sys_Milliseconds` now reads the performance
@@ -188,6 +195,35 @@ picture stops at white in the game's files, so it doesn't get brighter.
 - `r_hdrPaperWhite` (200): the scene's white in nits. `r_hdrInterfaceWhite` (200): the HUD's and menus'. Raise both in a bright room.
 - `r_hdrPeak` (0): the brightest highlights in nits; 0 takes what the monitor reports. Set it yourself if that is wrong.
 - All of them are saved and apply at once. Screenshots and recorded video are the ordinary SDR picture.
+**P0042, low latency modes** (with `r_vulkan 1`; docs/vulkan.md "Low latency"). When the graphics card is the limit, frames
+built as fast as the game can wait in line for it, and what you see is as old as the line is long. A low latency mode holds
+each frame back at its start, before it reads your mouse and keys, just long enough that it doesn't wait. `r_lowLatency`
+(saved in the config; changes at once):
+
+| `r_lowLatency` | Mode | Needs |
+| --- | --- | --- |
+| -1 (default) | Automatic: Reflex or Anti-Lag 2 where the graphics card has it, else built-in | |
+| 0 | Off: the game's own limit, one frame waiting | |
+| 1 | Built-in | any graphics card |
+| 2, 3 | NVIDIA Reflex; Reflex + Boost, which also keeps the card's clocks up when the processor is the limit | an NVIDIA driver with `VK_NV_low_latency2` |
+| 4 | AMD Radeon Anti-Lag 2 | an AMD driver with `VK_AMD_anti_lag` |
+
+- A mode your card doesn't have counts as automatic. The debug output (DebugView) says once which there are and which is used.
+- `com_maxfps` works with all of them. Reflex and Anti-Lag 2 are told it and do the capping themselves.
+- In every mode, off too, keys and mouse buttons are now read after the frame's wait like the mouse. The original read them before
+  it, so at 144 fps a shot could be up to 7 ms older than the aim it was fired with (B0045).
+- **See it:** `cg_drawFPS 3` has a second line with the time from reading the mouse to the end of the graphics card's work, and
+  the mode: `input to GPU done 6.42 ms  NVIDIA Reflex, says 6.31 ms` ("says" is Reflex's own measure). It doesn't include
+  the mouse's and the monitor's own delays. `r_lowLatencyLog 1` writes that and where the time goes to the debug output every second.
+
+**P0043, late latch** (with Vulkan, `+set r_vulkan 1`; docs/vulkan.md). The frame on its way to the screen is turned by the mouse
+movement that came after the frame had read the mouse, so what you see of your aim is a few milliseconds newer.
+- `r_lateLatch 2` (the default): the graphics card reads the mouse itself when it gets to the scene. `1`: the camera is turned as the
+  frame is handed over. `0`: off. It can be changed while playing and is saved.
+- Only the picture is newer: your shots go where they always went, which is where the next frame looks.
+- The weapon, its muzzle flash and the HUD stay where they are on the screen; names over heads and objective markers are where they are without it.
+- It does nothing while something else decides where you look: menus, killcams, spectating, prone, ladders, turrets, vehicles, being frozen in place.
+- With Vulkan the view also follows the mouse on every frame. Since P0033 it moved at the 200 Hz of the commands (B0049).
 
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.

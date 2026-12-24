@@ -171,11 +171,11 @@ static PFN_vkVoidFunction VKAPI_PTR InstanceFunction(VkInstance instance, const 
 	s_getDevice = (PFN_vkGetDeviceProcAddr)found;
 	return (PFN_vkVoidFunction)DeviceFunction;
 }
-extern void *(*hostVulkanSymbol)(const char *name, void *real);
-static void *Loader(const char *, void *real)
+extern PFN_vkGetInstanceProcAddr (*hostStandIn)(PFN_vkGetInstanceProcAddr real);
+static PFN_vkGetInstanceProcAddr Loader(PFN_vkGetInstanceProcAddr real)
 {
-	s_getInstance = (PFN_vkGetInstanceProcAddr)real;
-	return (void *)InstanceFunction;
+	s_getInstance = real;
+	return InstanceFunction;
 }
 
 // ---- the formulas ------------------------------------------------------------------------------------------
@@ -630,7 +630,7 @@ int main()
 	source.resize(source.rfind("tests/vulkan"));
 	TestShaders((source + "enhanced/gfx_vk/wide").c_str());
 
-	hostVulkanSymbol = Loader;
+	hostStandIn = Loader;
 	s_formats[1] = {VK_FORMAT_R16G16B16A16_SFLOAT, VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT};
 	s_formats[2] = {VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_COLOR_SPACE_HDR10_ST2084_EXT};
 	s_formatCount = 3;

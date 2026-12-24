@@ -6,7 +6,7 @@
 #include "gfx_wide_shaders.h"
 #include "vk_platform.h"
 
-static const VkFormat WIDE = VK_FORMAT_R16G16B16A16_SFLOAT;
+static const VkFormat WIDE = GFXVK_WIDE_FORMAT;
 
 static struct
 {

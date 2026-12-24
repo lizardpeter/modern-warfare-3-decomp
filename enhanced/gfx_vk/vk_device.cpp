@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx_wide.h"
+#include "vk_latency.h"
 #include "vk_platform.h"
 #include "vk_present.h"
 
@@ -468,7 +469,7 @@ static bool CreateDevice(bool withSwapChain)
 	VkExtensionProperties available[512];
 	u32 availableCount = 512;
 	vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
-	const char *extensions[4 + GFXVK_PRESENT_EXTENSIONS];
+	const char *extensions[16];
 	u32 extensionCount = 0;
 	if (withSwapChain)
 	{
@@ -477,10 +478,6 @@ static bool CreateDevice(bool withSwapChain)
 		extensions[extensionCount++] = "VK_KHR_swapchain";
 		extensionCount += GfxVkPresent_DeviceExtensions(available, availableCount, extensions + extensionCount);
 	}
-	// Reflex needs the swap chain it paces
-	gfxVk.lowLatency2 = withSwapChain && HasName("VK_NV_low_latency2", available, availableCount);
-	if (gfxVk.lowLatency2)
-		extensions[extensionCount++] = "VK_NV_low_latency2";
 	gfxVk.memoryBudget = HasName("VK_EXT_memory_budget", available, availableCount);
 	if (gfxVk.memoryBudget)
 		extensions[extensionCount++] = "VK_EXT_memory_budget";
@@ -543,6 +540,9 @@ static bool CreateDevice(bool withSwapChain)
 	want13.shaderDemoteToHelperInvocation = VK_TRUE;
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
+	GfxVkLatencyFeatures latencyFeatures;
+	if (withSwapChain)  // the low latency modes need the frames they pace to be presented
+		want.pNext = GfxVkLatency_Request(available, availableCount, extensions, &extensionCount, &latencyFeatures, want.pNext);
 	want.features = gfxVk.enabled;
 
 	float priority = 1.0f;
@@ -564,6 +564,8 @@ static bool CreateDevice(bool withSwapChain)
 		return Fail(missing);
 	if (withSwapChain)
 		GfxVkPresent_LoadFunctions();
+	if (withSwapChain && !GfxVkLatency_Create())
+		return Fail("vkCreateSemaphore (low latency)");
 	vk.GetDeviceQueue(gfxVk.device, gfxVk.queueFamily, 0, &gfxVk.queue);
 	vk.GetPhysicalDeviceMemoryProperties(gfxVk.gpu, &gfxVk.memory);
 	return true;
@@ -682,6 +684,7 @@ static bool RemakeSurface()
 	GfxVkSwapChain *swap = &gfxVk.swap;
 	GfxVk_WaitIdle();
 	GfxVkPresent_GiveMonitor();
+	GfxVkLatency_SwapChainGone();
 	DestroySwapChainViews();
 	if (swap->swapchain)
 		vk.DestroySwapchainKHR(gfxVk.device, swap->swapchain, nullptr);
@@ -763,16 +766,20 @@ static bool RemakeSwapChain()
 	info.presentMode = swap->presentMode;
 	info.clipped = VK_TRUE;
 	info.oldSwapchain = swap->swapchain;
-	info.pNext = GfxVkPresent_SwapChainNext();
+	// a request for exclusive full screen, and then the low latency's in front of it
+	const void *exclusive = GfxVkPresent_SwapChainNext();
+	VkSwapchainLatencyCreateInfoNV latencyInfo;
+	info.pNext = GfxVkLatency_SwapChainInfo(&latencyInfo, exclusive);
 	VkSwapchainKHR created = VK_NULL_HANDLE;
 	result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
-	if (info.pNext && result != VK_SUCCESS && result != VK_ERROR_SURFACE_LOST_KHR && result != VK_ERROR_DEVICE_LOST)
+	if (exclusive && result != VK_SUCCESS && result != VK_ERROR_SURFACE_LOST_KHR && result != VK_ERROR_DEVICE_LOST)
 	{
 		// exclusive full screen is refused for this window: one like any other, which the caller sees (MadeExclusive)
 		GfxVkPresent_SetExclusive(nullptr);
-		info.pNext = nullptr;
+		info.pNext = GfxVkLatency_SwapChainInfo(&latencyInfo, nullptr);
 		info.presentMode = swap->presentMode = PickPresentMode(swap->vsync);
 		info.oldSwapchain = VK_NULL_HANDLE;  // retired by the call that failed
+		GfxVkLatency_SwapChainGone();
 		DestroySwapChainViews();
 		if (swap->swapchain)
 			vk.DestroySwapchainKHR(gfxVk.device, swap->swapchain, nullptr);
@@ -783,10 +790,12 @@ static bool RemakeSwapChain()
 		return true;
 	if (result != VK_SUCCESS)
 		return Fail("vkCreateSwapchainKHR", result);
+	GfxVkLatency_SwapChainGone();
 	DestroySwapChainViews();
 	if (swap->swapchain)
 		vk.DestroySwapchainKHR(gfxVk.device, swap->swapchain, nullptr);
 	swap->swapchain = created;
+	GfxVkLatency_SwapChainMade();
 
 	VkImage images[GFXVK_MAX_SWAP_IMAGES];
 	u32 count = GFXVK_MAX_SWAP_IMAGES;
@@ -848,8 +857,10 @@ bool GfxVk_AcquireBackBuffer(GfxVkImage **image)
 		if (swap->stale)
 			return true;  // no area, or no surface: nobody would see it
 		// at most a second: a driver that holds its images back while the monitor changes hands mustn't stop the game
+		const double before = GfxVkLatency_Now();
 		VkResult result = vk.AcquireNextImageKHR(gfxVk.device, swap->swapchain, 1000000000ull, swap->acquired[gfxVk.frame],
 			VK_NULL_HANDLE, &swap->current);
+		gfxVkLatency.waited += GfxVkLatency_Now() - before;
 		if (result == VK_TIMEOUT || result == VK_NOT_READY)
 			return true;
 		if (result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT)
@@ -1008,6 +1019,7 @@ void GfxVk_Shutdown()
 			vk.DestroySemaphore(gfxVk.device, gfxVk.swap.acquired[i], nullptr);
 		}
 		vk.DestroySemaphore(gfxVk.device, gfxVk.timeline, nullptr);
+		GfxVkLatency_Destroy();
 		if (gfxVk.hasSwapChain)
 		{
 			GfxVkPresent_GiveMonitor();
@@ -1061,7 +1073,9 @@ VkCommandBuffer GfxVk_BeginFrame()
 	GfxVkFrame *frame = &gfxVk.frames[next];
 	if (frame->submitted)
 	{
+		const double before = GfxVkLatency_Now();
 		VkResult result = vk.WaitForFences(gfxVk.device, 1, &frame->fence, VK_TRUE, ~0ull);
+		gfxVkLatency.waited += GfxVkLatency_Now() - before;
 		if (result != VK_SUCCESS)
 		{
 			Lost("the GPU stopped working (vkWaitForFences)", result);
@@ -1122,8 +1136,13 @@ static bool SubmitFrame(GfxVkFrame *frame, bool last)
 	submit.pWaitSemaphoreInfos = &wait;
 	submit.signalSemaphoreInfoCount = presents ? 2 : 1;
 	submit.pSignalSemaphoreInfos = signals;
+	VkLatencySubmissionPresentIdNV latencyId;
+	GfxVkLatency_BeforeSubmit(&latencyId, &submit);
 	result = GfxVk_Submit(&submit, last ? frame->fence : VK_NULL_HANDLE);
-	return result == VK_SUCCESS ? true : Lost("vkQueueSubmit2", result);
+	if (result != VK_SUCCESS)
+		return Lost("vkQueueSubmit2", result);
+	GfxVkLatency_AfterSubmit(gfxVk.position, last);
+	return true;
 }
 
 VkCommandBuffer GfxVk_Flush()
@@ -1160,7 +1179,10 @@ bool GfxVk_EndFrame()
 	if (!submitted)
 		return false;
 	if (!presents)
+	{
+		GfxVkLatency_FrameEnded();
 		return true;
+	}
 	// its contents are not kept: the next frame that gets it starts from nothing
 	swap->images[swap->current].layout = VK_IMAGE_LAYOUT_UNDEFINED;
 	VkPresentInfoKHR present = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
@@ -1169,9 +1191,13 @@ bool GfxVk_EndFrame()
 	present.swapchainCount = 1;
 	present.pSwapchains = &swap->swapchain;
 	present.pImageIndices = &swap->current;
+	GfxVkLatencyPresent latencyId;
+	GfxVkLatency_BeforePresent(&latencyId, &present);
 	Lock(&s_queueLock);
 	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
 	Unlock(&s_queueLock);
+	GfxVkLatency_AfterPresent();
+	GfxVkLatency_FrameEnded();
 	if (result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT)
 		GfxVkPresent_MonitorLost();
 	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT || SurfaceLost(result)

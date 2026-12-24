@@ -19,6 +19,17 @@ static int s_failures;
 		} \
 	} while (0)
 
+// The late latch (vk_latch.cpp) as it is while nothing is latched, for the files that call it: test_latch.cpp has it itself.
+#ifndef WITH_LATCH
+#include "vk_latch.h"
+VkLatchState vkLatch;
+void VkLatch_Start() {}
+void VkLatch_Stop() {}
+void VkLatch_Submitting(bool) {}
+void VkLatch_Flushed(VkCommandBuffer) {}
+bool VkLatch_Patch(VkDeviceSize, u32, u32) { return true; }
+#endif
+
 inline bool StartVulkan()
 {
 	GfxVkInitParms parms = {};

@@ -7,6 +7,7 @@
 
 #include "engine.h"
 #include "vk_hdr.h"
+#include "r_latency.h"
 #include "vk_platform.h"
 #include "window.h"
 #include "gfx_d3d/r_buffers.h"
@@ -26,6 +27,8 @@ extern "C" int Vk_RB_SwapTimeout()
 // For RB_BeginFrame (Store 1401A8B60).
 extern "C" void Vk_RB_BeginFrame(const GfxBackEndData *data)
 {
+	if (data->frameFlags & 2)
+		Vk_LatencyTaken(data->endSwapFrame);
 	if (!(data->frameFlags & 1))
 	{
 		data_14418F0F8 = data;
@@ -139,6 +142,10 @@ extern "C" void Vk_RB_CallExecuteRenderCommands()
 }
 
 // For RB_RenderCommandFrame (Store 1401AC720).
+// Without the original's wait, before it shows the frame, for the GPU to finish the last one (RB_SwapTimeout). Direct3D's
+// driver had given the GPU most of the frame's work by then; Vulkan gives it all with the present, so the GPU would stand still
+// from the end of one frame until this thread noticed, up to a millisecond, and the frame's input would age (bugs.tsv B0047).
+// How far the GPU may fall behind is decided where a frame starts, before it reads its input (r_latency.cpp).
 extern "C" void Vk_RB_RenderCommandFrame(const GfxBackEndData *data)
 {
 	data_144190484 = 1;
@@ -156,11 +163,11 @@ extern "C" void Vk_RB_RenderCommandFrame(const GfxBackEndData *data)
 	data_14418F0F8 = nullptr;
 	data_144190484 = 0;
 	Sys_RenderCompleted();
-	R_ProcessWorkerCmdsWithTimeout(RB_SwapTimeout, 1);
 	RB_EndFrame(drawType);
 	// A frame the front end gave up, or without 2D commands, isn't shown. Direct3D's driver gave the GPU such work when it
 	// had gathered enough; here nothing else would, and the main thread may be waiting for an event in it (sub_1401DE540).
 	VkFrame_Submit();
+	Vk_LatencyDone();
 }
 
 // For RB_StretchRawCmd (Store 1401ADBA0).
@@ -216,6 +223,7 @@ extern "C" void Vk_RB_SwapBuffers()
 	VkQuery_Issue(VkQueryOf(dx.swapFence), 1);  // D3DISSUE_END
 	sub_1401DDF80(dx.swapFence);
 	data_14419D150->used = 0;
+	Vk_LatencyDone();
 }
 
 // For sub_140217320 (mjpeg/mjpeg.cpp): a frame of a high resolution screenshot, resolved, read back and handed to the encoder's

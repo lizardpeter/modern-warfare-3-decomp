@@ -14,6 +14,7 @@
 #include "qcommon/dvar.h"
 #include "vk_present.h"
 #include "window.h"
+#include "vk_latency.h"
 
 // ---- Windows -----------------------------------------------------------------------------------------------
 struct Screen
@@ -202,12 +203,69 @@ static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR s_caps;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR s_caps2;
 static PFN_vkCreateHeadlessSurfaceEXT s_createSurface;
 
+// NVIDIA's low latency extension beside it (vk_latency.cpp): only what both ask of the same calls. Its calls that name a swap
+// chain must name the one there is, and every swap chain must be made for it, whatever becomes of the other request.
+static bool s_reflex;
+static int s_latencyChains, s_latencyCalls;
+static PFN_vkGetPhysicalDeviceFeatures2 s_features;
+static PFN_vkQueueSubmit2 s_submit;
+static bool IsLatency(VkStructureType type)
+{
+	return type == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR || type == VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV
+		|| type == VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV || type == VK_STRUCTURE_TYPE_PRESENT_ID_KHR;
+}
+static const void *Without(const void *chain, int *found = nullptr)  // at the front, where it is put
+{
+	const VkBaseInStructure *at = (const VkBaseInStructure *)chain;
+	for (; at && IsLatency(at->sType); at = at->pNext)
+		if (found)
+			++*found;
+	return at;
+}
+static void VKAPI_PTR Features(VkPhysicalDevice gpu, VkPhysicalDeviceFeatures2 *out)
+{
+	VkBaseOutStructure *first = (VkBaseOutStructure *)out->pNext;
+	if (first && first->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR)
+		((VkPhysicalDevicePresentIdFeaturesKHR *)first)->presentId = s_reflex;
+	else
+		s_features(gpu, out);
+}
+static VkResult VKAPI_PTR Submit(VkQueue queue, uint32_t count, const VkSubmitInfo2 *submits, VkFence fence)
+{
+	CHECK(count == 1, "%u submissions at once", count);
+	VkSubmitInfo2 plain = submits[0];
+	plain.pNext = Without(plain.pNext);
+	return s_submit(queue, count, &plain, fence);
+}
+static VkResult LatencyCall(VkSwapchainKHR chain)
+{
+	CHECK(chain && chain == s_chain, "a low latency call for a swap chain that is gone");
+	s_latencyCalls++;
+	return VK_SUCCESS;
+}
+static VkResult VKAPI_PTR SleepMode(VkDevice, VkSwapchainKHR chain, const VkLatencySleepModeInfoNV *) { return LatencyCall(chain); }
+static VkResult VKAPI_PTR LatencySleep(VkDevice device, VkSwapchainKHR chain, const VkLatencySleepInfoNV *info)
+{
+	VkSemaphoreSignalInfo signal = {VK_STRUCTURE_TYPE_SEMAPHORE_SIGNAL_INFO};
+	signal.semaphore = info->signalSemaphore;
+	signal.value = info->value;
+	LatencyCall(chain);
+	return ((PFN_vkSignalSemaphore)s_getDevice(device, "vkSignalSemaphore"))(device, &signal);
+}
+static void VKAPI_PTR Marker(VkDevice, VkSwapchainKHR chain, const VkSetLatencyMarkerInfoNV *) { LatencyCall(chain); }
+static void VKAPI_PTR Timings(VkDevice, VkSwapchainKHR chain, VkGetLatencyMarkerInfoNV *) { LatencyCall(chain); }
+
 static VkResult VKAPI_PTR Enumerate(VkPhysicalDevice gpu, const char *layer, uint32_t *count, VkExtensionProperties *out)
 {
 	const uint32_t room = *count;
 	const VkResult result = s_enumerate(gpu, layer, count, out);
 	if (s_hasExclusive && out && *count < room)
 		strcpy(out[(*count)++].extensionName, "VK_EXT_full_screen_exclusive");
+	if (s_reflex && out && *count + 1 < room)
+	{
+		strcpy(out[(*count)++].extensionName, VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
+		strcpy(out[(*count)++].extensionName, VK_KHR_PRESENT_ID_EXTENSION_NAME);
+	}
 	return result;
 }
 static VkResult VKAPI_PTR CreateDevice(VkPhysicalDevice gpu, const VkDeviceCreateInfo *info, const VkAllocationCallbacks *a, VkDevice *out)
@@ -218,13 +276,16 @@ static VkResult VKAPI_PTR CreateDevice(VkPhysicalDevice gpu, const VkDeviceCreat
 	{
 		const bool ours = !strcmp(info->ppEnabledExtensionNames[i], "VK_EXT_full_screen_exclusive");
 		asked |= ours;
-		if (!ours)
+		if (!ours && (!s_reflex || (strcmp(info->ppEnabledExtensionNames[i], VK_NV_LOW_LATENCY_2_EXTENSION_NAME)
+			&& strcmp(info->ppEnabledExtensionNames[i], VK_KHR_PRESENT_ID_EXTENSION_NAME))))
 			names.push_back(info->ppEnabledExtensionNames[i]);
 	}
 	CHECK(asked == s_hasExclusive, "the extension is asked for where it is");
 	VkDeviceCreateInfo real = *info;
 	real.enabledExtensionCount = (u32)names.size();
 	real.ppEnabledExtensionNames = names.data();
+	if (s_reflex)
+		real.pNext = Without(real.pNext);
 	return s_createDevice(gpu, &real, a, out);
 }
 static VkResult VKAPI_PTR Take(VkDevice, VkSwapchainKHR chain)
@@ -251,7 +312,10 @@ static VkResult VKAPI_PTR Give(VkDevice, VkSwapchainKHR chain)
 }
 static VkResult VKAPI_PTR CreateChain(VkDevice device, const VkSwapchainCreateInfoKHR *info, const VkAllocationCallbacks *a, VkSwapchainKHR *out)
 {
-	const Chain *exclusive = Exclusive(info->pNext);
+	int latency = 0;
+	const Chain *exclusive = Exclusive(Without(info->pNext, &latency));
+	CHECK(latency == s_reflex, "a swap chain made without the low latency mode");
+	s_latencyChains += latency;
 	CHECK(!s_held, "a swap chain made while the monitor is held for another");
 	if (exclusive)
 	{
@@ -288,7 +352,10 @@ static VkResult VKAPI_PTR Present(VkQueue queue, const VkPresentInfoKHR *info)
 {
 	if (s_presentSends)
 		SendToWindow();
-	const VkResult result = s_present(queue, info), answer = Once(&s_presentAnswer);
+	VkPresentInfoKHR plain = *info;
+	if (s_reflex)
+		plain.pNext = Without(plain.pNext);
+	const VkResult result = s_present(queue, &plain), answer = Once(&s_presentAnswer);
 	s_shown += answer == VK_SUCCESS;
 	return answer != VK_SUCCESS ? answer : result;
 }
@@ -353,6 +420,18 @@ static PFN_vkVoidFunction VKAPI_PTR DeviceFunction(VkDevice device, const char *
 	WRAP("vkCreateSwapchainKHR", CreateChain, s_createChain)
 	WRAP("vkAcquireNextImageKHR", AcquireImage, s_acquireImage)
 	WRAP("vkQueuePresentKHR", Present, s_present)
+	if (s_reflex)
+	{
+		if (!strcmp(what, "vkSetLatencySleepModeNV"))
+			return (PFN_vkVoidFunction)SleepMode;
+		if (!strcmp(what, "vkLatencySleepNV"))
+			return (PFN_vkVoidFunction)LatencySleep;
+		if (!strcmp(what, "vkSetLatencyMarkerNV"))
+			return (PFN_vkVoidFunction)Marker;
+		if (!strcmp(what, "vkGetLatencyTimingsNV"))
+			return (PFN_vkVoidFunction)Timings;
+		WRAP("vkQueueSubmit2", Submit, s_submit)
+	}
 	return found;
 }
 static PFN_vkVoidFunction VKAPI_PTR InstanceFunction(VkInstance instance, const char *what)
@@ -363,16 +442,17 @@ static PFN_vkVoidFunction VKAPI_PTR InstanceFunction(VkInstance instance, const 
 	WRAP("vkGetDeviceProcAddr", DeviceFunction, s_getDevice)
 	WRAP("vkEnumerateDeviceExtensionProperties", Enumerate, s_enumerate)
 	WRAP("vkCreateDevice", CreateDevice, s_createDevice)
+	WRAP("vkGetPhysicalDeviceFeatures2", Features, s_features)
 	WRAP("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", Caps, s_caps)
 	WRAP("vkGetPhysicalDeviceSurfaceCapabilities2KHR", Caps2, s_caps2)
 	WRAP("vkCreateHeadlessSurfaceEXT", CreateSurface, s_createSurface)
 	return found;
 }
-extern void *(*hostVulkanSymbol)(const char *name, void *real);
-static void *Loader(const char *, void *real)
+extern PFN_vkGetInstanceProcAddr (*hostStandIn)(PFN_vkGetInstanceProcAddr real);
+static PFN_vkGetInstanceProcAddr Loader(PFN_vkGetInstanceProcAddr real)
 {
-	s_getInstance = (PFN_vkGetInstanceProcAddr)real;
-	return (void *)InstanceFunction;
+	s_getInstance = real;
+	return InstanceFunction;
 }
 
 // ---- the game ----------------------------------------------------------------------------------------------
@@ -392,12 +472,19 @@ static void Frame()
 	render.join();
 }
 // So many of the game's frames, 10 ms apart; how many were shown.
+static u64 s_frame;
 static int Frames(int count)
 {
 	const int before = s_shown;
 	for (int i = 0; i < count; i++)
 	{
 		s_now += 10;
+		if (s_reflex)
+		{
+			GfxVkLatency_Sleep(++s_frame);
+			GfxVkLatency_Mark(s_frame, VK_LATENCY_MARKER_SIMULATION_START_NV);
+			gfxVkLatency.drawn = s_frame;
+		}
 		VkWindow_KeepPlace(GAME);
 		if (VkWindow_NeedsUpdate())
 			VkWindow_Update();
@@ -435,6 +522,11 @@ static void Begin(bool exclusive, int screen, unsigned int width, unsigned int h
 	{
 		printf("FAIL start: %s\n", error);
 		exit(1);
+	}
+	if (s_reflex)
+	{
+		CHECK(GfxVkLatency_Has(GFXVK_LATENCY_REFLEX), "no Reflex");
+		GfxVkLatency_SetMode(GFXVK_LATENCY_REFLEX, 0);
 	}
 	VkWindow_SetFullscreen(GAME, width, height, hz);
 	CHECK(!Frames(0) && OwnMode(screen) && !s_acquires, "the monitor taken before the window is in front");
@@ -609,12 +701,18 @@ static void TestMessages()
 int main()
 {
 	s_main = std::this_thread::get_id();
-	hostVulkanSymbol = Loader;
-	TestCovering();
-	TestExclusive();
-	TestTaking();
-	TestSurface();
-	TestMessages();
+	hostStandIn = Loader;
+	for (bool reflex : {false, true})
+	{
+		s_reflex = reflex;
+		TestCovering();
+		TestExclusive();
+		TestTaking();
+		TestSurface();
+		TestMessages();
+	}
+	CHECK(s_latencyChains > 20 && s_latencyCalls > 1000, "%d swap chains, %d calls with low latency", s_latencyChains, s_latencyCalls);
+	printf("with low latency: %d swap chains, %d calls that name one\n", s_latencyChains, s_latencyCalls);
 	printf("window: %d failure(s)\n", s_failures);
 	return s_failures != 0;
 }

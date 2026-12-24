@@ -40,6 +40,11 @@ bool VkHdr_Wanted()
 	return r_hdr && r_hdr->current.enabled;
 }
 
+bool VkHdr_Expected()
+{
+	return VkHdr_Wanted() && VkHdrMonitor_Get().hdr && GfxVkWide_Supported() && GfxVkPresent_OffersHdr();
+}
+
 static void Tell(Told what, const char *text)
 {
 	if (!(s_told & what))
@@ -49,18 +54,9 @@ static void Tell(Told what, const char *text)
 
 void VkHdr_Target(VkTexture *texture)
 {
-	if (!gfxVk.wideTargets || !texture || texture->image.wide || texture->d3dFormat != 0x15 || !texture->image.image)
-		return;
-	// the saved screen, the scene, its copies and what the post effects work in (R_InitRenderTargets)
-	for (int i = 0; i < 10; i++)
-	{
-		if (gfxRenderTargets[i].color && VkTextureOf(gfxRenderTargets[i].color) == texture)
-		{
-			if (!GfxVkWide_Attach(VkRecording(), &texture->image))
-				Tell(TOLD_GPU, gfxVk.error);
-			return;
-		}
-	}
+	if (gfxVk.wideTargets && texture && !texture->image.wide && texture->image.image && VkHdr_GetsSecond(texture)
+		&& !GfxVkWide_Attach(VkRecording(), &texture->image))
+		Tell(TOLD_GPU, gfxVk.error);
 }
 
 // How bright 1 is in the picture as it is shown: the interface's white, which the scene is brought to as it ends.

@@ -53,6 +53,26 @@ CALL_HOOKS = [
     # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
     CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
              "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
+    # P0041: the materials' technique sets remapped after zones loaded (DB_PostLoadXZone's call, R_BeginFrame's): then the
+    # Vulkan renderer knows the pipelines they can be drawn with
+    CallHook(0x10DCFA, 0x1E7D60, "?Material_OverrideTechniqueSets@@YAXXZ", "Enhanced_OverrideTechniqueSets",
+             "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    CallHook(0x1F4805, 0x1E7D60, "?Material_OverrideTechniqueSets@@YAXXZ", "Enhanced_OverrideTechniqueSets",
+             "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    # P0041: CL_SetCGameTime's first snapshot, which ends the loading screen
+    CallHook(0xC71AB, 0xC61F0, "?CL_FirstSnapshot@@YAXH@Z", "Enhanced_FirstSnapshot", "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    # P0042: Com_Frame's call to the frame itself, which with Vulkan waits first and reads its input after
+    CallHook(0x26C252, 0x26C2D0, "?Com_Frame_Try_Block_Function@@YAXXZ", "Enhanced_ComFrame",
+             "enhanced/qcommon/com_frame_hook.cpp"),
+    # P0043: R_RenderScene's call to R_GenerateSortedDrawSurfs, with a view to cull with that is wide enough to turn later
+    CallHook(0x1F9460, 0x1F86E0, "?R_GenerateSortedDrawSurfs@@YAXHHPEAXPEBUGfxViewParms@@1@Z",
+             "Enhanced_GenerateSortedDrawSurfs", "enhanced/client_mp/cl_latch.cpp"),
+    # P0043: FX_Update2's call to FX_SetupCamera, the effects' culling as wide
+    CallHook(0x148D0E, 0x14E3E0, "?FX_SetupCamera@@YAXPEBXPEBURefdefView@@MHPEAUFxCamera@@@Z", "Enhanced_FX_SetupCamera",
+             "enhanced/client_mp/cl_latch.cpp"),
+    # P0043: FXIR_DrawSpriteElems' call to FXIR_DrawElement, the player's own weapon's sprites kept apart
+    CallHook(0x1250A9, 0x126B80, "?FXIR_DrawElement@@YAXPEBUFxCamera@@PEBUFxElemDef@@PEBXGPEAUFxDrawState@@@Z",
+             "Enhanced_DrawSpriteElement", "enhanced/client_mp/cl_latch.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

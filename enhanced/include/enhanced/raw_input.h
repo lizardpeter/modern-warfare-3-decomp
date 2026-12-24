@@ -19,8 +19,11 @@ void IN_RawInputAdd(const RAWMOUSE *mouse);
 // IN_RawInputAdd.
 LRESULT WINAPI IN_RawInputWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
-// The movement since the last call, in device counts; the counters restart at zero.
+// The movement since the last call, in device counts.
 void IN_TakeRawMouse(int *dx, int *dy);
+
+// Every count IN_TakeRawMouse has given out so far (the low 32 bits: they wrap), on the thread that calls it.
+void IN_TakenMouseTotals(int *x, int *y);
 
 // P0024: records a raw keyboard report's key change with the game's time, for the key message that follows.
 void IN_RawKeyAdd(const RAWKEYBOARD *key);
