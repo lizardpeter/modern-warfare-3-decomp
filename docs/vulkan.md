@@ -204,7 +204,8 @@ Seatown made before are 190 this way, and the bias settings and the shadow maps'
 3. *The rare part of the same*, last: directional fog, omnidirectional and dynamic lights, thermal sights. Not on a software
    driver (Mesa's keeps about a megabyte for each pipeline).
 
-No list comes with the build: the materials cover what one would hold. Of the 190 pipelines of the first Seatown match
+Seatown with the zones it needs gives 2,009 different pipelines, about 900 of them not rare (the zones of Dome and Interchange, counted
+offline, about 100 fewer); a short match draws with about 190. No list comes with the build: the materials cover what one would hold. Of the 190 pipelines of the first Seatown match
 measured, 189 follow from the zones' own data by the rules as first written, and the other one gave the float Z rule for
 type 4.
 
@@ -244,4 +245,5 @@ code image with a depth format needs its row in the table above (`TargetsOf`, `Q
 must live until `VkPipelines_Stop`, which `VkDraw_Shutdown` calls first.
 
 **Shader conversion** stays on the loading thread: SPIR-V for all 2,644 programs of the start-up zones, common and Seatown took
-MEASURED.
+0.33 to 0.54 s in all, a program 0.12 to 0.21 ms, under Wine on two shared 2.3 GHz cores: a small part of a load, and later zones
+only convert what is new.
