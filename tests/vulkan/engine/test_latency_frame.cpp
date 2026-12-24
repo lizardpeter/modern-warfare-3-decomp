@@ -215,7 +215,7 @@ static void VKAPI_PTR DriverMark(VkDevice, VkSwapchainKHR, const VkSetLatencyMar
 	s_calls.push_back("marker " + std::to_string((int)info->marker) + " of " + std::to_string(info->presentID));
 }
 
-struct Load { double front, tail, back, gpu; };
+struct Load { double front, tail, back, gpu, present; };
 struct Result { double latency, period; };
 
 // `count` frames of the game, as Com_Frame and the render thread go through them (tests/vulkan/engine/test_pacer.cpp has the
@@ -230,6 +230,7 @@ static Result Play(int count, const Load &load)
 		R_LatencyFrameStart();
 		CHECK(r_frameSynced, "the engine's own wait in the middle of the frame is left on");
 		CHECK(!smpData && s_waitCount < 2, "the hand-over isn't free when the input is read");
+		CHECK(g_frontEndSwapFrame - g_gpuSwapFrame <= (gfxVkLatency.mode ? 2 : 1), "the GPU is %d frames behind", g_frontEndSwapFrame - g_gpuSwapFrame);
 		const int least = s_maxFps ? std::max(1000 / s_maxFps, 1) : 1;
 		CHECK((int)Sys_Milliseconds() - com_frameTime >= least, "Com_Frame has a wait left after the input");
 		com_frameTime = (int)Sys_Milliseconds();
@@ -245,7 +246,7 @@ static Result Play(int count, const Load &load)
 		s_waitCount++;
 		const double taken = std::max(s_now, renderFree), sent = std::max(taken + load.back, s_now + load.tail);
 		gpuFree = std::max(sent, gpuFree) + load.gpu;
-		renderFree = sent + 40;
+		renderFree = sent + 40 + load.present;
 		s_events.push_back({taken, TAKEN, (u64)swapFrame});
 		s_events.push_back({sent, SENT, (u64)swapFrame});
 		s_events.push_back({renderFree, PRESENTED, 0});
@@ -288,7 +289,7 @@ int main()
 	gfxVk.hasSwapChain = true;
 
 	// the built-in mode by default, and the frame rate and latency it gives against mode 0
-	const Load gpuBound = {600, 200, 700, 5000}, cpuBound = {1500, 200, 1500, 600};
+	const Load gpuBound = {600, 200, 700, 5000, 0}, cpuBound = {1500, 200, 1500, 600, 0};
 	s_maxFps = 0;
 	const Result paced = Play(400, gpuBound);
 	CHECK(gfxVkLatency.mode == GFXVK_LATENCY_BUILT_IN, "automatic, on a GPU without the vendors' modes");
@@ -316,6 +317,28 @@ int main()
 	const Result capped = Play(200, gpuBound);
 	CHECK(capped.period > 9990 && capped.period < 10010 && capped.latency < 6400, "at the frame cap: %f us at %f", capped.latency, capped.period);
 	Settle();
+
+	// presents that hold the render thread longer than the main thread takes: the hand-over isn't free for a while (B0048)
+	s_maxFps = 0;
+	for (int mode = 0; mode < 2; mode++)
+	{
+		s_mode.current.integer = mode;
+		const Result held = Play(200, {600, 200, 700, 1000, 4000});
+		CHECK(held.period < 4800 && held.latency < (mode ? 3500 : 8000), "presents that take long, mode %d: %f us at %f", mode, held.latency, held.period);
+		printf("presents that take long: mode %d %.0f us at %.0f us a frame\n", mode, held.latency, held.period);
+		Settle();
+	}
+	// the main thread, the render thread and the GPU each busy for as long: the engine's limit costs frames, the mode's doesn't
+	Result even[2];
+	for (int mode = 0; mode < 2; mode++)
+	{
+		s_mode.current.integer = mode;
+		even[mode] = Play(400, {1800, 100, 1800, 1800, 0});
+		Settle();
+	}
+	printf("all three the limit: mode 0 %.0f us at %.0f us a frame, mode 1 %.0f us at %.0f us a frame\n", even[0].latency, even[0].period, even[1].latency, even[1].period);
+	CHECK(even[1].period < even[0].period * 0.8, "the engine's limit is left on");
+	s_maxFps = 100;
 
 	// a frame is dropped by the front end: the render thread is done with it and gave the GPU nothing; the next ones go on
 	Vk_LatencyHandsOver();
@@ -345,12 +368,17 @@ int main()
 	CHECK(s_calls == expected, "the order of Reflex's frame");
 	for (size_t i = 0; s_calls != expected && i < s_calls.size(); i++)
 		printf("  %s\n", s_calls[i].c_str());
+	// one that never holds a frame back
+	s_maxFps = 0;
+	Settle();
+	Play(20, gpuBound);
+	s_maxFps = 333;
 	// a driver that caps: ours, behind it, adds nothing
 	Settle();
-	Play(20, {300, 100, 300, 300});
+	Play(20, {300, 100, 300, 300, 0});
 	double before = s_now;
 	s_driverHolds = 4000;
-	Play(50, {300, 100, 300, 300});
+	Play(50, {300, 100, 300, 300, 0});
 	CHECK((s_now - before) / 50 < 4000 + 400 + 5, "two caps fight: %f us a frame", (s_now - before) / 50);
 	s_mode.current.integer = 3;
 	s_maxFps = 0;

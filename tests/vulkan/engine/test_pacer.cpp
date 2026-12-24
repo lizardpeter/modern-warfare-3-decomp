@@ -133,6 +133,16 @@ int main()
 	for (int i = 0; i < 60; i++)
 		measure.Add(300000.0);
 	CHECK(measure.average > 290000, "long frames never counted: %f", measure.average);
+	// a frame that waited behind another on the GPU took no longer there for it
+	FramePacer queued = {};
+	for (int i = 0; i < 5; i++)
+	{
+		queued.HandedOver(500);
+		queued.Submitted(1000 + 100 * i, 300);
+	}
+	for (int i = 0; i < 5; i++)
+		queued.Finished(2000 + 1000 * i);
+	CHECK(queued.gpu.average > 999 && queued.gpu.average < 1001, "the GPU's time includes the queue: %f", queued.gpu.average);
 	const Load slow = {30000, 5000, 10000, 600000};
 	const Result engine = Run(false, 1, slow, 0.05, WAITS_FOR_THE_FRAME), paced = Run(true, 2, slow, 0.05, WAITS_FOR_THE_FRAME);
 	printf("a software driver: %.0f -> %.0f us, frame %.0f -> %.0f us\n", engine.latency, paced.latency, engine.period, paced.period);
