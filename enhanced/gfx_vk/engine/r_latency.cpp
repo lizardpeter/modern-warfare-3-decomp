@@ -250,7 +250,7 @@ void R_LatencyFrameStart()
 	const u64 frame = ++s_latency.frame;
 	const u32 mode = WantedMode();
 	const int maxFps = R_MaxFps();
-	GfxVkLatency_SetMode(mode, maxFps > 0 ? (u32)(1000000 / maxFps) : 0);
+	GfxVkLatency_SetMode(mode, maxFps > 0 ? (u32)maxFps : 0);
 	if (mode != s_latency.reported)
 	{
 		char line[64] = "low latency mode: ";
@@ -457,7 +457,7 @@ void Vk_RegisterLatencyDvars()
 	r_lowLatency = Dvar_RegisterInt("r_lowLatency", -1, -1, GFXVK_LATENCY_MODES - 1, DVAR_ARCHIVE,
 		"Keep frames from waiting in the GPU's queue: -1 the best this GPU has, 0 off, 1 built-in (any GPU), 2 NVIDIA Reflex, "
 		"3 NVIDIA Reflex + Boost, 4 AMD Anti-Lag 2");
-	r_lowLatencyLog = Dvar_RegisterBool("r_lowLatencyLog", false, 0,
+	r_lowLatencyLog = Dvar_RegisterBool("r_lowLatencyLog", false, DVAR_ARCHIVE,
 		"Write what the low latency modes measure to the debug output once a second");
 }
 

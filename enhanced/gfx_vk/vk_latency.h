@@ -48,7 +48,7 @@ struct GfxVkLatency
 	VkSemaphore sleep;               // timeline: Reflex signals it when the frame may start
 	u64 sleepValue;
 	volatile u32 mode;               // GfxVkLatencyMode, set between frames by the thread that sleeps
-	u32 intervalUs;                  // the shortest time between frames the driver is told: the frame cap's, or 0
+	u32 maxFps;                      // the frame cap the driver is told; 0: none
 	bool swapChain;                  // there is a swap chain, and it isn't being replaced
 	GfxVkMutex lock;                 // `swapChain`, and the calls that name it from another thread than the render thread
 	// the render thread's
@@ -67,8 +67,8 @@ struct GfxVkLatency
 extern GfxVkLatency gfxVkLatency;
 
 bool GfxVkLatency_Has(u32 mode);
-// The mode and the frame cap's interval in microseconds (0: none) from the next sleep on. The thread that sleeps.
-void GfxVkLatency_SetMode(u32 mode, u32 intervalUs);
+// The mode and the frame cap (frames a second, 0: none) from the next sleep on. The thread that sleeps.
+void GfxVkLatency_SetMode(u32 mode, u32 maxFps);
 // The start of frame `frame`, before it reads its input: returns when the driver thinks it should. False when the driver
 // didn't decide (another mode, no swap chain, an error).
 bool GfxVkLatency_Sleep(u64 frame);

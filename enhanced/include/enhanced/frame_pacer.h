@@ -102,6 +102,12 @@ struct FramePacer
 		presentEnd = now;
 	}
 
+	// How much earlier than on average a frame should be ready: the work's times vary independently of each other.
+	double Margin(const Measure &last) const
+	{
+		return 200.0 + 1.5 * __builtin_sqrt(front.spread * front.spread + back.spread * back.spread + last.spread * last.spread);
+	}
+
 	// When the next frame should start: now, or later when it would be kept waiting. The margins keep the GPU fed when a frame
 	// takes longer than usual to make.
 	double NextStart(double now) const
@@ -127,14 +133,14 @@ struct FramePacer
 			}
 			for (unsigned i = 0; i != coming; ++i)
 				finish = (sent > finish ? sent : finish) + gpu.average;
-			const double at = finish - front.average - back.average - 200.0 - 1.5 * (front.spread + back.spread + gpu.spread);
+			const double at = finish - front.average - back.average - Margin(gpu);
 			start = at > start ? at : start;
 		}
 		// and handed over as the render thread comes back from the last one
 		if (present.count >= 4 && (coming != 0 || presentStart > presentEnd))
 		{
 			const double free = (coming != 0 ? sent : presentStart) + present.average;
-			const double at = free - front.average - 200.0 - 1.5 * (front.spread + back.spread + present.spread);
+			const double at = free - front.average - Margin(present);
 			start = at > start ? at : start;
 		}
 		// never a wait longer than two frames, whatever the averages say

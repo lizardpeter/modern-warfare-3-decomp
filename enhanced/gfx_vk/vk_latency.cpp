@@ -32,7 +32,7 @@ static void ApplyReflexMode()
 	VkLatencySleepModeInfoNV info = {VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV};
 	info.lowLatencyMode = IsReflex(latency->mode);
 	info.lowLatencyBoost = latency->mode == GFXVK_LATENCY_REFLEX_BOOST;
-	info.minimumIntervalUs = IsReflex(latency->mode) ? latency->intervalUs : 0;
+	info.minimumIntervalUs = IsReflex(latency->mode) && latency->maxFps ? 1000000 / latency->maxFps : 0;
 	latency->SetLatencySleepModeNV(gfxVk.device, gfxVk.swap.swapchain, &info);
 }
 
@@ -45,9 +45,7 @@ static void AntiLag(AmdAntiLagMode mode, AmdAntiLagStage stage, u64 frame)
 	AmdAntiLagData data = {};
 	data.sType = (VkStructureType)AMD_STRUCTURE_ANTI_LAG_DATA;
 	data.mode = mode;
-	// whole frames a second: rounded up, so that the driver never holds a frame longer than the game's own cap does
-	data.maxFPS = mode == AMD_ANTI_LAG_ON && gfxVkLatency.intervalUs
-		? (1000000 + gfxVkLatency.intervalUs - 1) / gfxVkLatency.intervalUs : 0;
+	data.maxFPS = mode == AMD_ANTI_LAG_ON ? gfxVkLatency.maxFps : 0;
 	data.pPresentationInfo = mode == AMD_ANTI_LAG_ON ? &presentation : nullptr;
 	gfxVkLatency.AntiLagUpdateAMD(gfxVk.device, &data);
 }
@@ -151,15 +149,15 @@ bool GfxVkLatency_Has(u32 mode)
 	}
 }
 
-void GfxVkLatency_SetMode(u32 mode, u32 intervalUs)
+void GfxVkLatency_SetMode(u32 mode, u32 maxFps)
 {
 	GfxVkLatency *latency = &gfxVkLatency;
-	if (!GfxVkLatency_Has(mode) || (latency->mode == mode && latency->intervalUs == intervalUs))
+	if (!GfxVkLatency_Has(mode) || (latency->mode == mode && latency->maxFps == maxFps))
 		return;
 	const u32 before = latency->mode;
 	GfxVkPlatform_Lock(&latency->lock);
 	latency->mode = mode;
-	latency->intervalUs = intervalUs;
+	latency->maxFps = maxFps;
 	if (IsReflex(before) || IsReflex(mode))
 		ApplyReflexMode();
 	GfxVkPlatform_Unlock(&latency->lock);
