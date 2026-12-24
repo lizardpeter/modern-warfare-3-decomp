@@ -721,9 +721,15 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 		return 0;
 	if (set->remappedTechniqueSet)  // what the detail settings make of it: the one draws use
 		set = set->remappedTechniqueSet;
+	// A software driver draws with the processor the pipelines are made with, and keeps about a megabyte for each: there
+	// the rare ones are left for the draws that turn out to need them.
+	const bool software = gfxVk.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU;
 	u32 ways = 0;
 	for (u32 type = 0; type < TECHNIQUE_COUNT; type++)
 	{
+		const u32 urgency = UrgencyOf(type);
+		if (software && urgency == URGENCY_RARE)
+			continue;
 		const MaterialTechnique *technique = set->techniques[type];
 		if (!technique || material->stateBitsEntry[type] == 0xFF || type == TECHNIQUE_BUILD_SHADOWMAP_COLOR
 			|| (type >= TECHNIQUE_FAKELIGHT_NORMAL && type != TECHNIQUE_THERMAL))
@@ -745,8 +751,7 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 					? VkLayoutOf(pass->vertexDecl->routing.decl[vertexType]) : nullptr;
 				for (u32 target = 0; layout && target < TARGET_COUNT; target++)
 					if (targets >> target & 1)
-						ways += QueuePass(pass, stateBits, &gfxRenderTargets[target], layout,
-							UrgencyOf(type));
+						ways += QueuePass(pass, stateBits, &gfxRenderTargets[target], layout, urgency);
 			}
 		}
 	}

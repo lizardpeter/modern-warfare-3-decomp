@@ -201,7 +201,8 @@ Seatown made before are 190 this way, and the bias settings and the shadow maps'
 
    The code images 6 and 7 (the sun's and the spot lights' shadow maps) are depth textures, the others aren't. Not made: the
    developers' views (45-50, 52, 53) and 3, coloured shadow maps.
-3. *The rare part of the same*, last: directional fog, omnidirectional and dynamic lights, thermal sights.
+3. *The rare part of the same*, last: directional fog, omnidirectional and dynamic lights, thermal sights. Not on a software
+   driver (Mesa's keeps about a megabyte for each pipeline).
 
 No list comes with the build: the materials cover what one would hold. Of the 190 pipelines of the first Seatown match
 measured, 189 follow from the zones' own data by the rules as first written, and the other one gave the float Z rule for

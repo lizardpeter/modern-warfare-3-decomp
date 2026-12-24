@@ -836,6 +836,10 @@ static void TestMaterials(u32 samples)
 			s_materials.push_back(material);
 		}
 	VkPipelines_ZoneLoaded();
+	const u32 fewer = GfxVkPipelines_Count();  // this driver is a software one: without the rare ones
+	gfxVk.properties.deviceType = VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+	VkPipelines_ZoneLoaded();
+	CHECK(fewer && fewer < GfxVkPipelines_Count(), "%u for a software driver, %u for a graphics card", fewer, GfxVkPipelines_Count());
 	CHECK(WaitUntilMade(), "they are never made");
 	const u32 made = s_created;
 	CHECK(made && made == GfxVkPipelines_Count(), "%u made of %u", made, GfxVkPipelines_Count());
