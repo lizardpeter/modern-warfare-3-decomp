@@ -44,7 +44,7 @@
 	X(CmdBindPipeline) X(CmdBindDescriptorSets) X(CmdBindVertexBuffers2) X(CmdBindIndexBuffer) \
 	X(CmdSetViewport) X(CmdSetScissor) X(CmdSetStencilReference) X(CmdSetPrimitiveTopology) \
 	X(CmdDraw) X(CmdDrawIndexed) X(CmdDrawIndirect) X(CmdDrawIndexedIndirect) \
-	X(CmdDispatch) X(CmdDispatchIndirect) \
+	X(CmdDispatch) X(CmdDispatchIndirect) X(CmdPushConstants) \
 	X(CmdCopyBuffer) X(CmdCopyImage) X(CmdCopyBufferToImage) X(CmdCopyImageToBuffer) X(CmdBlitImage) \
 	X(CmdResolveImage) X(CmdClearColorImage) X(CmdClearDepthStencilImage) X(CmdClearAttachments) \
 	X(CmdFillBuffer) \

@@ -4,6 +4,7 @@
 
 #include "engine.h"
 #include "gfx_copy.h"
+#include "vk_latch.h"
 #include "vk_platform.h"
 
 static GfxDevice s_device;
@@ -137,9 +138,11 @@ void VkFrame_Flush()
 	if (!s_commands)
 		return;
 	s_device.EndPass();
+	VkLatch_Submitting(false);
 	s_commands = GfxVk_Flush();
 	if (!s_commands)
 		Lost();
+	VkLatch_Flushed(s_commands);
 	s_device.Continue(s_commands);
 }
 
@@ -154,6 +157,7 @@ void VkFrame_Submit()
 		return;
 	s_device.End();
 	s_commands = VK_NULL_HANDLE;
+	VkLatch_Submitting(true);
 	if (!GfxVk_EndFrame())
 		Lost();
 }
@@ -236,6 +240,7 @@ bool VkRenderer_Start(const VkRendererParms *parms, const char **error)
 		return false;
 	}
 	s_renderer.parms = *parms;
+	VkLatch_Start();
 	return true;
 }
 
@@ -273,9 +278,11 @@ void VkRenderer_Stop()
 			// not VkFrame_Submit: a GPU that is lost here is no reason to stop stopping
 			s_device.End();
 			s_commands = VK_NULL_HANDLE;
+			VkLatch_Submitting(true);
 			GfxVk_EndFrame();
 		}
 		GfxVk_WaitIdle();
+		VkLatch_Stop();
 		GfxVkImage_Destroy(&s_renderer.backBuffer.image);
 		GfxVkImage_Destroy(&s_renderer.rampImage);
 		GfxVkCopy_Shutdown();

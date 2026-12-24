@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_latch.h"
 #include "vk_platform.h"
 #include "window.h"
 #include "gfx_d3d/r_buffers.h"
@@ -211,6 +212,7 @@ extern "C" void Vk_R_BeginRegistration(vidConfig_t *vidConfigOut)
 {
 	Swap_Init();
 	R_RegisterDvars();
+	VkLatch_RegisterDvars();
 	R_RegisterCmds();
 
 	memset(data_144431D80, 0, sizeof(data_144431D80));

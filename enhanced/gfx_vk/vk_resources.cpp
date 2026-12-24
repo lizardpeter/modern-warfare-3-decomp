@@ -53,7 +53,7 @@ bool GfxVkBuffer_Create(GfxVkBuffer *buffer, VkDeviceSize size, VkBufferUsageFla
 
 bool GfxVkBuffer_CreateReadBack(GfxVkBuffer *buffer, VkDeviceSize size)
 {
-	return CreateBuffer(buffer, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, HOST_MEMORY | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
+	return CreateBuffer(buffer, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, HOST_MEMORY | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
 }
 
 static VkImageAspectFlags AspectOf(VkFormat format)

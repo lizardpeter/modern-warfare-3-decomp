@@ -235,6 +235,8 @@ inline bool VkResources_Waiting() { return __atomic_load_n(&vkResourcesWaiting, 
 
 // Direct3D 9's float registers of each stage, as SetVertexShaderConstantF and SetPixelShaderConstantF leave them.
 void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count);
+// The same for a matrix the late latch may turn (vk_latch.h): `kind` is VkLatch_MatrixKind's, 0 for one it doesn't.
+void VkConstants_SetMatrix(u32 firstRegister, const float *values, u32 count, u32 kind);
 // D3DRS_DEPTHBIAS and D3DRS_SLOPESCALEDEPTHBIAS.
 void VkState_SetDepthBias(float bias, float slopeScaledBias);
 // Samplers by Direct3D's numbers: 0-15 the pixel shader's, 0x101-0x104 the vertex shader's (D3DVERTEXTEXTURESAMPLER0 on).

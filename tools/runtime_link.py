@@ -53,6 +53,9 @@ CALL_HOOKS = [
     # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
     CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
              "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
+    # P0043: R_RenderScene's call to R_GenerateSortedDrawSurfs, with a view to cull with that is wide enough to turn later
+    CallHook(0x1F9460, 0x1F86E0, "?R_GenerateSortedDrawSurfs@@YAXHHPEAXPEBUGfxViewParms@@1@Z",
+             "Enhanced_GenerateSortedDrawSurfs", "enhanced/client_mp/cl_latch.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 
