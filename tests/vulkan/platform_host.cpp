@@ -40,8 +40,12 @@ unsigned int GfxVkPlatform_ThreadId()
 	return (unsigned int)gettid();
 }
 
+unsigned int hostAllocDelay;  // microseconds every allocation takes on top: threads then meet where they allocate
+
 void *GfxVkPlatform_Alloc(unsigned long long size)
 {
+	if (hostAllocDelay)
+		usleep(hostAllocDelay);
 	return calloc(1, size);
 }
 

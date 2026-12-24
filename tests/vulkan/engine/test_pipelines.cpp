@@ -68,7 +68,7 @@ extern "C" void Vk_R_InitCmdBufState(GfxCmdBufState *state);
 extern "C" void Vk_R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0);
 extern "C" void Vk_R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1);
 extern const char *hostFolder;
-extern unsigned int hostHurries;
+extern unsigned int hostHurries, hostAllocDelay;
 
 // ---- the driver --------------------------------------------------------------------------------------------------------
 static PFN_vkCreateGraphicsPipelines s_create;
@@ -338,10 +338,18 @@ static void TestRuns()
 	ExpectDraws(WAYS, 0, 0, "the first run");
 	DrawEveryWay();
 	ExpectDraws(WAYS, 0, 0, "drawn again");
-	CHECK(gfxVkPipelineStats.drawn == WAYS && s_created == WAYS, "drawn %u, made %u", gfxVkPipelineStats.drawn, s_created.load());
+	// a depth texture another shader left on a sampler these don't read makes no other pipeline
+	const std::string other = "ps_3_0\ndcl_texcoord0 v0\ndcl_2d s3\ntexld oC0, v0, s3\n";
+	const MaterialPixelShader reads = {"reads s3", (IDirect3DPixelShader9 *)Load(GFXVK_PS, other), {}};
+	VkState_SetTexture(3, (IDirect3DBaseTexture9 *)&s_depth[2]);
+	DrawWith(&s_programs.vs, &reads, s_programs.layouts[0], 1, PLAIN, NO_DEPTH);
+	DrawPlain(0);
+	VkState_SetTexture(3, nullptr);
+	ExpectDraws(WAYS + 1, 0, 0, "after a shader with a depth texture");
+	CHECK(gfxVkPipelineStats.drawn == WAYS + 1 && s_created == WAYS + 1, "drawn %u, made %u", gfxVkPipelineStats.drawn, s_created.load());
 	Stop();
 	std::vector<u8> list = ReadAll("pipelines.bin");
-	CHECK(list.size() == HEADER + WAYS * ENTRY, "the list has %zu bytes", list.size());
+	CHECK(list.size() == HEADER + (WAYS + 1) * ENTRY, "the list has %zu bytes", list.size());
 
 	// The second run: made as the programs load, whatever their order, and before any draw.
 	if (!Start())
@@ -356,7 +364,7 @@ static void TestRuns()
 	DrawEveryWay();
 	ExpectDraws(0, 0, 0, "the second run");
 	Stop();
-	CHECK(ReadAll("pipelines.bin").size() == HEADER + WAYS * ENTRY, "the list grew");
+	CHECK(ReadAll("pipelines.bin").size() == list.size(), "the list grew");
 
 	// Another number of samples: what was drawn with the last isn't made for it.
 	if (!Start(4))
@@ -631,6 +639,20 @@ static void TestQueue()
 	CHECK(asked && !GfxVkPipelines_Pending(GFXVK_URGENCIES), "%u left though there was time", GfxVkPipelines_Pending(GFXVK_URGENCIES));
 	s_wait.current.integer = 0;
 	CHECK(!VkPipelines_HoldLoading(), "held with the setting at 0");
+	// Asked for again as more urgent, one moves forward: of six the last is made first, or after the one begun already.
+	static VkPipelineRecord record;
+	GfxVkPipelines_Visit([](const GfxVkPipeline *pipeline, void *) { VkPipelineRecord_From(pipeline, &record); }, nullptr);
+	GfxVkPipelineKey key;
+	GfxVkPipelineParts parts;
+	for (u32 i = 0; i < 7; i++)
+	{
+		record.blend.colorWriteMask = i < 6 ? i + 1 : 6;
+		CHECK(VkPipelineRecord_Resolve(&record, &key, &parts) && GfxVkPipeline_Queue(&key, &parts, i < 6 ? 2 : 0), "%u", i);
+	}
+	while (GfxVkPipelines_Pending(GFXVK_URGENCIES) > 4)
+		usleep(1000);
+	const u32 late = gfxVkPipelineStats.taken + gfxVkPipelineStats.waited;
+	CHECK(GfxVkPipeline_Get(&key, &parts) && gfxVkPipelineStats.taken + gfxVkPipelineStats.waited == late, "asked for first, made last");
 	Stop();
 	s_slow = 0;
 
@@ -672,6 +694,8 @@ static void TestThreads()
 	const u32 known = s_created + GfxVkPipelines_Pending(GFXVK_URGENCIES);
 	(void)known;
 	static std::vector<VkPipelineRecord> records;
+	static pthread_barrier_t together;
+	pthread_barrier_init(&together, nullptr, THREADS);
 	records.clear();
 	CHECK(WaitUntilMade(), "they are never made");
 	GfxVkPipelines_Visit([](const GfxVkPipeline *pipeline, void *) {
@@ -684,15 +708,17 @@ static void TestThreads()
 			}
 	}, nullptr);
 	const u32 before = s_created;
+	hostAllocDelay = 300;
 	pthread_t threads[THREADS];
 	for (size_t t = 0; t < THREADS; t++)
 		pthread_create(&threads[t], nullptr, [](void *which) -> void * {
 			for (size_t i = 0; i < records.size(); i++)
 			{
-				const VkPipelineRecord *record = &records[(i * 7 + (size_t)which * 31) % records.size()];
 				GfxVkPipelineKey key;
 				GfxVkPipelineParts parts;
-				if (!VkPipelineRecord_Resolve(record, &key, &parts) || !GfxVkPipeline_Queue(&key, &parts, (u32)(size_t)which))
+				const bool known = VkPipelineRecord_Resolve(&records[i], &key, &parts);
+				pthread_barrier_wait(&together);  // so that they ask for the same one at the same time
+				if (!known || !GfxVkPipeline_Queue(&key, &parts, (u32)(size_t)which))
 					__atomic_add_fetch(&s_failures, 1, __ATOMIC_RELAXED);
 			}
 			return nullptr;
@@ -707,6 +733,7 @@ static void TestThreads()
 	}
 	for (pthread_t thread : threads)
 		pthread_join(thread, nullptr);
+	hostAllocDelay = 0;
 	CHECK(WaitUntilMade(), "they are never made");
 	const u32 count = GfxVkPipelines_Count();
 	static std::vector<GfxVkPipelineKey> keys;
