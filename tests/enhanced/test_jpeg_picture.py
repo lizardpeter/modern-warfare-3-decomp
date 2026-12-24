@@ -16,7 +16,6 @@ import struct
 import sys
 
 import numpy as np
-from unicorn import UcError
 from unicorn import x86_const as X
 
 from harness import symbols
@@ -24,6 +23,7 @@ from persistent import ARGS, Machine
 
 sys.path.insert(0, str(symbols.ROOT / "tests" / "library"))
 import pictures  # noqa: E402
+from replay import Fault  # noqa: E402
 
 BUILDS = ["iw5mp_ship"]
 PATCH = "P0044"
@@ -243,7 +243,7 @@ def check_table_with_too_many_codes(ctx):
     for call in ("measure", "picture"):
         try:
             getattr(Reader(ctx, False), call)(hostile)
-        except UcError:
+        except Fault:
             pass
         else:
             raise AssertionError("the original read it after all")
@@ -251,7 +251,7 @@ def check_table_with_too_many_codes(ctx):
     old = Reader(ctx, False)
     try:
         old.picture(hostile)
-    except UcError:
+    except Fault:
         # the ret at the end of stbi_jpeg_load_from_memory_swizzle, with bytes of the file where the way back was
         assert old.mu.reg_read(X.UC_X86_REG_RIP) in (0x4141414141414141, 0x14021BEFC), hex(old.mu.reg_read(X.UC_X86_REG_RIP))
         assert old.r64(old.mu.reg_read(RSP) - (8 if old.mu.reg_read(X.UC_X86_REG_RIP) != 0x14021BEFC else 0)) == 0x4141414141414141
@@ -264,7 +264,7 @@ def check_outside_the_texture(ctx):
     whole = new.picture(data)[:40, :150]
     try:
         Reader(ctx, False).picture(data, -42)
-    except UcError:
+    except Fault:
         pass
     else:
         raise AssertionError("the original wrote inside the texture after all")
@@ -339,7 +339,7 @@ def check_in_the_game(ctx):
             wide = w * m.height > h * m.width
             try:
                 m.call(viewer, 0)
-            except UcError:
+            except Fault:
                 assert wide and not enhanced, (w, h)
                 break
             assert m.r32(0x14884E090) == 3 and not (wide and not enhanced), (w, h)

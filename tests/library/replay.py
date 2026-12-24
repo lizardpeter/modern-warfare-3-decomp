@@ -57,6 +57,10 @@ def f32(v):
         return math.copysign(math.inf, v)
 
 
+class Fault(RuntimeError):
+    """A call that read, wrote or jumped where there is nothing."""
+
+
 class Replay:
     def __init__(self, exe, library, functions, shared=(), sort=b"\xc3"):
         """library: build.build()'s result. functions: {address in the exe: (source file name, function)}.
@@ -272,7 +276,7 @@ class Replay:
             try:
                 mu.emu_start(pc, RETURN, timeout=seconds * 1_000_000)
             except UcError as e:
-                raise RuntimeError(f"{va:X} {self.names.get(va)}: {e} at {mu.reg_read(RIP):X}") from e
+                raise Fault(f"{va:X} {self.names.get(va)}: {e} at {mu.reg_read(RIP):X}") from e
             if self.hit is None:
                 if mu.reg_read(RIP) != RETURN:
                     raise RuntimeError(f"{va:X} {self.names.get(va)} did not return in {seconds} s")
