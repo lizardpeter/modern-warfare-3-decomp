@@ -51,6 +51,12 @@ LIBRARIES = [
          url="https://github.com/jasonsandlin/rapidjson", commit="bc90fbc12e6ec4054571c9e5e2fd1c38588ffd49",
          files=["license.txt", "readme.md", "include"], compiled=False,
          note="header only; xbox-live-api's submodule at that revision"),
+    dict(name="stb_image", version="1.29", dir="stb_image-1.29", license="public domain",
+         url="https://github.com/zaphire/Monocle-Engine", commit="a4558b5436681ab0ec95aec388cbb791b26f0b81",
+         files=["Libraries/stb/stb_image.c"], units=["Libraries/stb/stb_image.c"], includes=["config/stb_image"],
+         flags=["-include", "game.h"],
+         note="its author published 1.29 (2010-08-16) on his site only, and nothings/stb starts at a later one: this is the copy in "
+              "another project, the same file as in others. The game's additions aren't in it (config/stb_image/)"),
 ]
 
 
@@ -82,4 +88,16 @@ ENHANCED = [
                 ":!bn_mp_fread.c", ":!bn_mp_fwrite.c"],
          units=["bn_*.c", "../config/libtom/random.c"], includes=["config/libtom", "libtommath-1.3.0"],
          flags=["-include", "options.h"], note="libtomcrypt's numbers"),
+    dict(name="libjpeg-turbo (enhanced)", version="3.2.2", dir="libjpeg-turbo-3.2.2", license="IJG, BSD-3-Clause",
+         url="https://github.com/libjpeg-turbo/libjpeg-turbo", commit="1c00544ba99ec151c3f4aa3c93c099f9079950cc",
+         files=["ChangeLog.md", "LICENSE.md", "README.ijg", "README.md", "src/jcomapi.c", "src/jd*.c", "src/jerror.c",
+                "src/jidct*.c", "src/jmemmgr.c", "src/jmemnobs.c", "src/jquant*.c", "src/jstdhuff.c", "src/jutils.c", "src/j*.h",
+                "src/wrapper/jd*.c", "src/wrapper/jidct*.c", "src/wrapper/jquant*.c", "src/wrapper/jutils*.c",
+                "simd/jsimd.h", "simd/jsimddct.h", ":!src/jdarith.c", ":!src/jdatadst*.c",
+                ":!src/jdatasrc-tj.c", ":!src/jdicc.c", ":!src/jdtrans.c"],
+         units=[*(f"src/{n}.c" for n in ("jcomapi", "jdapimin", "jdatasrc", "jdhuff", "jdinput", "jdlhuff", "jdmarker", "jdmaster",
+                                         "jdphuff", "jerror", "jmemmgr", "jmemnobs")),
+                "src/wrapper/j*.c", "../config/libjpeg-turbo-3.2.2/iw5_jpeg.c"],
+         includes=["config/libjpeg-turbo-3.2.2", "config/libjpeg-turbo-3.2.2/include", "libjpeg-turbo-3.2.2/src"],
+         flags=["-include", "options.h"], note="reads downloaded pictures instead of stb_image (enhanced/mjpeg/stb_image.cpp)"),
 ]

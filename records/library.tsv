@@ -101,6 +101,27 @@ iw5mp_ship	1401139E0	zlib	inftrees.c	inflate_trees_fixed	callee	tools/external/i
 iw5mp_ship	140113A10	zlib	infutil.c	inflate_flush	callee	tools/external/identify.py: its calls and neighbours, similarity 0.84	0.92
 iw5mp_ship	140113BA0	zlib	zutil.c	zcalloc	semantic	read against upstream: inflateInit2_ and deflateInit2_ install them as zalloc and zfree	0.9
 iw5mp_ship	140113BE0	zlib	zutil.c	zcfree	semantic	read against upstream: inflateInit2_ and deflateInit2_ install them as zalloc and zfree	0.9
+iw5mp_ship	140218160	stb_image	Libraries/stb/stb_image.c	build_huffman	string	stb_image's 'bad code lengths' are used here	0.95
+iw5mp_ship	140218310	stb_image	Libraries/stb/stb_image.c	cleanup_jpeg	semantic	calls, called by and order in the file as stb_image 1.29's cleanup_jpeg; a differential replay passes	0.97
+iw5mp_ship	1402183A0	stb_image	Libraries/stb/stb_image.c	decode_block	string	stb_image's 'bad huffman code' are used here	0.95
+iw5mp_ship	140218730	stb_image	Libraries/stb/stb_image.c	decode_jpeg_header	string	stb_image's 'no SOI', 'no SOF' are used here	0.95
+iw5mp_ship	140218980	stb_image	Libraries/stb/stb_image.c	decode_jpeg_image	semantic	calls, called by and order in the file as stb_image 1.29's decode_jpeg_image; a differential replay passes	0.97
+iw5mp_ship	1402192D0	stb_image	Libraries/stb/stb_image.c	get16	semantic	calls, called by and order in the file as stb_image 1.29's get16; a differential replay passes	0.97
+iw5mp_ship	140219370	stb_image	Libraries/stb/stb_image.c	get_marker	semantic	calls, called by and order in the file as stb_image 1.29's get_marker; a differential replay passes	0.97
+iw5mp_ship	140219420	stb_image	Libraries/stb/stb_image.c	grow_buffer_unsafe	semantic	calls, called by and order in the file as stb_image 1.29's grow_buffer_unsafe; a differential replay passes	0.97
+iw5mp_ship	140219500	stb_image	Libraries/stb/stb_image.c	idct_block	semantic	calls, called by and order in the file as stb_image 1.29's idct_block; a differential replay passes	0.97
+iw5mp_ship	140219FE0	stb_image	Libraries/stb/stb_image.c	parse_entropy_coded_data	semantic	calls, called by and order in the file as stb_image 1.29's parse_entropy_coded_data; a differential replay passes	0.97
+iw5mp_ship	14021A430	stb_image	Libraries/stb/stb_image.c	process_frame_header	string	stb_image's 'no header height', '0 width' are used here	0.95
+iw5mp_ship	14021A970	stb_image	Libraries/stb/stb_image.c	process_marker	string	stb_image's 'expected marker' are used here	0.95
+iw5mp_ship	14021AD70	stb_image	Libraries/stb/stb_image.c	process_scan_header	string	stb_image's 'bad SOS len', 'bad SOS' are used here	0.95
+iw5mp_ship	14021B040	stb_image	Libraries/stb/stb_image.c	refill_buffer	semantic	calls, called by and order in the file as stb_image 1.29's refill_buffer; a differential replay passes	0.97
+iw5mp_ship	14021B0C0	stb_image	Libraries/stb/stb_image.c	resample_row_1	semantic	returns its second argument; load_jpeg_image_swizzle picks it for planes at full size	0.97
+iw5mp_ship	14021B0D0	stb_image	Libraries/stb/stb_image.c	resample_row_generic	semantic	repeats every sample hs times; load_jpeg_image_swizzle picks it when no other fits	0.98
+iw5mp_ship	14021B110	stb_image	Libraries/stb/stb_image.c	resample_row_h_2	semantic	picked for planes of half the width; (3 * near + next + 2) / 4	0.98
+iw5mp_ship	14021B200	stb_image	Libraries/stb/stb_image.c	resample_row_hv_2	semantic	picked for planes of half the width and height; (3 * a + b + 8) / 16	0.98
+iw5mp_ship	14021B2C0	stb_image	Libraries/stb/stb_image.c	resample_row_v_2	semantic	picked for planes of half the height; (3 * near + far + 2) / 4	0.98
+iw5mp_ship	14021B4F0	stb_image	Libraries/stb/stb_image.c	skip	semantic	calls, called by and order in the file as stb_image 1.29's skip; a differential replay passes	0.97
+iw5mp_ship	14021B560	stb_image	Libraries/stb/stb_image.c	stbi_jpeg_info_from_memory	semantic	(buffer, length, x, y, comp): decode_jpeg_header with scan 2, all inlined, on a jpeg on the stack, then the three sizes, as reference 827F0460	0.98
 iw5mp_ship	1403598C0	zlib	crc32.c	crc32	callee	tools/external/identify.py: its calls and neighbours, similarity 0.54	0.86
 iw5mp_ship	1403599E0	zlib	deflate.c	deflate_stored	content	tools/external/identify.py: its constants and structure offsets, similarity 0.76	0.9
 iw5mp_ship	140359C90	zlib	deflate.c	deflate_fast	callee	tools/external/identify.py: its calls and neighbours, similarity 0.8	0.91

@@ -15,7 +15,7 @@ CC = "x86_64-w64-mingw32-gcc"
 # every function stays a function of its own, with the calling convention and the arithmetic the source says
 CFLAGS = ["-O1", "-w", "-std=gnu99", "-fgnu89-inline", "-fno-inline", "-ffunction-sections", "-ffp-contract=off", "-fno-builtin",
           "-fno-ipa-icf", "-fno-ipa-sra", "-fno-ipa-cp", "-fno-ipa-ra", "-mno-red-zone", "-fno-ident"]
-BASES = {"zlib": 0x200000000, "libtomcrypt": 0x220000000}
+BASES = {"zlib": 0x200000000, "libtomcrypt": 0x220000000, "stb_image": 0x240000000}
 # What the exes don't link but a whole-library DLL refers to
 EXTRA = {"libtomcrypt": [("src/ciphers/aes/aes.c", ["-DENCRYPT_ONLY"], ()), ("src/prngs/rng_get_bytes.c", [], ("-U__x86_64__",))]}
 

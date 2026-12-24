@@ -16,10 +16,17 @@ also identified by name (`records/library.tsv`) and, where a test reaches it, ru
 
 Only multiplayer has Speex. Also there, but not in `external/`:
 
-- **libjpeg 6b:** only its version string and message table are left; no function refers to them, so nothing is linked that could
-  be replaced or named. The JPEG reader that is used is stb_image's.
-- **stb_image:** an early 1.x, as `mjpeg/stb_image.c`, changed to give brightness and color planes. Its functions are in
-  `records/names.tsv`; no published revision that old is known.
+- **libjpeg 6b:** only its version string (`6b  27-Mar-1998`) and its message table (a 79-pointer table into the messages, with
+  no code referring to it) are left, so nothing is linked that could be replaced or named. The JPEG reader that is used is
+  stb_image's; the JPEG *writer* is the game's own `jpeg_encode` class (below).
+- **stb_image:** version 1.29 (2010-08-16), as `mjpeg/stb_image.c`, changed so the picture comes out as brightness and color
+  planes through a caller's texel callbacks (`stbi_jpeg_load_from_memory_swizzle`) and allocates from the caller's pool
+  (`stbi_set_memglob`, `stb_malloc`). 1.29 isn't in nothings/stb (which starts at a later one); the match is by its own version
+  string, and by its functions' line gaps in the Xbox 360 PDB matching a copy published in other projects. Its functions are in
+  `records/library.tsv` and 21 of them run against that source (`tests/library/test_stb_image.py`).
+- **The Motion-JPEG encoder** (`mjpeg/jpeg.cpp`, `jpeg_encode`): the game's own class, not a library. It writes the JPEG
+  screenshots and the frames of the in-game video recorder. It is kept (not a library to replace); the enhanced reader reads
+  back what it writes as a test.
 - **ODE:** `physics/ode/src/`, the physics engine's solver, a changed copy of a version not identified yet.
 
 The Xbox 360 reference also links libvpx, miniupnpc and libnatpmp. The Store exes show no trace of them: UPnP is
@@ -65,6 +72,7 @@ that passes on every state it was seen in is `matches` in `records/functions.tsv
 |---|---|---|
 | zlib | 52 of 65 | 48 of 57 |
 | libtomcrypt and libtommath | 253 of 255 | 244 of 246 |
+| stb_image (JPEG) | 21 of 21 | not linked |
 
 Not `matches`, on purpose:
 
@@ -85,6 +93,7 @@ current release (`ENHANCED` in `tools/external/libraries.py`), compiled into the
 | [zlib](../external/zlib-1.4) | 1.1.4 | 1.4 | P0041 |
 | [libtomcrypt](../external/libtomcrypt-1.18.2) (key exchange only) | 1.17 | 1.18.2 | P0042 |
 | [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042 |
+| [libjpeg-turbo](../external/libjpeg-turbo-3.2.2), instead of stb_image's JPEG reader | 1.29 | 3.2.2 | P0044 |
 
 **zlib (P0041).** Seven functions are all the game calls, and nothing outside them looks into a stream's state, so
 `enhanced/zlib/zlib_current.cpp` replaces them together. `inflateInit_` is a jump to `inflateInit2_` too short to patch, and
@@ -98,8 +107,21 @@ signature check of fast files.
 Not replaced yet:
 
 - **Speex:** next, by Opus, as in Black Ops 2 (its P0102): voice capture and playback assume Speex's frames and rate.
-- **stb_image's JPEG reader** (libjpeg-turbo in Black Ops 2) and **unzip.c**.
+- **unzip.c.**
 - **libHttpClient, xbox-live-api, rapidjson** serve Xbox Live and need parts of Microsoft's kit that aren't public.
+
+**libjpeg-turbo (P0044).** The JPEG pictures the menus download — other players' screenshots and their thumbnails, and the
+message of the day — went through stb_image 1.29, which reads them into brightness and color planes for the menu texture. The
+game calls it at two points, `stbi_jpeg_info_from_memory` (14021B560) and the game's own `stbi_jpeg_load_from_memory_swizzle`
+(14021BE60); nothing else in the exe reads a JPEG. `enhanced/mjpeg/stb_image.cpp` replaces both at that boundary, keeping the
+picture's size, the texel callbacks and the memory the caller gives, and reads with libjpeg-turbo 3.2.2 instead (plain C, no
+SIMD: the pictures are small). `external/config/libjpeg-turbo-3.2.2/` has the options and `iw5_jpeg.c`, which drives the library
+and makes every error — a truncated, oversized or hostile picture included — end in `setjmp`'s second return with the pool
+freed and nothing shown. stb_image 1.29 trusts the file: a Huffman table with more than 256 codes overruns the stack and return
+address (B0047), a picture wider than the texture is written outside it (B0048), and a file cut off after a marker loops for
+ever (B0049); all three are fixed, and progressive and gray JPEGs, which 1.29 refuses, are read. The Motion-JPEG screenshot and
+video *writer* stays the game's own `jpeg_encode` class, not a library; it is left alone, and the new reader reads back what it
+writes as a test. The faithful build keeps stb_image.
 
 A library function is called `lib_<library>_<name>` in the build (`tools/symbols.py`), `_2` for the second copy, so that names
 like `add` can't be taken for the game's.
