@@ -6,7 +6,7 @@ also identified by name (`records/library.tsv`) and, where a test reaches it, ru
 
 | Library | Version | Licence | How the version is known |
 |---|---|---|---|
-| [zlib](../external/zlib-1.1.4) | 1.1.4, with minizip's `unzip.c` 0.15 | Zlib | Its copyright strings; every function tested behaves as this source built with `FASTEST` |
+| [zlib](../external/zlib-1.1.4) | 1.1.4, with minizip's `unzip.c` 0.15, changed by the game | Zlib | Its copyright strings; every function tested behaves as this source built with `FASTEST` |
 | [libtomcrypt](../external/libtomcrypt-1.17) | 1.17 | public domain | The Xbox 360 PDB's library path (`libs/libtomcrypt-1.17`); every function tested behaves as this source |
 | [libtommath](../external/libtommath-0.41) | 0.41 | public domain | The same (`libs/libtommath-0.41`) |
 | [speex](../external/speex-1.1.9) | 1.1.9, changed by the game | BSD-3-Clause | Best fit of 1.1.7 to 1.1.9 when run side by side; see below |
@@ -34,6 +34,11 @@ Found by running them beside the source until every difference had an explanatio
   caller's buffer when `opaque` points at one (`Zip_InitThreadMemory`), without checking that it fits (B0041). There are two
   inflates: `db_zlib/` (`140111640` on), for fast files, and `zlib/` (`14035B090` on), for zips and the network. The linker merged
   what was the same in both.
+- **minizip's `unzip.c`:** fields are read whole through the game's file functions (`14026F010` open, `14026F040` read, `14026F060` seek),
+  without looking whether the read came up short, and 16-bit ones as signed (B0051, B0052). Reading into a null buffer moves ahead. Three
+  functions are added that Quake 3's copy also has: `unzReOpen`, `unzGetCurrentFileInfoPosition` and `unzSetCurrentFileInfoPosition`.
+  Multiplayer's `unzOpenCurrentFile` has a second argument: whether the CRC is checked (textures of some kinds). Single player has no CRC
+  check, and its reading state no fields for one.
 - **libtomcrypt:** no argument checks (`ARGTYPE` 3); ciphers Rijndael and DES only, hashes SHA-1, SHA-256, MD5 and Tiger only (that
   sizes `hash_state` and `symmetric_key`, and so every structure around them). Fortuna is in multiplayer only.
 - **libtommath:** 28-bit digits, `MP_PREC` 64 (upstream's is 32).
@@ -63,12 +68,14 @@ that passes on every state it was seen in is `matches` in `records/functions.tsv
 
 | | Multiplayer | Single player |
 |---|---|---|
-| zlib | 52 of 65 | 48 of 57 |
+| zlib, with `unzip.c` | 64 of 67 | 57 of 63 |
 | libtomcrypt and libtommath | 253 of 255 | 244 of 246 |
 
 Not `matches`, on purpose:
 
-- **unzip.c** (13 and 9 functions) reads through the game's file system; no test drives it yet.
+- **`unzReOpen`, `unzGetCurrentFileInfoPosition`, `unzSetCurrentFileInfoPosition`** aren't in the source; and single player's
+  `unzOpenCurrentFile`, `unzReadCurrentFile` and `unzCloseCurrentFile` have another reading state than it. `tests/library/zips.py` checks
+  what they do on whole archives, one of the game's own among them, against Python's `zipfile`.
 - **`exptmod`** (`ltm_desc.c`): 1 of 5 states leaves another value in digits past the number's end. Libtommath 0.41 copies one digit
   too many out of an array it never set there (`bn_fast_s_mp_mul_digs.c`), so the source doesn't say what it should be.
 - **`yarrow_done`** is never called.
@@ -83,12 +90,34 @@ current release (`ENHANCED` in `tools/external/libraries.py`), compiled into the
 | Library | Original | Enhanced | Patch |
 |---|---|---|---|
 | [zlib](../external/zlib-1.4) | 1.1.4 | 1.4 | P0041 |
+| [minizip's zip reader](../external/minizip-1.4) | 0.15 | the one with zlib 1.4 | P0045 |
 | [libtomcrypt](../external/libtomcrypt-1.18.2) (key exchange only) | 1.17 | 1.18.2 | P0042 |
 | [libtommath](../external/libtommath-1.3.0), under it | 0.41 | 1.3.0 | P0042 |
 
 **zlib (P0041).** Seven functions are all the game calls, and nothing outside them looks into a stream's state, so
 `enhanced/zlib/zlib_current.cpp` replaces them together. `inflateInit_` is a jump to `inflateInit2_` too short to patch, and
 stays the exe's.
+
+**minizip (P0045).** `enhanced/zlib/unzip_current.cpp` replaces the thirteen functions the file system calls, together. In Black Ops 2
+the file system's own use of a handle was judged to rule this out. Here every place outside `unzip.c` that touches a handle (all users of the
+file table `14891DE80` and of an archive's handle, at `0x300`, were read) is one of these:
+
+| Where | What it does |
+|---|---|
+| FS_FOpenFileRead (`1403031B0`) | keeps the pointers at `0x00` (file) and `0x80` (reading state), moves to the entry, copies `0x88` bytes of the handle onto the same handle, puts the pointers back; returns the entry's size at `0x48` |
+| FS_Seek (`1403059B0`), FS_FileLength (`1403067A0`) | read the size at `0x48` |
+| FS_LoadZipFile (`140304AF0`), FS_Read (`1403051A0`), FS_ReadFile (`1403069D0`), FS_FTell (`140304180`), FS_FCloseFile (`140303000`), FS_Shutdown (`140305BF0`) and FS_Restart (`140305670`) | only call the reader |
+
+The copy that would need the old structure, a second handle made from the first, is in `unzReOpen`, which is replaced too. So the new handle
+starts with `0x88` bytes in which only the size matters, and minizip's own state follows. Every handle has a file and buffers of its own and
+nothing is shared, so files can be opened on several threads as before. An archive can be up to 4 GB (2 GB before). One thing is stricter: an
+entry whose extra field is malformed ends the listing, where the original skipped over it.
+
+FS_Seek moves ahead in a compressed file by reading into nothing. zlib 1.4 refuses that, so P0041 alone left the file where it was; the new
+reader decompresses into a buffer it throws away.
+
+One place gives a handle to something that isn't the reader, in the original and here alike: the list of recorded matches (`1400B8B00`,
+`1400B8F70`, `1400B9050`) asks the C runtime for the length of the file behind a handle, which is wrong for a `.demo` inside an archive.
 
 **libtomcrypt and libtommath (P0042).** Five functions carry the key exchange (`enhanced/DW/ecc.cpp`). `external/config/libtom/`
 holds the options (the P-224 curve and what it needs), the random numbers from `bcrypt.dll`, and `ecc_current.c`, which also
@@ -98,7 +127,7 @@ signature check of fast files.
 Not replaced yet:
 
 - **Speex:** next, by Opus, as in Black Ops 2 (its P0102): voice capture and playback assume Speex's frames and rate.
-- **stb_image's JPEG reader** (libjpeg-turbo in Black Ops 2) and **unzip.c**.
+- **stb_image's JPEG reader** (libjpeg-turbo in Black Ops 2).
 - **libHttpClient, xbox-live-api, rapidjson** serve Xbox Live and need parts of Microsoft's kit that aren't public.
 
 A library function is called `lib_<library>_<name>` in the build (`tools/symbols.py`), `_2` for the second copy, so that names

@@ -79,6 +79,10 @@ what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 from 2002, and the key exchange between players on LibTomCrypt 1.18.2 instead of 1.17, with stricter checks of a key another player
 sends. Files, network messages and keys keep their form, so players with and without the enhanced build still meet.
 
+**P0045, the archive reader** (docs/external-libraries.md). `.iwd` files are read by minizip from zlib 1.4 instead of the 1998 version. A
+damaged or hostile archive gives an error or an empty file instead of a hang or a read outside the game's buffers, and listing the archives
+at startup is faster.
+
 **P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
 `/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
 

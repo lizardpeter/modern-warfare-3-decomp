@@ -136,13 +136,15 @@ iw5mp_ship	14035E950	zlib	trees.c	set_data_type	semantic	read against upstream: 
 iw5mp_ship	14035EC60	zlib	contrib/minizip/unzip.c	unzClose	callee	tools/external/identify.py: its calls and neighbours, similarity 0.68	0.89
 iw5mp_ship	14035ECA0	zlib	contrib/minizip/unzip.c	unzCloseCurrentFile	content	tools/external/identify.py: its constants and structure offsets, similarity 0.69	0.89
 iw5mp_ship	14035ED40	zlib	contrib/minizip/unzip.c	unzGetCurrentFileInfo	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
-iw5mp_ship	14035ED90	zlib	contrib/minizip/unzip.c	unzeof	callee	tools/external/identify.py: its calls and neighbours, similarity 0.63	0.88
+iw5mp_ship	14035ED90	zlib	contrib/minizip/unzip.c	unzGetCurrentFileInfoPosition	semantic	not upstream's: returns pos_in_central_dir (0x18) through its second argument; FS_LoadZipFile (140304AF0) keeps it for each file listed, as Quake 3's unzip.c does	0.95
 iw5mp_ship	14035EDB0	zlib	contrib/minizip/unzip.c	unzGetGlobalInfo	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
 iw5mp_ship	14035EDD0	zlib	contrib/minizip/unzip.c	unzGoToFirstFile	callee	tools/external/identify.py: its calls and neighbours, similarity 0.71	0.89
 iw5mp_ship	14035EE30	zlib	contrib/minizip/unzip.c	unzGoToNextFile	content	tools/external/identify.py: its constants and structure offsets, similarity 0.73	0.9
 iw5mp_ship	14035EEC0	zlib	contrib/minizip/unzip.c	unzOpen	callee	tools/external/identify.py: its calls and neighbours, similarity 0.6	0.87
 iw5mp_ship	14035F230	zlib	contrib/minizip/unzip.c	unzOpenCurrentFile	callee	tools/external/identify.py: its calls and neighbours, similarity 0.55	0.86
+iw5mp_ship	14035F3B0	zlib	contrib/minizip/unzip.c	unzReOpen	semantic	not upstream's: opens the path again and copies the 0x88-byte unz_s it is given onto a new one with its own file and nothing open; called by FS_FOpenFileRead (1403031B0) when the archive's handle is taken, as Quake 3's unzip.c does	0.95
 iw5mp_ship	14035F420	zlib	contrib/minizip/unzip.c	unzReadCurrentFile	callee	tools/external/identify.py: its calls and neighbours, similarity 0.43	0.84
+iw5mp_ship	14035F650	zlib	contrib/minizip/unzip.c	unzSetCurrentFileInfoPosition	semantic	not upstream's: sets pos_in_central_dir (0x18) and reads that entry, always 0; called with a listed file's place by FS_FOpenFileRead (1403031B0) and FS_Seek (1403059B0), as Quake 3's unzip.c does	0.95
 iw5mp_ship	14035F6B0	zlib	contrib/minizip/unzip.c	unzlocal_CheckCurrentFileCoherencyHeader	callee	tools/external/identify.py: its calls and neighbours, similarity 0.52	0.85
 iw5mp_ship	14035F8B0	zlib	contrib/minizip/unzip.c	unzlocal_GetCurrentFileInfoInternal	semantic	read against upstream: the four functions that move to a file call it	0.9
 iw5mp_ship	14035FC90	zlib	contrib/minizip/unzip.c	unztell	callee	tools/external/identify.py: its calls and neighbours, similarity 1.0	0.95
@@ -560,12 +562,18 @@ iw5sp_ship	1403140C0	zlib	trees.c	scan_tree	code	the same instructions as multip
 iw5sp_ship	1403141D0	zlib	trees.c	send_all_trees	code	the same instructions as multiplayer's 14035E110, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140314480	zlib	trees.c	send_tree	code	the same instructions as multiplayer's 14035E3C0, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140314A10	zlib	trees.c	set_data_type	code	the same instructions as multiplayer's 14035E950, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314D20	zlib	contrib/minizip/unzip.c	unzClose	semantic	multiplayer's 14035EC60 with unzCloseCurrentFile (140314DA0) inlined	0.95
+iw5sp_ship	140314DA0	zlib	contrib/minizip/unzip.c	unzCloseCurrentFile	semantic	multiplayer's 14035ECA0 without the CRC check: the reading state has no crc32 or crc32_wait here	0.95
 iw5sp_ship	140314E20	zlib	contrib/minizip/unzip.c	unzGetCurrentFileInfo	code	the same instructions as multiplayer's 14035ED40, addresses apart (tools/match/parallel.py)	0.99
-iw5sp_ship	140314E70	zlib	contrib/minizip/unzip.c	unzeof	code	the same instructions as multiplayer's 14035ED90, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140314E70	zlib	contrib/minizip/unzip.c	unzGetCurrentFileInfoPosition	code	the same instructions as multiplayer's 14035ED90, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140314E90	zlib	contrib/minizip/unzip.c	unzGetGlobalInfo	code	the same instructions as multiplayer's 14035EDB0, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140314EB0	zlib	contrib/minizip/unzip.c	unzGoToFirstFile	code	the same instructions as multiplayer's 14035EDD0, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140314F10	zlib	contrib/minizip/unzip.c	unzGoToNextFile	code	the same instructions as multiplayer's 14035EE30, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140314FA0	zlib	contrib/minizip/unzip.c	unzOpen	code	the same instructions as multiplayer's 14035EEC0, addresses apart (tools/match/parallel.py)	0.99
+iw5sp_ship	140315310	zlib	contrib/minizip/unzip.c	unzOpenCurrentFile	semantic	multiplayer's 14035F230 without the CRC argument (a 0x88-byte reading state instead of 0x90)	0.95
+iw5sp_ship	140315470	zlib	contrib/minizip/unzip.c	unzReOpen	code	the same instructions as multiplayer's 14035F3B0, addresses apart	0.99
+iw5sp_ship	1403154E0	zlib	contrib/minizip/unzip.c	unzReadCurrentFile	semantic	multiplayer's 14035F420 without the CRC	0.95
+iw5sp_ship	1403156C0	zlib	contrib/minizip/unzip.c	unzSetCurrentFileInfoPosition	code	the same instructions as multiplayer's 14035F650, addresses apart	0.99
 iw5sp_ship	140315720	zlib	contrib/minizip/unzip.c	unzlocal_CheckCurrentFileCoherencyHeader	code	the same instructions as multiplayer's 14035F6B0, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140315920	zlib	contrib/minizip/unzip.c	unzlocal_GetCurrentFileInfoInternal	code	the same instructions as multiplayer's 14035F8B0, addresses apart (tools/match/parallel.py)	0.99
 iw5sp_ship	140315D00	zlib	contrib/minizip/unzip.c	unztell	code	the same instructions as multiplayer's 14035FC90, addresses apart (tools/match/parallel.py)	0.99
