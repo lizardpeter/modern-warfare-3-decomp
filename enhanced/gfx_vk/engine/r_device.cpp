@@ -235,7 +235,7 @@ extern "C" void Vk_sub_140288EE0()
 }
 
 // For sub_1403014A0, with which an error on its way to a message box lets go of the screen. The original takes the window
-// off the screen only when it finds it by a title it doesn't have (bugs.tsv B0055), and resets the primary monitor alone.
+// off the screen only when it finds it by a title it doesn't have (bugs.tsv B0065), and resets the primary monitor alone.
 extern "C" void Vk_sub_1403014A0()
 {
 	VkWindow_GiveBack();

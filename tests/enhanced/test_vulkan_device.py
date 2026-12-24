@@ -57,7 +57,7 @@ def objects(layer):
             "VkHdr_RegisterDvars": lambda mu: None, "VkWindow_SetFullscreen": lambda mu: D.log_line(mu, "windowed"),
             "VkRenderer_WaitIdle": lambda mu: D.log_line(mu, "idle"), "VkDraw_Shutdown": lambda mu: D.log_line(mu, "forget draws"),
             "VkRenderer_Stop": lambda mu: D.log_line(mu, "stop"),
-            # Vulkan's own settings (P0041, P0043)
+            # Vulkan's own settings (P0047, P0049)
             "VkPipelines_RegisterDvars": lambda mu: None, "VkLatch_RegisterDvars": lambda mu: None}
 
 
@@ -127,7 +127,7 @@ def check_vulkan_view_and_swap(ctx):
 @with_addresses
 def check_vulkan_start_and_end(ctx):
     same(ctx, device, "R_BeginRegistration", drop=("dev.TestCooperativeLevel", "latency settings"),
-         extra={"Vk_RegisterLatencyDvars": lambda mu: D.log_line(mu, "latency settings")})  # P0042
+         extra={"Vk_RegisterLatencyDvars": lambda mu: D.log_line(mu, "latency settings")})  # P0048
 
     def released(index, want, got, logs, layer):
         # Vulkan's windows have no swap chain to release: the first call, and the pointer

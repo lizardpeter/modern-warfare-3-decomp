@@ -1,4 +1,4 @@
-// gfx_vk/engine/vk_latch.h: the late latch in the renderer (P0043; docs/vulkan.md, "The late latch").
+// gfx_vk/engine/vk_latch.h: the late latch in the renderer (P0049; docs/vulkan.md, "The late latch").
 //
 // The frame's draws read their matrices from constant registers in the upload ring, each shader where its pass's arguments
 // put them. So where a register gets a code matrix that ends in the scene's clip or view space, or starts from it, is known as

@@ -1,5 +1,5 @@
 // enhanced/frame_latency.h: the start of the game's frame with Vulkan, and what the low latency modes see of the frame on
-// the main thread (P0042; enhanced/gfx_vk/engine/r_latency.cpp, docs/vulkan.md "Low latency"). Without Vulkan none of these
+// the main thread (P0048; enhanced/gfx_vk/engine/r_latency.cpp, docs/vulkan.md "Low latency"). Without Vulkan none of these
 // does anything and the frame waits where the original's does.
 #pragma once
 

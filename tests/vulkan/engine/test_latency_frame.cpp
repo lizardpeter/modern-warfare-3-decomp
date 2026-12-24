@@ -1,5 +1,5 @@
 // sources: r_latency.cpp
-// The low latency modes in the game's frame (engine/r_latency.cpp, P0042): a frame's waits, in their order and all before its
+// The low latency modes in the game's frame (engine/r_latency.cpp, P0048): a frame's waits, in their order and all before its
 // input; the mode as the setting asks and the GPU has; a frame's number from the main thread to the render thread; the
 // built-in mode's clockwork on a game played by the test. Everything runs on the test's own clock: the engine's functions, the
 // GPU and Windows' waits are the test's, and the thread that watches the GPU runs only while the test waits for it.
@@ -318,7 +318,7 @@ int main()
 	CHECK(capped.period > 9990 && capped.period < 10010 && capped.latency < 6400, "at the frame cap: %f us at %f", capped.latency, capped.period);
 	Settle();
 
-	// presents that hold the render thread longer than the main thread takes: the hand-over isn't free for a while (B0048)
+	// presents that hold the render thread longer than the main thread takes: the hand-over isn't free for a while (B0061)
 	s_maxFps = 0;
 	for (int mode = 0; mode < 2; mode++)
 	{

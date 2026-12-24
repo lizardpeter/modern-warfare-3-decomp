@@ -5,7 +5,7 @@
 // of its own owns a message-only window registered for the mouse's raw input and adds every relative report, in
 // device counts, to two 64-bit totals; IN_Frame takes what has been added since its last call. Nothing is lost
 // between frames, nothing is rounded or accelerated, and the totals can't overflow however high the DPI. The late latch
-// (P0043) reads the totals as the frame is submitted or drawn, without taking anything.
+// (P0049) reads the totals as the frame is submitted or drawn, without taking anything.
 //
 // Polling rates: each report is one WM_INPUT on this thread, never on the game's, so an 8 kHz mouse costs the game
 // nothing. RIDEV_INPUTSINK keeps reports coming whichever window is in front; reports while the game isn't the
@@ -22,7 +22,7 @@ static unsigned int s_rawInputError;  // GetLastError() when registration failed
 static bool s_rawInputTried;
 static HANDLE s_rawInputReady;
 
-// ---- the late latch (P0043) ----------------------------------------------------------------------------------------
+// ---- the late latch (P0049) ----------------------------------------------------------------------------------------
 static CameraLatchLive *s_live;  // read by the GPU; guarded by s_liveLock
 static unsigned int s_liveSequence;
 static int s_liveLock;           // between the raw input thread and the renderer's start and stop, never a frame

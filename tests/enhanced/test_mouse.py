@@ -290,7 +290,7 @@ def check_in_frame_is_the_original_where_raw_equals_cursor(ctx):
         RAW["dy"] = (cell["cursor"][1] - cell["old"][1] + 2**31) % 2**32 - 2**31
         got = ctx.m.call(ctx.enhanced("IN_Frame"), [], "void", setup_fn, fk, ob)
         assert not isinstance(got[0], str), f"input {i}: {got[0]}"
-        # (the DLL keeps whether the game has the mouse, for the late latch: P0043)
+        # (the DLL keeps whether the game has the mouse, for the late latch: P0049)
         assert exe_writes(got[2]) == exe_writes(want[2]), f"input {i}: the writes differ"
         w, g = by_name(ctx, want[3], OBSERVED_IN_FRAME), by_name(ctx, got[3], OBSERVED_IN_FRAME)
         assert g == w, f"input {i}: the calls differ\n  original {w}\n  enhanced {g}"

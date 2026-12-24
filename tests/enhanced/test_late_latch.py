@@ -1,4 +1,4 @@
-"""P0043: the late latch's side on the game's thread (enhanced/client_mp/cl_latch.cpp), and the view's angles (B0049).
+"""P0049: the late latch's side on the game's thread (enhanced/client_mp/cl_latch.cpp), and the view's angles (B0062).
 
 What the latch promises: the camera it gives for mouse counts that arrive late is the camera the game itself would have had with
 those counts in the frame. Here, in the game's own terms (the pictures are tests/vulkan/engine/test_latch.cpp's):
@@ -12,7 +12,7 @@ those counts in the frame. Here, in the game's own terms (the pictures are tests
   turret, dead, watching someone else, a demo, third person, strafing, no mouse look, a speed limit, no fresh input, a view that
   isn't the player's or another projection, r_lockPvs, the high resolution screenshot, r_lateLatch 0, no renderer to do it), the
   scene isn't latched and is culled as it always was.
-- The view is made from the frame's own mouse movement, not from the last 5 ms command's (B0049), and the predicted state
+- The view is made from the frame's own mouse movement, not from the last 5 ms command's (B0062), and the predicted state
   keeps its own angles; not where the mouse doesn't turn the view freely, nor when the game draws with Direct3D.
 - The effects are culled one by one with side planes that hold every corner of the turned view too, and with the game's own
   while the latch is off.
@@ -33,7 +33,7 @@ from harness import SCRATCH
 from runtime_link import CALL_HOOKS, CALL_HOOK_SIZE
 from test_mouse import F32, dll_static
 
-PATCH = "P0043"
+PATCH = "P0049"
 BUILDS = ["iw5mp_ship"]
 SET_VIEW_PARMS = 0x1401F9820       # R_SetViewParmsForScene(refdef view, out)
 SUBWINDOW = 0x14442EBA8            # the dvar it reads
@@ -286,7 +286,7 @@ def check_it_keeps_its_hands_off(ctx):
 
 
 def check_the_view_has_the_frames_own_movement(ctx):
-    """B0049: the predicted state's angles are the last 5 ms command's; the view is made from the frame's."""
+    """B0062: the predicted state's angles are the last 5 ms command's; the view is made from the frame's."""
     math_imports(ctx)
     rng = random.Random(49)
     for i in range(60):

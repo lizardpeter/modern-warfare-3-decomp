@@ -1,4 +1,4 @@
-// Where a map's loading tells the Vulkan renderer what it needs to know (P0041, vk_pipelines.h). Call hooks
+// Where a map's loading tells the Vulkan renderer what it needs to know (P0047, vk_pipelines.h). Call hooks
 // (tools/runtime_link.py CALL_HOOKS); with Direct3D each only makes the call it stands for.
 #include "vk_pipelines.h"
 #include "client_mp/client_mp.h"

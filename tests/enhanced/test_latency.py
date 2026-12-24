@@ -1,4 +1,4 @@
-"""P0042 (B0045-B0047): the frame waits before it reads its input, with Vulkan.
+"""P0048 (B0058-B0060): the frame waits before it reads its input, with Vulkan.
 
 - Com_Frame's call to Com_Frame_Try_Block_Function goes to Enhanced_ComFrame (the loader's call hook table), which starts the
   frame (R_LatencyFrameStart) and then runs it.
@@ -18,7 +18,7 @@ from runtime_link import CALL_HOOK_SIZE, CALL_HOOKS
 from test_mouse import dll_static
 
 BUILDS = ["iw5mp_ship"]
-PATCH = "P0042"
+PATCH = "P0048"
 SYNCED = "?r_frameSynced@@3_NA"
 
 
@@ -71,7 +71,7 @@ def check_latency_sync_in_the_middle(ctx):
         unexpected = {n: (lambda n: lambda mu: calls.append(n))(n) for n in
                       ("Sys_Milliseconds", "sub_1401E04D0", "Sys_IsRendererReady2", "R_ProcessWorkerCmdsWithTimeout",
                        "CL_UpdateSound")}
-        # the main thread's only one in a match: full screen, losing the focus and HDR are seen to there (P0044, P0045)
+        # the main thread's only one in a match: full screen, losing the focus and HDR are seen to there (P0050, P0051)
         unexpected["R_CheckLostDevice"] = lambda mu, shows=shows: calls.append("R_CheckLostDevice") or shows
         got = ctx.m.call(ctx.enhanced("R_SyncGpu"), [0], "void", setup, ctx.hooks(unexpected), {})
         assert not isinstance(got[0], str), got[0]

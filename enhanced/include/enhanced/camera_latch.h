@@ -1,4 +1,4 @@
-// enhanced/camera_latch.h: the late latch (P0043; docs/vulkan.md, "The late latch"): the frame's camera turned by what the
+// enhanced/camera_latch.h: the late latch (P0049; docs/vulkan.md, "The late latch"): the frame's camera turned by what the
 // mouse did after the frame read it. The arithmetic, and what the client (enhanced/client_mp/cl_latch.cpp), the raw input
 // thread (enhanced/win32/win_rawinput.cpp) and the renderer (enhanced/gfx_vk/engine/vk_latch.cpp) tell each other. From
 // black-ops-2-decomp's P0165.

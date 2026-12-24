@@ -1,4 +1,4 @@
-"""P0041: the call hooks that tell the Vulkan renderer when a map's materials are known and when its loading screen could end
+"""P0047: the call hooks that tell the Vulkan renderer when a map's materials are known and when its loading screen could end
 (enhanced/gfx_vk/engine/load_hooks.cpp).
 
 - The three calls go to their hooks (the loader's call hook table, with the original calls' bytes).
@@ -12,7 +12,7 @@ import struct
 from runtime_link import CALL_HOOK_SIZE, CALL_HOOKS
 
 BUILDS = ["iw5mp_ship"]
-PATCH = "P0041"
+PATCH = "P0047"
 DIRTY = 0x1444361C1
 SITES = {0x10DCFA: ("Material_OverrideTechniqueSets", "Enhanced_OverrideTechniqueSets"),
          0x1F4805: ("Material_OverrideTechniqueSets", "Enhanced_OverrideTechniqueSets"),

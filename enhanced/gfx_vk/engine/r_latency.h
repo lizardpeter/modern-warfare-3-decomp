@@ -1,4 +1,4 @@
-// gfx_vk/engine/r_latency.h: the low latency modes in MW3's frame (P0042; docs/vulkan.md "Low latency"), for the renderer's
+// gfx_vk/engine/r_latency.h: the low latency modes in MW3's frame (P0048; docs/vulkan.md "Low latency"), for the renderer's
 // replacements and the late latch. The main thread's side is enhanced/frame_latency.h.
 #pragma once
 

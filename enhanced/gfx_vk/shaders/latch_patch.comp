@@ -1,5 +1,5 @@
 #version 460
-// The late latch (P0043; docs/vulkan.md): turns the camera's matrices where the frame's draws will read them, in the constant
+// The late latch (P0049; docs/vulkan.md): turns the camera's matrices where the frame's draws will read them, in the constant
 // registers written to the upload ring. One invocation a matrix.
 // Compiled into enhanced/gfx_vk/latch_spv.h by tools/renderer/compile_latch.py.
 layout(local_size_x = 64) in;

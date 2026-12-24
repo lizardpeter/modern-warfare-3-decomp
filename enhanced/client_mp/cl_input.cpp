@@ -107,7 +107,7 @@ static double CL_CapTurn(double turn, float cap)
 	return turn > limit ? limit : turn < -limit ? -limit : turn;
 }
 
-// P0043: what more of the mouse's movement would do to the view the way CL_MouseMove below does it; nothing where it goes to
+// P0049: what more of the mouse's movement would do to the view the way CL_MouseMove below does it; nothing where it goes to
 // moving the player or a speed cap holds the turn back.
 static void CL_LatchMouse(clientActive_t *cl, LocalClientNum_t localClientNum, double degreesPerCount, float countsX, float countsY)
 {

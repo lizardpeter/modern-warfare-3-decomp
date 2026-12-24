@@ -16,7 +16,7 @@
 //   Com_Frame's millisecond wait, so a frame still lasts until the game's millisecond clock moves (at most 1000 fps).
 // Everything else is the original's.
 //
-// With Vulkan the frame does its waiting at its start instead (P0042, enhanced/gfx_vk/engine/r_latency.cpp), before it reads
+// With Vulkan the frame does its waiting at its start instead (P0048, enhanced/gfx_vk/engine/r_latency.cpp), before it reads
 // any input, with the same cap: R_SyncGpu, which the engine calls after the keys are read, then has nothing to wait for.
 #include <windows.h>
 
@@ -146,7 +146,7 @@ void R_SyncGpu(WorkCallback workCallback)
 {
 	if (r_frameSynced)
 	{
-		// the frame waited at its start (P0042); the sound the original updates while it waits here is due all the same
+		// the frame waited at its start (P0048); the sound the original updates while it waits here is due all the same
 		r_frameSynced = false;
 		g_maxFpsWaitTime = 0;
 		if (!R_CheckLostDevice())  // the window's side of full screen and HDR has its turn here in every frame
@@ -504,7 +504,7 @@ void R_EnumDisplayModes(unsigned int adapterIndex)
 		dx.refreshRateNameTable[names++] = name;
 	}
 	dx.refreshRateNameTable[names] = nullptr;
-	// With Vulkan full screen works (the Store's Direct3D build turns it off, B0056), and the highest rate the monitor
+	// With Vulkan full screen works (the Store's Direct3D build turns it off, B0066), and the highest rate the monitor
 	// has at its own size is what a player who never chose one wants, not the lowest from 60 up.
 	for (unsigned int i = 0; !dx.d3d9 && i < dx.displayModeCount; ++i)
 	{

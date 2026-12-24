@@ -4,7 +4,7 @@
 #include <windows.h>
 
 // Where a window for r_displayMode 0 or 1 goes: over the monitor vid_xpos and vid_ypos lie on, whose modes and size the
-// settings are for. (R_SetWndParms gives a window without a border the primary monitor's corner: bugs.tsv B0053.)
+// settings are for. (R_SetWndParms gives a window without a border the primary monitor's corner: bugs.tsv B0063.)
 void VkWindow_Place(int *x, int *y);
 // The renderer starts again in another window (vid_restart): when the one that goes was in front, the new one comes to the
 // front, not whatever window Windows puts there in between.

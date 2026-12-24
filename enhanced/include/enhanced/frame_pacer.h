@@ -1,4 +1,4 @@
-// enhanced/frame_pacer.h: the built-in low latency mode's decision (P0042; docs/vulkan.md "Low latency"): when a frame may
+// enhanced/frame_pacer.h: the built-in low latency mode's decision (P0048; docs/vulkan.md "Low latency"): when a frame may
 // start, so that it reaches the GPU just as the GPU finishes the one before, instead of waiting in line with input that is
 // getting old. The same aim as the vendors' modes, from what every GPU tells: when each frame was submitted and finished.
 // From black-ops-2-decomp's, fitted to MW3's frame, whose main thread builds a frame while the render thread still draws the

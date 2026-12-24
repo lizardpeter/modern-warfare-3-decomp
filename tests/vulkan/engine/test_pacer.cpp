@@ -1,5 +1,5 @@
 // sources:
-// The built-in low latency mode's decision (enhanced/frame_pacer.h, P0042) on MW3's frame, simulated: how long it takes from a
+// The built-in low latency mode's decision (enhanced/frame_pacer.h, P0048) on MW3's frame, simulated: how long it takes from a
 // frame's input to its end on the GPU, and how many frames there are, with and without it. From black-ops-2-decomp's
 // tests/vulkan/camera_latch_runner.cpp, whose game waits for the render thread before each frame; MW3's builds a frame while
 // the last one is drawn.

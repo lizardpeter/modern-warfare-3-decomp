@@ -1,4 +1,4 @@
-// enhanced/client_mp/cl_latch.cpp: the late latch's main-thread side (P0043; docs/vulkan.md, "The late latch"): what the
+// enhanced/client_mp/cl_latch.cpp: the late latch's main-thread side (P0049; docs/vulkan.md, "The late latch"): what the
 // mouse does to the view, whether a scene's camera may be turned after the fact, and the wider view it is then culled with.
 // From black-ops-2-decomp's P0165.
 //

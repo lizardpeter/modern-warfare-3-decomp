@@ -1,4 +1,4 @@
-// gfx_vk/vk_latency.h: the vendors' low latency modes in the device layer (P0042; docs/vulkan.md "Low latency"). Each holds
+// gfx_vk/vk_latency.h: the vendors' low latency modes in the device layer (P0048; docs/vulkan.md "Low latency"). Each holds
 // the game back at the start of a frame, before the frame reads its input, so that the frame doesn't then wait in a queue
 // behind others. From black-ops-2-decomp's vk_latency.
 // - NVIDIA Reflex, VK_NV_low_latency2: the driver decides the wait (GfxVkLatency_Sleep) from the markers each frame sets on

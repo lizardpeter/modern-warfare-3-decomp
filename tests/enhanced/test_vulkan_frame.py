@@ -259,7 +259,7 @@ def check_vulkan_render_command_frame(ctx):
         lost = not any("dev.BeginScene" in line for line in logs[0]) and "RB_SwapBuffers" not in logs[0]
         assert layer.submits <= 1 and (not layer.submits or logs[1][-1] == "submit"), f"input {index}: {logs[1][-3:]}"
         assert layer.submits or lost, f"input {index}: a frame was left open"
-        # a frame is shown without waiting for the GPU to finish the last one (P0042, B0047); a lost device, where nothing is
+        # a frame is shown without waiting for the GPU to finish the last one (P0048, B0060); a lost device, where nothing is
         # shown, waits as the original does
         assert lost or not any(line.startswith("query.GetData") for line in logs[1]), f"input {index}: {logs[1]}"
         return False

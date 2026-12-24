@@ -1,5 +1,5 @@
 // sources:
-// The vendors' low latency modes in the device layer (vk_latency.cpp, P0042), with a driver that says it has their
+// The vendors' low latency modes in the device layer (vk_latency.cpp, P0048), with a driver that says it has their
 // extensions: the real one behind a few functions of the test's, which write down every call the extensions are about. After
 // black-ops-2-decomp's tests/vulkan/device_runner.cpp.
 //   What is asked of the device and the swap chain, for each vendor and for none; every call in its order with its frame's

@@ -48,7 +48,7 @@ extern "C" void Vk_RB_StandardDrawCommands(GfxViewInfo *viewInfo)
 	R_ProcessWorkerCmdsWithTimeout(RB_IsOpaqueReady, 1);
 	RB_PatchModelLighting((const GfxModelLightingPatch *)data->modelLightingPatchList, data->modelLightingPatchCount);
 
-	// P0043: from here on the scene's own camera is drawn through
+	// P0049: from here on the scene's own camera is drawn through
 	if (!viewInfo->isPIPScene)
 		VkLatch_BeginScene(data, (const GfxViewParms *)viewInfo->viewParms);
 

@@ -44,7 +44,7 @@ void CG_StepViewToRenderTime()
 }
 
 // The predicted state's view angles are the newest command's, which P0033 makes at 5 ms ticks: above 200 frames a second the
-// view would turn only with every other frame, by up to 5 ms old mouse movement (B0049). The view is made from the angles
+// view would turn only with every other frame, by up to 5 ms old mouse movement (B0062). The view is made from the angles
 // the frame's own mouse movement gives; the predicted state gets its own back, as nothing but the view is to change.
 extern "C" void Enhanced_CalcViewValues(int localClientNum)
 {

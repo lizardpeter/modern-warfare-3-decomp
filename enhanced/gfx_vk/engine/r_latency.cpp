@@ -1,9 +1,9 @@
-// The low latency modes around MW3's frame (P0042; docs/vulkan.md "Low latency"): where the frame waits, whose wait it is,
+// The low latency modes around MW3's frame (P0048; docs/vulkan.md "Low latency"): where the frame waits, whose wait it is,
 // the built-in mode's clockwork (enhanced/frame_pacer.h), and what is measured. After black-ops-2-decomp's r_latency.cpp.
 //
 // The original's frame reads the keys (Com_EventLoop), then waits in the middle of CG_DrawActiveFrame for the GPU and the frame
 // cap (R_SyncGpu), then reads the mouse: by the time the frame is drawn, a key is older than the mouse by the whole wait, and
-// one pressed during it waits for the next frame (B0045). Here the frame waits first of all, from a call hook in Com_Frame, and
+// one pressed during it waits for the next frame (B0058). Here the frame waits first of all, from a call hook in Com_Frame, and
 // everything it reads after that is fresh: the keys, the clock, and the mouse, which it still reads as late as ever.
 // It waits for, in this order:
 // 1. the engine's own limits: how many frames may be on their way to the GPU, and the render thread's hand-over free, which

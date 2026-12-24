@@ -34,10 +34,10 @@ void IN_Frame()
 		                     "without it.",
 		          IN_RawInputError());
 	IN_TakeRawMouse(&rawDx, &rawDy);  // always: counts never wait for a later frame
-	R_LatencyInputRead();             // P0042: the frame's input is this old from here on
+	R_LatencyInputRead();             // P0048: the frame's input is this old from here on
 	if (Con_IsOpen())
 		rawDx = rawDy = 0;  // P0025: the view doesn't turn while the console is open
-	CameraLatch_MouseGoesToView(false);  // P0043: until CL_MouseEvent takes it, below
+	CameraLatch_MouseGoesToView(false);  // P0049: until CL_MouseEvent takes it, below
 	IN_TimeWindowMessages();          // P0024: key events on the game's clock, once the window exists
 
 	if (Dvar_GetBool("ClickToContinue"))

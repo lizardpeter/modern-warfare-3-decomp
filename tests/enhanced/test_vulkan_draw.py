@@ -252,7 +252,7 @@ def check_draw_functions(ctx):
                 compare(name, index, told(want_log, False), told(got_log, True))
                 inputs += 1
                 draws += sum("Draw" in line for line in got_log)
-        # the warm-up, whose original draws with every pass and says how many: nothing drawn, nothing told, and 0 (P0041)
+        # the warm-up, whose original draws with every pass and says how many: nothing drawn, nothing told, and 0 (P0047)
         case = cases[warm_up[0]]
         fakes, observe = ctx.hooks(case.get("fakes")), ctx.hooks(case.get("observe"))
         for inp in chosen(case["inputs"]):

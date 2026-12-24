@@ -8,7 +8,7 @@
 //   Simple: "333 FPS"; SimpleRanges: and the lowest and highest frame rate of the last second ("290-340"); Verbose
 //   (and Verbose+Viewpos): and the average and the longest frame of the last second in milliseconds, which is where a
 //   hitch shows. cg_drawFPSLabels off drops the "FPS" and "ms" labels.
-// With Vulkan, Verbose has a second line (P0042): the low latency mode in use and the time from reading the mouse to the end of
+// With Vulkan, Verbose has a second line (P0048): the low latency mode in use and the time from reading the mouse to the end of
 // the GPU's work (R_LatencyText).
 // It's drawn in menus too, not only in a match, and with the console font.
 #include <windows.h>

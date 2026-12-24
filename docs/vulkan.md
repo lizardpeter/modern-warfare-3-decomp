@@ -173,12 +173,12 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    - It hasn't run on a graphics card or on Windows. Speed isn't measured: a software driver says nothing about it.
    - Multisampling, ambient occlusion, the high resolution screenshot and the video capture have only run in tests; a
      player's own view with a weapon, and effects, haven't been compared.
-   **Pipelines** are made ahead of the draws (P0041): the section below.
+   **Pipelines** are made ahead of the draws (P0047): the section below.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
-   flip and HDR are written (P0044, P0045; to be tried on Windows), the low latency modes and the late latch are done: their
+   flip and HDR are written (P0050, P0051; to be tried on Windows), the low latency modes and the late latch are done: their
    sections below.
 
-## Presentation (P0044)
+## Presentation (P0050)
 
 `vk_device.cpp` makes the swap chain, `vk_present.cpp` says with what beyond plain Vulkan, `engine/window.cpp` decides when.
 
@@ -186,7 +186,7 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
   `r_displayRefresh`, `r_vsync`, `r_aaSamples` (all latched), and `vid_restart` (1400D00B0) runs `R_Shutdown(1)` and
   `R_BeginRegistration` again: window, device and swap chain are all new. Nothing else applies them. The game only restarts them from the menus: in a match
   `vid_restart` does nothing (14033A360), and what was chosen applies after it.
-- **`r_displayMode 0`.** The Store build turns it into 1 as it registers the setting (B0056); `install.cpp` changes that one
+- **`r_displayMode 0`.** The Store build turns it into 1 as it registers the setting (B0066); `install.cpp` changes that one
   jump, with Vulkan only.
 - **One thread.** Drivers send the window messages while they take or give back a monitor and while a swap chain is made for
   it, and wait for the answers. So all of it happens on the window's thread, the main one, with the render thread stopped:
@@ -213,7 +213,7 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
 `tests/vulkan/engine/test_window.cpp` runs it on a stand-in for Windows (two monitors, modes, focus, messages between threads)
 and for a driver with the extension over the real one's headless swap chains.
 
-## HDR (P0045)
+## HDR (P0051)
 
 **What the game leaves to show.** Of the 2,368 pixel shaders in the default zones all but two write colours without a clamp. World
 and model shaders add up linear light with no upper bound; it is the 8-bit target that cuts it at white. Effects add in
@@ -342,14 +342,14 @@ only convert what is new.
 
 ## Low latency
 
-P0042, `r_lowLatency` (the player's side is in docs/enhanced-build.md), after black-ops-2-decomp's docs/low-latency.md.
+P0048, `r_lowLatency` (the player's side is in docs/enhanced-build.md), after black-ops-2-decomp's docs/low-latency.md.
 
 ### Where a frame waits
 
 The original's frame in a match: Com_Frame reads the keys (Com_EventLoop), runs the server and the client, reads the keys
 again, and in SCR_UpdateFrame calls CG_DrawActiveFrame, which half way through waits for the GPU and the frame cap (R_SyncGpu),
 reads the mouse and makes the commands (CL_Input), then builds the scene and hands it to the render thread
-(R_IssueRenderCommandsBegin). So the mouse is fresh and the keys are as old as the wait (B0045).
+(R_IssueRenderCommandsBegin). So the mouse is fresh and the keys are as old as the wait (B0058).
 
 With Vulkan every wait comes first, from a call hook on Com_Frame's call to the frame (`Enhanced_ComFrame`). The mouse is still
 read where it was, so it is no older; the keys and the clock are read after the wait too.
@@ -369,14 +369,14 @@ The waits, in `R_LatencyFrameStart`:
 1. **The engine's limits.** The GPU at most one frame behind, as the original, with mode 0; two with the others, which keep the
    queue short themselves, the built-in one once it knows how long frames take (one costs frames when the main thread, the render thread and the GPU each take a good part of
    the frame's time: at 2 ms each, 2.9 ms a frame instead of 2.1). And the hand-over to the render thread free, which the
-   original finds out after the input (B0048). It costs nothing: the render thread can't start on the frame earlier anyway.
+   original finds out after the input (B0061). It costs nothing: the render thread can't start on the frame earlier anyway.
 2. **The vendor's sleep**, for modes 2 to 4.
 3. **The frame cap** (P0022's cadence). One of the two caps: Reflex is told the interval (`minimumIntervalUs`) and Anti-Lag 2 the
    rate (`maxFPS`), so by the time their sleep returns the cap has passed and this adds nothing; it only holds a driver that ignores it.
 4. **The built-in mode's wait.**
 
 The render thread's wait for the GPU before each present (RB_SwapTimeout) is gone: Vulkan gets the frame's work in one piece with
-the present, and the GPU stood still meanwhile (B0047).
+the present, and the GPU stood still meanwhile (B0060).
 
 ### The modes
 
@@ -425,7 +425,7 @@ number, since present ids must go up.
 
 ## The late latch
 
-**P0043.** A frame reads the mouse when it starts, and is then built, recorded and queued for some milliseconds before the GPU
+**P0049.** A frame reads the mouse when it starts, and is then built, recorded and queued for some milliseconds before the GPU
 draws its scene. The late latch turns the frame's camera by what the mouse did in the meantime. From black-ops-2-decomp's P0165; the
 arithmetic (`enhanced/include/enhanced/camera_latch.h`) and the way the GPU reads the mouse are its, the rest is made for this engine.
 
@@ -496,7 +496,7 @@ also has to be the predicted player's (not a killcam, someone spectated, a demo,
 linked, prone, mantling, on a ladder, on a turret or in a vehicle. And the mouse has to go to the game, not to a menu, the console or another window. The pitch
 stops where the game's does. A high resolution screenshot is never latched. Otherwise the scene is drawn as if `r_lateLatch` were 0.
 
-### The view's own angles (B0049)
+### The view's own angles (B0062)
 
 Commands are made at fixed 5 ms ticks (P0033), and the predicted player looks where the newest command does. The view was made from that: above
 200 frames a second it only turned with some of the frames, by movement up to 5 ms old. `Enhanced_CalcViewValues` now makes it from

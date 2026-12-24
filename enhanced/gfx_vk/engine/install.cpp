@@ -28,7 +28,7 @@ extern "C" const Redirects iw5_vulkan_redirects;  // tools/runtime_link.py makes
 
 enum { JUMP_SIZE = 14 };  // jmp qword ptr [rip+0], then the address
 
-// Where R_RegisterDvars (Store 1401D7120) makes r_displayMode 0, "fullscreen", 1, "windowed (no border)" (bugs.tsv B0056):
+// Where R_RegisterDvars (Store 1401D7120) makes r_displayMode 0, "fullscreen", 1, "windowed (no border)" (bugs.tsv B0066):
 // 1401D724B: CMP dword ptr [RAX + 0x10],EBP (0); JNZ 1401D725B. Always taken, the setting is what the player chose.
 enum { FULLSCREEN_TEST = 0x1D724B, FULLSCREEN_JUMP = 3 };
 static const unsigned char s_fullscreenTest[5] = {0x39, 0x68, 0x10, 0x75, 0x0B};

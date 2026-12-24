@@ -291,7 +291,7 @@ void VkWindow_Update()
 }
 
 // Windows puts a minimised window at -32000, and the game keeps where its window is moved to for the next start
-// (bugs.tsv B0054): what it was before stays.
+// (bugs.tsv B0064): what it was before stays.
 void VkWindow_KeepPlace(HWND hwnd)
 {
 	static const dvar_t *x, *y;

@@ -144,7 +144,7 @@ extern "C" void Vk_RB_CallExecuteRenderCommands()
 // For RB_RenderCommandFrame (Store 1401AC720).
 // Without the original's wait, before it shows the frame, for the GPU to finish the last one (RB_SwapTimeout). Direct3D's
 // driver had given the GPU most of the frame's work by then; Vulkan gives it all with the present, so the GPU would stand still
-// from the end of one frame until this thread noticed, up to a millisecond, and the frame's input would age (bugs.tsv B0047).
+// from the end of one frame until this thread noticed, up to a millisecond, and the frame's input would age (bugs.tsv B0060).
 // How far the GPU may fall behind is decided where a frame starts, before it reads its input (r_latency.cpp).
 extern "C" void Vk_RB_RenderCommandFrame(const GfxBackEndData *data)
 {
