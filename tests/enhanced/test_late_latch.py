@@ -91,7 +91,8 @@ def math_imports(ctx):
     def of(fn, size, kind):
         def model(m, mu):
             v, = struct.unpack("<" + kind, struct.pack("<Q", mu.reg_read(X.UC_X86_REG_XMM0) & ((1 << 64) - 1))[:size])
-            mu.reg_write(X.UC_X86_REG_XMM0, int.from_bytes(struct.pack("<" + kind, fn(v)), "little"))
+            v = fn(v) if math.isfinite(v) else math.nan  # (the models stay for the tests after these)
+            mu.reg_write(X.UC_X86_REG_XMM0, int.from_bytes(struct.pack("<" + kind, v), "little"))
         return model, 0
     ctx.imports({f"api-ms-win-crt-math-l1-1-0.dll!{name}{suffix}": of(getattr(math, name), size, kind)
                  for name in ("sin", "cos", "floor") for suffix, size, kind in (("", 8, "d"), ("f", 4, "f"))})

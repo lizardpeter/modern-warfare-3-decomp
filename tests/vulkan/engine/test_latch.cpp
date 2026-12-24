@@ -338,6 +338,7 @@ static struct
 	MaterialVertexShader eye;           // usual, and c12-c14 the world view's inverse: the view's axes in object space
 	MaterialVertexShader eyeTransposed; // usual, and c28-c29 the same transposed
 	MaterialVertexShader back;          // c0-c3, and c8-c11 the inverse view projection transposed: from the screen to the world
+	MaterialVertexShader part;          // usual, and only two rows of the view projection at c20
 	MaterialPixelShader color;
 	const GfxVkVertexLayout *layout;
 } s_shaders;
@@ -357,6 +358,8 @@ static void MakeShaders()
 	s_shaders.eyeTransposed = VertexShader((world + clip + "mov r2, c60.x\nmov r2.x, c28.z\nmov r2.y, c29.z\nmad o1, r2, c60.x, c60.x\n").c_str());
 	s_shaders.back = VertexShader((world + clip + "dp4 r2.x, r1, c8\ndp4 r2.y, r1, c9\ndp4 r2.z, r1, c10\ndp4 r2.w, r1, c11\n"
 		"rcp r3.x, r2.w\nmul r2, r2, r3.x\nmad o1, r2, c60.w, c60.x\n").c_str());
+	s_shaders.part = VertexShader((world + clip + "mov r2, c60.x\ndp4 r2.x, r0, c20\ndp4 r2.y, r0, c21\nmad o1, r2, c60.w, c60.x\n").c_str());
+	CHECK(VkShaderOf(s_shaders.part.vs)->floatConstants == 22, "reads %u registers", VkShaderOf(s_shaders.part.vs)->floatConstants);
 	std::string error;
 	const std::vector<u32> tokens = Sm3_Assemble("ps_3_0\ndcl_texcoord0 v0\nmov oC0, v0\n", &error);
 	s_shaders.color.name = "a pixel shader";
@@ -510,7 +513,17 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 	shadow.Usual();
 	shadow.Draw(s_shaders.usual, Shape(rng, 10));
 
+	// and something drawn with the very matrices the scene goes on with, before it is one
+	Scene before(gun);
+	const Matrix first = Place(rng, 100);
+	const std::vector<Vertex> firstShape = Shape(rng, 40);
+	before.world = scene.world = first;
+	before.Usual();
+	before.Draw(s_shaders.usual, firstShape);
+
 	VkLatch_BeginScene(nullptr, &scene.viewParms);
+	scene.Usual();
+	scene.Draw(s_shaders.usual, firstShape);
 	// a depth prepass and the surfaces it was for, through other shaders and with other constants between
 	std::vector<Matrix> places;
 	std::vector<std::vector<Vertex>> shapes;
@@ -532,7 +545,7 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 	{
 		scene.world = places[i];
 		scene.Usual();
-		switch (i % 4)
+		switch (i % 5)
 		{
 		case 0:
 			scene.Draw(s_shaders.usual, shapes[i]);
@@ -543,6 +556,10 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 		case 2:
 			scene.Set(12, WORLD_VIEW + 1, 3);
 			scene.Draw(s_shaders.eye, shapes[i]);
+			break;
+		case 3:
+			scene.Set(20, VIEW_PROJECTION + 2, 4);
+			scene.Draw(s_shaders.part, shapes[i]);
 			break;
 		default:
 			scene.Set(8, VIEW_PROJECTION + 3, 4);
@@ -603,6 +620,8 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 			Scene flash(gun);
 			flash.source.viewParms3D = &scene.viewParms;
 			flash.world = scene.world;
+			scene.Usual();
+			scene.Draw(s_shaders.screen, shape);
 			flash.Usual();
 			vkLatch.still = vkLatch.viewParms != nullptr;
 			flash.DrawIndexed(s_shaders.screen, shape);
@@ -687,10 +706,12 @@ static void TestScenes()
 		s_params.baseY = (int)rng();
 		s_params.yawPerCount = (float)(-0.0066 * 1.5 * RAD);
 		s_params.pitchPerCount = n % 2 ? s_params.yawPerCount : -s_params.yawPerCount;
+		s_params.addYaw = n % 3 == 1 ? 0.03f : 0.0f;  // and a turn besides the mouse's
+		s_params.addPitch = n % 3 == 1 ? -0.02f : 0.0f;
 		const int dx = (int)(unit(rng) * 800), dy = (int)(unit(rng) * 400);
 		const Picture off = DrawLatched(view, n, CAMERA_LATCH_OFF, false);
-		const double latePitch = fmin(fmax(pitch + dy * (double)s_params.pitchPerCount, -85 * RAD), 85 * RAD);
-		Scene real(MakeView(latePitch, yaw + dx * (double)s_params.yawPerCount, sx, sx * 1.6));
+		const double latePitch = fmin(fmax(pitch + dy * (double)s_params.pitchPerCount + s_params.addPitch, -85 * RAD), 85 * RAD);
+		Scene real(MakeView(latePitch, yaw + dx * (double)s_params.yawPerCount + s_params.addYaw, sx, sx * 1.6));
 		s_mode = CAMERA_LATCH_OFF;
 		DrawScene(real, view, n);
 		EndFrame();
@@ -706,7 +727,7 @@ static void TestScenes()
 				s_mouse[1] = s_params.baseY;
 				Report(s_mouse[0], s_mouse[1]);
 				const Picture still = DrawLatched(view, n, (CameraLatchMode)mode, flushes);
-				CHECK(still == off, "scene %u, %s, %s: not the frame without the latch", n, s_modeNames[mode], flushes ? "in parts" : "whole");
+				CHECK(still == off || n % 3 == 1, "scene %u, %s, %s: not the frame without the latch", n, s_modeNames[mode], flushes ? "in parts" : "whole");
 				s_mouse[0] = (int)((unsigned)s_params.baseX + (unsigned)dx);
 				s_mouse[1] = (int)((unsigned)s_params.baseY + (unsigned)dy);
 				Report(s_mouse[0], s_mouse[1]);

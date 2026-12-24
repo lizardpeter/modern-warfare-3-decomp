@@ -55,7 +55,8 @@ def objects(layer):
             "VkTargets_Clear": clear, "VkFrame_Present": lambda mu: D.log_line(mu, "present"),
             "VkWindow_Frame": lambda mu: None, "VkWindow_SetFullscreen": lambda mu: D.log_line(mu, "windowed"),
             "VkRenderer_WaitIdle": lambda mu: D.log_line(mu, "idle"), "VkDraw_Shutdown": lambda mu: D.log_line(mu, "forget draws"),
-            "VkRenderer_Stop": lambda mu: D.log_line(mu, "stop")}
+            "VkRenderer_Stop": lambda mu: D.log_line(mu, "stop"),
+            "VkLatch_RegisterDvars": lambda mu: None}  # Vulkan's own settings (P0043)
 
 
 def well(module, name):
