@@ -183,6 +183,10 @@ bool CameraLatch_NewestAngles(float angles[2]);  // the pitch stopped at its lim
 // gives the view to cull with: wide enough for the latest turn, or culledWith.
 const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const GfxViewParms *viewParms, const GfxViewParms *culledWith);
 
+// What is in front of the indices of a sprite of an effect on the player's own weapon, in the effects' mesh: a muzzle flash
+// stays with the weapon, which moves with the camera. No draw reads it, and no sprite's vertex has the first number.
+constexpr unsigned short CAMERA_LATCH_WEAPON_MARK[4] = {0xFFFF, 0x4C54, 0x4348, 0x5750};
+
 // Render thread: how the scene in this frame's data is latched. CAMERA_LATCH_OFF: not at all.
 CameraLatchMode CameraLatch_SceneParams(const GfxBackEndData *data, CameraLatchParams *params);
 

@@ -8,6 +8,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "EffectsCore/fx_system.h"
 #include "cgame_mp/cg_local_mp.h"
 #include "client_mp/client_mp.h"
 #include "enhanced/camera_latch.h"
@@ -141,6 +142,21 @@ static CameraLatchMode SceneMode(const GfxViewParms *viewParms, const GfxViewPar
 	return (CameraLatchMode)mode;
 }
 
+// How far a frame's camera may turn after it: what is culled has to allow for it.
+static float MostTurn()
+{
+	if (TestMode() == 1)
+		return CAMERA_LATCH_MAX_TURN;
+	return CameraLatch_Clamp(LEAST_TURN + 2.0f * s_mouse.turn, LEAST_TURN, CAMERA_LATCH_MAX_TURN);
+}
+
+static void SetUp(CameraLatchParams *p, const float axis[3][3])  // forward, left, up
+{
+	p->up[0] = -axis[1][2];
+	p->up[1] = axis[2][2];
+	p->up[2] = axis[0][2];
+}
+
 const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const GfxViewParms *viewParms, const GfxViewParms *culledWith)
 {
 	float angles[2], past = 0.0f;
@@ -156,16 +172,12 @@ const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const Gfx
 		return culledWith;
 	CameraLatchParams *p = &s_scenes[index].params;
 	memset(p, 0, sizeof(*p));
-	const float(*axis)[3] = viewParms->camera.axis;  // forward, left, up
-	p->up[0] = -axis[1][2];
-	p->up[1] = axis[2][2];
-	p->up[2] = axis[0][2];
-	p->maxTurn = CameraLatch_Clamp(LEAST_TURN + 2.0f * s_mouse.turn, LEAST_TURN, CAMERA_LATCH_MAX_TURN);
+	SetUp(p, viewParms->camera.axis);
+	p->maxTurn = MostTurn();
 	if (TestMode() == 1)
 	{
 		p->addYaw = r_lateLatchTestYaw->current.value * DEGREES;
 		p->addPitch = r_lateLatchTestPitch->current.value * DEGREES;
-		p->maxTurn = CAMERA_LATCH_MAX_TURN;
 	}
 	else
 	{
@@ -214,4 +226,64 @@ extern "C" void Enhanced_GenerateSortedDrawSurfs(int localClientNum, int viewInf
 {
 	R_GenerateSortedDrawSurfs(localClientNum, viewInfoIndex, sceneParms,
 		CameraLatch_BeginScene(data_144440B80, viewParmsDraw, viewParmsDpvs), viewParmsDraw);
+}
+
+// ---- the effects -----------------------------------------------------------------------------------------------------
+// For FX_Update2's call to FX_SetupCamera (Store 140148D0E; a call hook): the effects are culled one by one with planes of
+// their own, which have to be as wide as the scene's.
+extern "C" void Enhanced_FX_SetupCamera(const void *refdef, const RefdefView *view, float zfar, int thermal, FxCamera *camera)
+{
+	RefdefView wide = *view;
+	if (r_lateLatch && r_lateLatch->current.integer != CAMERA_LATCH_OFF && VkLatch_Available() && view->tanHalfFovX > 0.0f
+		&& view->tanHalfFovY > 0.0f)
+	{
+		CameraLatchParams p = {};
+		SetUp(&p, view->axis);
+		p.maxTurn = MostTurn();
+		p.scaleX = 1.0f / view->tanHalfFovX;
+		p.scaleY = 1.0f / view->tanHalfFovY;
+		float scaleX, scaleY;
+		CameraLatch_WidenedScales(&p, &scaleX, &scaleY);
+		wide.tanHalfFovX = 1.0f / scaleX;
+		wide.tanHalfFovY = 1.0f / scaleY;
+	}
+	FX_SetupCamera(refdef, &wide, zfar, thermal, camera);
+}
+
+static bool MovesWithWeapon(const FxElemDef *elemDef, const FxDrawState *draw)
+{
+	if (!(elemDef->flags & 0x80) || draw->effect->bolt == 0xFF)
+		return false;  // left behind in the world, as the smoke is
+	const unsigned int handle = draw->system->bolts[draw->effect->bolt].dobjHandle;
+	return handle == 0x800 || handle == 0x801;
+}
+
+// Ends the run of sprites being gathered, as FXIR_DrawSpriteElems does before a trail.
+static void EndRun(FxDrawState *draw)
+{
+	auto *sprite = &draw->system->sprite;
+	if (sprite->indexCount)
+		FX_AddCodeSurf(draw->codeSurfGlob, sprite->material, sprite->indices, sprite->indexCount, sprite->name);
+	memset(sprite, 0, sizeof(*sprite));
+}
+
+// For FXIR_DrawSpriteElems' call to FXIR_DrawElement (Store 1401250A9; a call hook). The renderer draws the sprites of one
+// material that follow each other in the mesh together. One that moves with the player's weapon gets a run of its own, with
+// its mark before it and a gap after it, so that it is drawn by itself and the renderer knows it.
+extern "C" void Enhanced_DrawSpriteElement(const FxCamera *camera, const FxElemDef *elemDef, const void *elem,
+	unsigned short elemHandle, FxDrawState *draw)
+{
+	unsigned short *gap;
+	if (!r_lateLatch || r_lateLatch->current.integer == CAMERA_LATCH_OFF || !MovesWithWeapon(elemDef, draw))
+	{
+		FXIR_DrawElement(camera, elemDef, elem, elemHandle, draw);
+		return;
+	}
+	EndRun(draw);
+	if (R_ReserveCodeSurfIndices(draw->codeSurfGlob, 4, &gap))
+		memcpy(gap, CAMERA_LATCH_WEAPON_MARK, sizeof(CAMERA_LATCH_WEAPON_MARK));
+	FXIR_DrawElement(camera, elemDef, elem, elemHandle, draw);
+	EndRun(draw);
+	if (R_ReserveCodeSurfIndices(draw->codeSurfGlob, 4, &gap))
+		memset(gap, 0, sizeof(CAMERA_LATCH_WEAPON_MARK));
 }

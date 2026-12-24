@@ -170,6 +170,15 @@ your mouse every frame, aim is interpolated between frames for the commands in b
 two commands is never lost. Below 200 fps a frame makes several commands, above it most frames make none; your view
 is drawn from the newest command carried forward to the frame's exact time.
 
+**P0043, late latch** (with Vulkan, `+set r_vulkan 1`; docs/vulkan.md). The frame on its way to the screen is turned by the mouse
+movement that came after the frame had read the mouse, so what you see of your aim is a few milliseconds newer.
+- `r_lateLatch 2` (the default): the graphics card reads the mouse itself when it gets to the scene. `1`: the camera is turned as the
+  frame is handed over. `0`: off. It can be changed while playing and is saved.
+- Only the picture is newer: your shots go where they always went, which is where the next frame looks.
+- The weapon, its muzzle flash and the HUD stay where they are on the screen; names over heads and objective markers are where they are without it.
+- It does nothing while something else decides where you look: menus, killcams, spectating, prone, ladders, turrets, vehicles, being frozen in place.
+- With Vulkan the view also follows the mouse on every frame. Since P0033 it moved at the 200 Hz of the commands (B0049).
+
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.
 

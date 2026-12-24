@@ -80,6 +80,7 @@ static VkCommandBuffer s_cmd;
 static VkTexture s_color, s_depth;
 static GfxVkBuffer s_readback;
 typedef std::vector<u32> Picture;
+static u32 s_meshUsed;
 
 GfxDevice *VkRecording()
 {
@@ -128,6 +129,7 @@ static void EndFrame()  // VkFrame_Submit
 static Picture Pixels()
 {
 	vk.DeviceWaitIdle(gfxVk.device);
+	s_meshUsed = 0;
 	const u32 *pixels = (const u32 *)s_readback.allocation.mapped;
 	return Picture(pixels, pixels + SIZE * SIZE);
 }
@@ -364,6 +366,8 @@ static void MakeShaders()
 	gfxCmdBufState.prim.vertexDecl = (IDirect3DVertexDeclaration9 *)s_shaders.layout;
 }
 
+static VkGeometryBuffer s_mesh, s_indices;  // for indexed draws: a frame's vertices, and 0, 1, 2...
+
 extern "C" void Vk_R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0);
 extern "C" void Vk_R_ChangeState_1(GfxCmdBufState *state, unsigned int stateBits1);
 
@@ -428,7 +432,31 @@ struct Scene
 		gfxCmdBufState.pixelShader = pixels ? &s_shaders.color : nullptr;
 		VkDraw_Up(&gfxCmdBufState.prim, 4, (u32)vertices.size() / 3, vertices.data(), sizeof(Vertex));
 	}
+
+	void DrawIndexed(const MaterialVertexShader &vs, const std::vector<Vertex> &vertices)
+	{
+		gfxCmdBufState.vertexShader = &vs;
+		gfxCmdBufState.pixelShader = &s_shaders.color;
+		memcpy((char *)s_mesh.buffer.allocation.mapped + s_meshUsed, vertices.data(), vertices.size() * sizeof(Vertex));
+		GfxCmdBufPrimState *prim = &gfxCmdBufState.prim;
+		prim->streams[0].vb = (IDirect3DVertexBuffer9 *)&s_mesh;
+		prim->streams[0].offset = s_meshUsed;
+		prim->streams[0].stride = sizeof(Vertex);
+		prim->indexBuffer = (IDirect3DIndexBuffer9 *)&s_indices;
+		s_meshUsed += (u32)(vertices.size() * sizeof(Vertex));
+		VkDraw_Indexed(prim, 0, (u32)vertices.size() / 3);
+	}
 };
+
+static void MakeMesh()
+{
+	const u32 usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+	CHECK(GfxVkBuffer_Create(&s_mesh.buffer, 1 << 16, usage, true) && GfxVkBuffer_Create(&s_indices.buffer, 1024, usage, true), "buffers");
+	s_mesh.current = s_mesh.buffer.buffer;
+	s_indices.current = s_indices.buffer.buffer;
+	for (u32 i = 0; i < 512; i++)
+		((u16 *)s_indices.buffer.allocation.mapped)[i] = (u16)i;
+}
 
 // Tetrahedra all around the eye, each in its own object space, coloured by corner.
 static std::vector<Vertex> Shape(std::mt19937 &rng, float size)
@@ -529,7 +557,7 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 	{
 		scene.world = Place(rng, 100);
 		const std::vector<Vertex> shape = Shape(rng, 20);
-		switch (i % 6)
+		switch (i % 7)
 		{
 		case 0:
 			scene.Set(0, WORLD_VIEW_PROJECTION + 2, 4);
@@ -567,6 +595,21 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 			scene.Usual();                       // and back, with values the registers had before it
 			scene.Draw(s_shaders.usual, shape);
 			scene.Draw(s_shaders.screen, shape);  // another shader, nothing set in between
+			break;
+		}
+		case 5:
+		{
+			// a sprite of the weapon's muzzle flash: the scene's matrices, and it stays where the frame's camera puts it
+			Scene flash(gun);
+			flash.source.viewParms3D = &scene.viewParms;
+			flash.world = scene.world;
+			flash.Usual();
+			vkLatch.still = vkLatch.viewParms != nullptr;
+			flash.DrawIndexed(s_shaders.screen, shape);
+			CHECK(!vkLatch.still, "the next draw is the weapon's too");
+			// what it left in the registers turns again
+			scene.Usual();
+			scene.Draw(s_shaders.usual, shape);
 			break;
 		}
 		default:
@@ -830,6 +873,18 @@ static void TestKinds()
 	source.viewParms3D = &other;
 	CHECK(!VkLatch_MatrixKind(&source, VIEW_PROJECTION + 2, 0, 4), "another camera turned");
 	vkLatch = {};
+
+	// the sprites on the player's weapon, by the mark in front of their indices
+	static GfxBackEndData data;
+	static unsigned short indices[2][64];
+	for (int i = 0; i < 2; i++)
+	{
+		data.mesh[i].indices = indices[i];
+		data.mesh[i].totalIndexCount = 64;
+		memcpy(indices[i] + 12, CAMERA_LATCH_WEAPON_MARK, sizeof(CAMERA_LATCH_WEAPON_MARK));
+		for (int at = 0; at <= 64; at++)
+			CHECK(VkLatch_IsWeaponSprite(&data, indices[i] + at) == (at == 16), "mesh %d, index %d", i, at);
+	}
 }
 
 int main()
@@ -847,6 +902,7 @@ int main()
 	gfxCmdBufState.renderTargetId = 1;
 	CHECK(GfxVkBuffer_Create(&s_readback, SIZE * SIZE * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
 	MakeShaders();
+	MakeMesh();
 	TestScenes();
 	TestWhen();
 	GfxVk_WaitIdle();
@@ -857,5 +913,7 @@ int main()
 	GfxVkImage_Destroy(&s_color.image);
 	GfxVkImage_Destroy(&s_depth.image);
 	GfxVkBuffer_Destroy(&s_readback);
+	GfxVkBuffer_Destroy(&s_mesh.buffer);
+	GfxVkBuffer_Destroy(&s_indices.buffer);
 	return Finish("late latch");
 }

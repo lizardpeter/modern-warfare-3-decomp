@@ -276,12 +276,13 @@ static bool GiveConstants(GfxDevice *device, GfxVkStage stage, const VkEngineSha
 	u32 missing = 0;
 	for (u32 i = 0; i < CONSTANT_WORDS; i++)
 		missing |= shader->readConstants[i] & ~constants->copied[i];
-	if (missing)
+	const bool still = stage == GFXVK_VS && vkLatch.still && s_cameraRowCount;
+	if (missing || still)
 	{
 		// The registers from c0 to the last one it reads, in a new place: draws already recorded read the old one. All of a
 		// matrix the late latch turns, as each of its rows takes the others.
 		u32 count = shader->floatConstants;
-		const u32 cameraRowCount = stage == GFXVK_VS ? s_cameraRowCount : 0;
+		const u32 cameraRowCount = stage == GFXVK_VS && !still ? s_cameraRowCount : 0;
 		for (u32 i = 0; i < cameraRowCount; i++)
 			if (s_cameraRows[i].first < shader->floatConstants && s_cameraRows[i].first + s_cameraRows[i].count > count)
 				count = s_cameraRows[i].first + s_cameraRows[i].count;
@@ -299,6 +300,8 @@ static bool GiveConstants(GfxDevice *device, GfxVkStage stage, const VkEngineSha
 			if (rows->first < shader->floatConstants && !VkLatch_Patch(upload.offset + rows->first * 16, rows->count, rows->kind))
 				return false;
 		}
+		if (still)
+			memset(constants->copied, 0, sizeof(constants->copied));  // this copy is for this draw only
 	}
 	device->SetConstants(stage, 0, constants->buffer, constants->offset, size);
 	return true;
@@ -419,6 +422,7 @@ void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles
 	device->SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
 	if (!device->DrawIndexed(triangles * 3, 1, baseIndex, 0, 0))
 		Fail("a draw", gfxVk.error);
+	vkLatch.still = false;
 }
 
 void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primitives, const void *vertices, u32 stride)

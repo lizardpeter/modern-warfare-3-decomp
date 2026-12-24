@@ -170,3 +170,93 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
      player's own view with a weapon, and effects, haven't been compared.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
    flip, HDR, then Reflex and late latch (flip model was deferred to this, docs/roadmap.md).
+
+## The late latch
+
+**P0043.** A frame reads the mouse when it starts, and is then built, recorded and queued for some milliseconds before the GPU
+draws its scene. The late latch turns the frame's camera by what the mouse did in the meantime. From black-ops-2-decomp's P0165; the
+arithmetic (`enhanced/include/enhanced/camera_latch.h`) and the way the GPU reads the mouse are its, the rest is made for this engine.
+
+| `r_lateLatch` | When the camera is turned |
+| --- | --- |
+| 0 | not at all |
+| 1 | by the render thread, as it submits the frame |
+| 2 (default) | by the GPU, when it reaches the frame's scene: also what the mouse did while the frame waited in the queue and its shadow maps were drawn |
+
+It changes what is drawn, never what is played: the counts are read without being taken (`CameraLatch_MouseNow`), the next frame
+takes them in CL_MouseMove as always, and a shot goes where the command says.
+
+### Where the camera is in the constants
+
+Black Ops 2 has its camera at fixed places in constant buffers that all shaders share, so its shaders read it through a turn. Direct3D 9
+shaders each have their registers where their pass's arguments put them. But the engine sets every one of them, from a code
+constant's number, in one function (`SetVertexConstantFromCode`, vk_shade.cpp). So `VkLatch_MatrixKind` knows of each matrix as it is
+set whether it ends in the scene's clip or view space or starts from it, and `VkConstants_SetMatrix` remembers the registers. When a
+draw's registers are copied into the upload ring, the matrices among them are put on a list: place, form, rows.
+
+The list is worked off on the GPU, by a compute shader recorded ahead of the scene and dispatched indirectly, as the list is only
+complete when the frame is submitted. It turns the matrices in the ring, where the draws then read them:
+
+- **No shader, pipeline or draw differs.** Two passes that have to agree on depth to the bit (the depth prepass and what it is for) read the same
+  bits, turned the same way. With no movement nothing is written at all, so the frame is the one without the latch, to the bit.
+- **What a shader makes from the matrix turns with it:** the place on the screen where it looks up the resolved scene or the float
+  depth. Shadow lookups go through the world and stay.
+- **Shared constants just work:** what is listed is a copy in the ring, however many draws read it.
+- **It costs** a few nanoseconds a draw on the CPU (one word written) and one dispatch, 64 matrices a group, on the GPU. Turning
+  thousands of matrices on the render thread before the submission would have delayed the very submission that is to be late.
+
+A clip position turned about the eye is the old one times one 4 x 4 matrix, whatever world matrix came before it. What the passes ask for (every
+technique set of the default zones, and a scan of all other multiplayer zones):
+
+| Code matrix | Registers | Passes in the default zones | Turned by |
+| --- | --- | --- | --- |
+| View projection, transposed | c0-c3 | 11,318 of 12,018 | mixing its rows (they are the clip coordinates) |
+| World view projection, transposed | c0-c3 | 693 | the same |
+| World view, transposed (particle clouds, the red dot sight) | c4, c12, c20 | 10 | mixing its rows by the view's rotation |
+| World view's inverse, and its transpose | c12, c28 | 235, 2 | the same rotation, rows mixed or each row |
+| Inverse view projection, transposed (`post_light`) | c4 | 1 | each row by the inverse turn |
+| World, projection, shadow and outdoor lookup | | | not turned |
+
+No pass asks for a part of a matrix that couldn't be turned by itself; one that did would be drawn unturned, and the log would say so.
+
+### What turns
+
+- **Turned:** what is drawn with the scene's own view parms: world, models, players, effects, the sky, in the float depth pass, the
+  prepass and the lit passes; and the squares the CPU places in clip space with the camera (the sun, its glare, the occlusion queries).
+- **Not turned, because it moves with the camera:** the weapon (`R_ChangeDepthHackNearClip`'s 2) and the sprites of its muzzle flash. Those are in one mesh with
+  all other effects, so FXIR_DrawSpriteElems' sprites that move with an effect bolted to the weapon get a run of their own with a mark in front
+  (`Enhanced_DrawSpriteElement`), and the draw that finds the mark takes its constants unturned. The smoke it leaves behind turns with the world.
+- **Not turned, because it doesn't look through the camera:** shadow maps, 2D, post effects, a picture in picture.
+- **A frame late, as without the latch:** names over players' heads and objective markers, which are 2D pictures. Sprites and particle
+  clouds face where the camera was: up to the turn's angle, a fraction of a degree.
+
+### Culling
+
+What the camera may turn to must not have been culled. R_RenderScene gives R_GenerateSortedDrawSurfs two views, one to cull with and one to
+draw with (`r_lockPvs` needs them apart); `Enhanced_GenerateSortedDrawSurfs` widens the first. The effects' own planes are widened alike
+(`Enhanced_FX_SetupCamera`). There is room for 1.5 degrees plus twice what the view turned this frame, at most 12, and the latch stops there. The sun's shadow
+maps are fitted to the camera, which stays the frame's own.
+
+### When it keeps its hands off
+
+CL_MouseMove says whether the mouse alone turns the view (not while strafing with it, without mouse look, or where a speed limit holds the turn back). The scene
+also has to be the predicted player's (not a killcam, someone spectated, a demo, third person), and the player free to turn: not frozen, dead,
+linked, prone, mantling, on a ladder, on a turret or in a vehicle. And the mouse has to go to the game, not to a menu, the console or another window. The pitch
+stops where the game's does. A high resolution screenshot is never latched. Otherwise the scene is drawn as if `r_lateLatch` were 0.
+
+### The view's own angles (B0049)
+
+Commands are made at fixed 5 ms ticks (P0033), and the predicted player looks where the newest command does. The view was made from that: above
+200 frames a second it only turned with some of the frames, by movement up to 5 ms old. `Enhanced_CalcViewValues` now makes it from
+the angles the frame's own mouse movement gave, which is also what the latch has to start from. So far with Vulkan only.
+
+### How it is checked
+
+- `tests/vulkan/engine/test_latch.cpp`, on a real driver under the validation layers: 24 scenes of 180 objects drawn through converted shaders
+  that use the matrices in each of the ways above. Latched, by the CPU and by the GPU, in one submission and in several, each is the scene
+  drawn with the camera really turned (at most 4 pixels of 65,536 differ by more than a step, on edges), and without a movement the unlatched one to the bit. The
+  mouse is read at the submission (CPU) or when the GPU gets there, also when the report comes after the submission; a torn record gives the submission's counts.
+- `tests/enhanced/test_late_latch.py`, on the game's own code in emulation: `d` counts more turn the camera to where CL_MouseMove would have put it with them in
+  the frame; every corner of the turned view is culled for; each case above where it must keep off, it does; the weapon's sprites are kept apart.
+- In the game, `r_lateLatchTest 1` turns the camera late by `r_lateLatchTestYaw` and `r_lateLatchTestPitch` degrees, `2` turns the frame's own view by
+  them: the two pictures have to be the same.

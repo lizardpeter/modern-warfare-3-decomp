@@ -16,6 +16,7 @@ struct VkLatchState
 {
 	const GfxViewParms *viewParms;  // the latched scene's, from VkLatch_BeginScene to the frame's end; null: no scene is
 	bool billboards;                // what is drawn in clip space now was placed there through the scene's camera on the CPU
+	bool still;                     // the next draw's sprites belong to the player's weapon, whatever its registers say
 };
 extern VkLatchState vkLatch;  // the render thread's
 
@@ -39,6 +40,8 @@ enum : u32
 	VKLATCH_CAMERA = 8,  // set in every kind but 0
 };
 u32 VkLatch_MatrixKind(const GfxCmdBufSourceState *source, u32 codeConst, u32 firstRow, u32 rowCount);
+// Whether indices about to be drawn are a sprite's that moves with the player's weapon (CAMERA_LATCH_WEAPON_MARK).
+bool VkLatch_IsWeaponSprite(const GfxBackEndData *data, const unsigned short *indices);
 // `rowCount` registers from `offset` (bytes, in the frame's upload ring) are to be turned before the scene is drawn. False: no
 // room.
 bool VkLatch_Patch(VkDeviceSize offset, u32 rowCount, u32 kind);

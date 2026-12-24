@@ -14,7 +14,12 @@ those counts in the frame. Here, in the game's own terms (the pictures are tests
   scene isn't latched and is culled as it always was.
 - The view is made from the frame's own mouse movement, not from the last 5 ms command's (B0049), and the predicted state
   keeps its own angles; not where the mouse doesn't turn the view freely, nor when the game draws with Direct3D.
-- R_RenderScene's call goes through the loader's hook.
+- The effects are culled one by one with side planes that hold every corner of the turned view too, and with the game's own
+  while the latch is off.
+- A sprite of an effect bolted to the player's own weapon that moves with it gets a run of the mesh of its own, its mark in front
+  and a gap behind, through the game's own functions; every other sprite is drawn as the game does, the ones it left in the
+  world (smoke) included.
+- The three calls go through the loader's hooks.
 """
 import math
 import random
@@ -310,18 +315,106 @@ def check_the_view_has_the_frames_own_movement(ctx):
             assert after == predicted, f"input {i}: the predicted state's angles were changed"
 
 
-def check_the_hook_is_in_the_table(ctx):
-    h = next(h for h in CALL_HOOKS if h.hook == "Enhanced_GenerateSortedDrawSurfs")
+def check_effects_are_culled_as_wide(ctx):
+    math_imports(ctx)
+    rng = random.Random(7)
+    for i in range(40):
+        look, tan = (rng.uniform(-80, 80), rng.uniform(-180, 180)), (rng.uniform(0.3, 1.8), rng.uniform(0.2, 1.0))
+        axes = axis_of(*look)
+        refdef, view = bytes(0x100), struct.pack("<2f3f", *tan, 1.0, 2.0, 3.0) + b"".join(struct.pack("<3f", *a) for a in axes) + bytes(4)
+        turn = rng.uniform(0, 0.1)
+
+        def setup(w, mode):
+            dvar(w, "r_lateLatch", 0, struct.pack("<i", mode))
+            dvar(w, "r_lateLatchTest", 1, struct.pack("<i", 0))
+            w.write(dll_static(MOUSE) + 0x14, struct.pack("<f", turn))
+        fakes = ctx.hooks({"VkLatch_Available": lambda mu: 1})
+        args = [refdef, view, ("f", 0.0), 0, bytes(0xB0)]
+        own = ctx.m.call(ctx.original("FX_SetupCamera"), args, "void")[1][2]
+        off = ctx.m.call(ctx.enhanced("Enhanced_FX_SetupCamera"), args, "void", lambda w: setup(w, 0), fakes, {})[1]
+        on = ctx.m.call(ctx.enhanced("Enhanced_FX_SetupCamera"), args, "void", lambda w: setup(w, 2), fakes, {})[1]
+        assert off[2] == own, f"input {i}: other planes with the latch off"
+        assert on[1] == view, f"input {i}: the view itself was changed"
+        assert on[2][:0x20] == own[:0x20] and on[2][0x60:] == own[0x60:], f"input {i}: more than the side planes changed"
+        most = min(max(1.5 * RAD + 2 * turn, 1.5 * RAD), 0.21) / RAD
+        planes = [struct.unpack_from("<4f", on[2], 0x20 + 16 * k) for k in range(4)]
+        for t in range(9):
+            forward, left, up = axis_of(look[0] + (t // 3 - 1) * most, look[1] + (t % 3 - 1) * most)
+            for corner in range(4):
+                d = [forward[k] + left[k] * tan[0] * (1 if corner & 1 else -1) + up[k] * tan[1] * (1 if corner & 2 else -1) for k in range(3)]
+                assert all(sum(n * v for n, v in zip(plane, d)) > 0 for plane in planes), f"input {i}: a corner is culled"
+
+
+FX = SCRATCH + 0xD0000   # the draw state, the system, its effect, bolts, the element's definition, the mesh
+DRAW, SYSTEM, EFFECT, BOLTS, ELEM_DEF, GLOB = (FX + 0x400 * i for i in range(6))
+
+
+def check_weapon_sprites_are_kept_apart(ctx):
+    mark = struct.pack("<4H", 0xFFFF, 0x4C54, 0x4348, 0x5750)
+    INDICES = ctx.m.heap  # the one buffer among the arguments (one more than the function takes), to have it back after
+    for flags, bolt, handle, mode, limit, pending, apart in (
+            (0x86, 2, 0x800, 2, 0x100, 6, True), (0x5000086, 2, 0x801, 1, 0x100, 0, True), (0xC0, 2, 0x800, 2, 0x100, 6, True),
+            (0x46, 2, 0x800, 2, 0x100, 6, False), (0x86, 0xFF, 0, 2, 0x100, 6, False), (0x86, 2, 5, 2, 0x100, 6, False),
+            (0x86, 2, 0xFFF, 2, 0x100, 6, False), (0x86, 2, 0x800, 0, 0x100, 6, False), (0x86, 2, 0x800, None, 0x100, 6, False),
+            (0x86, 2, 0x800, 2, 0x12, 6, True)):
+        log = []
+
+        def element(mu):
+            """FXIR_DrawElement's fake: six more indices, a run of its own when none is being gathered."""
+            log.append(("element", mu.reg_read(X.UC_X86_REG_RDX), mu.reg_read(X.UC_X86_REG_R9) & 0xFFFF))
+            used, = struct.unpack("<I", bytes(mu.mem_read(GLOB + 8, 4)))
+            indices, count = struct.unpack("<QI", bytes(mu.mem_read(SYSTEM, 12)))
+            mu.mem_write(INDICES + 2 * used, struct.pack("<6H", *range(6)))
+            mu.mem_write(GLOB + 8, struct.pack("<I", used + 6))
+            mu.mem_write(SYSTEM, struct.pack("<QI", indices if count else INDICES + 2 * used, count + 6))
+
+        def surf(mu):
+            rsp = mu.reg_read(X.UC_X86_REG_RSP)
+            log.append(("run", (mu.reg_read(X.UC_X86_REG_R8) - INDICES) // 2, mu.reg_read(X.UC_X86_REG_R9) & 0xFFFFFFFF,
+                        mu.reg_read(X.UC_X86_REG_RDX), struct.unpack("<Q", bytes(mu.mem_read(rsp + 0x28, 8)))[0]))
+
+        def setup(w):
+            w.write(DRAW, struct.pack("<5Q", SYSTEM, EFFECT, 0, 0, GLOB))
+            w.write(SYSTEM, struct.pack("<QI4xQQ", INDICES if pending else 0, pending, 0x77 if pending else 0, 0x88 if pending else 0))
+            w.ptr(SYSTEM + 0x20, EFFECT)
+            w.ptr(SYSTEM + 0x30, BOLTS)
+            w.write(EFFECT + 0x2A, bytes([bolt]))
+            w.u32(BOLTS + 0x40, handle | 0x123000)
+            w.u32(ELEM_DEF, flags)
+            w.u32(GLOB + 8, pending)
+            w.ptr(GLOB + 0x18, INDICES)
+            w.u32(GLOB + 0x40, limit)
+            if mode is not None:
+                dvar(w, "r_lateLatch", 0, struct.pack("<i", mode))
+        fakes = ctx.hooks({"FXIR_DrawElement": element, "FX_AddCodeSurf": surf, "R_WarnOncePerFrame": lambda mu: 0})
+        got = ctx.m.call(ctx.enhanced("Enhanced_DrawSpriteElement"), [0, ELEM_DEF, 0x999, 0x1234, DRAW, b"\x07\x00" * 0x100], "void", setup, fakes, {})
+        assert not isinstance(got[0], str), got[0]
+        after = got[1][0]
+        what = f"flags {flags:#x}, bolt {bolt:#x} to {handle:#x}, r_lateLatch {mode}"
+        if not apart:
+            assert log == [("element", ELEM_DEF, 0x1234)], f"{what}: {log}"
+            continue
+        at = pending + 4
+        want = [("run", 0, 6, 0x77, 0x88)] * bool(pending) + [("element", ELEM_DEF, 0x1234)]
+        if limit == 0x100:
+            assert log == want + [("run", at, 6, 0, 0)], f"{what}: {log}"
+            assert after[2 * pending:2 * at] == mark and after[2 * at + 12:2 * at + 20] == bytes(8), f"{what}: {after[:64].hex()}"
+        else:
+            assert log[:2] == want and log[2][:3] == ("run", at, 6), f"{what}, no room behind it: {log}"
+
+
+def check_the_hooks_are_in_the_table(ctx):
     table = ctx.recon.exports["iw5_call_hooks"]
-    callee = ctx.original("R_GenerateSortedDrawSurfs")
-    for i in range(struct.unpack("<Q", bytes(ctx.m.mu.mem_read(table, 8)))[0]):
-        rva, target, original = struct.unpack("<QQ5s3x", bytes(ctx.m.mu.mem_read(table + 8 + CALL_HOOK_SIZE * i, CALL_HOOK_SIZE)))
-        if rva == h.site:
-            assert target == ctx.enhanced("Enhanced_GenerateSortedDrawSurfs")
-            assert struct.unpack("<Bi", original) == (0xE8, callee - (callee - h.callee + h.site + 5))
-            return
-    raise AssertionError("no call hook at R_GenerateSortedDrawSurfs")
+    rows = [struct.unpack("<QQ5s3x", bytes(ctx.m.mu.mem_read(table + 8 + CALL_HOOK_SIZE * i, CALL_HOOK_SIZE)))
+            for i in range(struct.unpack("<Q", bytes(ctx.m.mu.mem_read(table, 8)))[0])]
+    for hook, callee in (("Enhanced_GenerateSortedDrawSurfs", "R_GenerateSortedDrawSurfs"), ("Enhanced_FX_SetupCamera", "FX_SetupCamera"),
+                         ("Enhanced_DrawSpriteElement", "FXIR_DrawElement")):
+        h = next(h for h in CALL_HOOKS if h.hook == hook)
+        base = ctx.original(callee) - h.callee
+        found = [(target, original) for rva, target, original in rows if rva == h.site]
+        assert found == [(ctx.enhanced(hook), struct.pack("<Bi", 0xE8, h.callee - (h.site + 5)))], f"{hook}: {found}"
+        assert bytes(ctx.m.mu.mem_read(base + h.site, 5)) == found[0][1], f"{hook}: not a call to {callee}"
 
 
 CHECKS = [check_the_latch_turns_as_the_game_would, check_it_keeps_its_hands_off, check_the_view_has_the_frames_own_movement,
-          check_the_hook_is_in_the_table]
+          check_effects_are_culled_as_wide, check_weapon_sprites_are_kept_apart, check_the_hooks_are_in_the_table]

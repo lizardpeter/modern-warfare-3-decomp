@@ -56,6 +56,12 @@ CALL_HOOKS = [
     # P0043: R_RenderScene's call to R_GenerateSortedDrawSurfs, with a view to cull with that is wide enough to turn later
     CallHook(0x1F9460, 0x1F86E0, "?R_GenerateSortedDrawSurfs@@YAXHHPEAXPEBUGfxViewParms@@1@Z",
              "Enhanced_GenerateSortedDrawSurfs", "enhanced/client_mp/cl_latch.cpp"),
+    # P0043: FX_Update2's call to FX_SetupCamera, the effects' culling as wide
+    CallHook(0x148D0E, 0x14E3E0, "?FX_SetupCamera@@YAXPEBXPEBURefdefView@@MHPEAUFxCamera@@@Z", "Enhanced_FX_SetupCamera",
+             "enhanced/client_mp/cl_latch.cpp"),
+    # P0043: FXIR_DrawSpriteElems' call to FXIR_DrawElement, the player's own weapon's sprites kept apart
+    CallHook(0x1250A9, 0x126B80, "?FXIR_DrawElement@@YAXPEBUFxCamera@@PEBUFxElemDef@@PEBXGPEAUFxDrawState@@@Z",
+             "Enhanced_DrawSpriteElement", "enhanced/client_mp/cl_latch.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

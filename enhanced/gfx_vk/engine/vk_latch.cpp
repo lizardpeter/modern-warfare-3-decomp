@@ -4,6 +4,7 @@
 
 #include "vk_latch.h"
 #include "latch_spv.h"
+#include "gfx_d3d/rb_backend.h"
 #include "qcommon/dvar.h"
 #include "vk_platform.h"
 
@@ -368,6 +369,17 @@ u32 VkLatch_MatrixKind(const GfxCmdBufSourceState *source, u32 codeConst, u32 fi
 		return 0;
 	}
 	return VKLATCH_CAMERA | (mixed ? VKLATCH_MIXED : 0) | matrix;
+}
+
+bool VkLatch_IsWeaponSprite(const GfxBackEndData *data, const unsigned short *indices)
+{
+	for (u32 i = 0; i < 2; i++)  // the effects' meshes: transparent and emissive
+	{
+		const GfxMeshData *mesh = &data->mesh[i];
+		if (indices >= mesh->indices + 4 && indices < mesh->indices + mesh->totalIndexCount)
+			return !memcmp(indices - 4, CAMERA_LATCH_WEAPON_MARK, sizeof(CAMERA_LATCH_WEAPON_MARK));
+	}
+	return false;
 }
 
 bool VkLatch_Patch(VkDeviceSize offset, u32 rowCount, u32 kind)
