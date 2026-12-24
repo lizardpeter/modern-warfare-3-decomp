@@ -8,6 +8,7 @@
 
 #include "engine.h"
 #include "r_latency.h"
+#include "vk_latch.h"
 #include "vk_platform.h"
 #include "vk_pipelines.h"
 #include "window.h"
@@ -216,6 +217,7 @@ extern "C" void Vk_R_BeginRegistration(vidConfig_t *vidConfigOut)
 	R_RegisterDvars();
 	VkPipelines_RegisterDvars();
 	Vk_RegisterLatencyDvars();
+	VkLatch_RegisterDvars();
 	R_RegisterCmds();
 
 	memset(data_144431D80, 0, sizeof(data_144431D80));

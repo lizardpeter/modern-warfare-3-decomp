@@ -15,6 +15,7 @@
 // any player type other than normal, noclip or ufo, keeps the original's.
 #include "cgame_mp/cg_local_mp.h"
 #include "client_mp/client_mp.h"
+#include "enhanced/camera_latch.h"
 #include "enhanced/render_time.h"
 
 // Store 1406282F0 and its copies: the view's origin moved forward by the player's velocity to the render time.
@@ -42,8 +43,25 @@ void CG_StepViewToRenderTime()
 	}
 }
 
+// The predicted state's view angles are the newest command's, which P0033 makes at 5 ms ticks: above 200 frames a second the
+// view would turn only with every other frame, by up to 5 ms old mouse movement (B0049). The view is made from the angles
+// the frame's own mouse movement gives; the predicted state gets its own back, as nothing but the view is to change.
 extern "C" void Enhanced_CalcViewValues(int localClientNum)
 {
+	float *viewangles = cgArray[0].predictedPlayerState.viewangles;
+	const float pitch = viewangles[0], yaw = viewangles[1];
+	float newest[2];
+	const bool turned = CameraLatch_NewestAngles(newest);
+	if (turned)
+	{
+		viewangles[0] = newest[0];
+		viewangles[1] = newest[1];
+	}
 	CalcViewValues(localClientNum);
+	if (turned)
+	{
+		viewangles[0] = pitch;
+		viewangles[1] = yaw;
+	}
 	CG_StepViewToRenderTime();
 }

@@ -17,12 +17,18 @@ struct cg_predictedPlayerState
 {
 	int commandTime;  // the newest user command's serverTime once predicted
 	int pm_type;      // 0 normal, 1 normal linked, 2 noclip, 3 ufo; 6 intermission (CalcViewValues 140074E60)
-	char unknown8[0x1C - 0x8];
+	char unknown8[0xC - 0x8];
+	int pm_flags;     // PM_UpdateViewAngles (140034930) limits the view with 1 prone, 4 mantling, 8 on a ladder, 0x80000
+	char unknown10[0x1C - 0x10];
 	float origin[3];
 	float velocity[3];  // units per second
-	char unknown34[0xF8 - 0x34];
+	char unknown34[0x60 - 0x34];
+	float delta_angles[3];  // added to a command's angles (PM_UpdateViewAngles)
+	char unknown6C[0xF8 - 0x6C];
 	int linkFlags;  // 0x203800: the view rides a turret or vehicle (CalcViewValues takes it from there)
-	char unknownFC[0x3370 - 0xFC];
+	char unknownFC[0x158 - 0xFC];
+	float viewangles[3];  // the newest command's angles plus delta_angles, the pitch within 85 degrees
+	char unknown164[0x3370 - 0x164];
 };
 
 // cg.refdef (1406282D8): the view the frame is drawn from.
@@ -44,7 +50,9 @@ struct cg_s
 	int frametime;
 	int time;
 	int oldTime;
-	char unknown6B208[0x6B228 - 0x6B208];
+	char unknown6B208[0x6B214 - 0x6B208];
+	int renderingThirdPerson;
+	char unknown6B218[0x6B228 - 0x6B218];
 	cg_refdef refdef;
 	char unknown6B270[0x70150 - 0x6B270];
 	// CalcViewValues leaves refdef.vieworg in both; CG_DrawActiveFrame hands them with the view angles to 14001DFA0
@@ -60,6 +68,9 @@ static_assert(__builtin_offsetof(cg_s, viewOrigin) == 0x70150, "cg_s::viewOrigin
 static_assert(__builtin_offsetof(cg_s, viewOriginFinal) == 0x7015C, "cg_s::viewOriginFinal (Store 14062D20C)");
 static_assert(__builtin_offsetof(cg_s, predictedPlayerState.velocity) == 0x28, "playerState_s::velocity");
 static_assert(__builtin_offsetof(cg_s, predictedPlayerState.linkFlags) == 0xF8, "playerState_s at Store 1405BD1A8");
+static_assert(__builtin_offsetof(cg_s, predictedPlayerState.delta_angles) == 0x60, "playerState_s::delta_angles");
+static_assert(__builtin_offsetof(cg_s, predictedPlayerState.viewangles) == 0x158, "playerState_s at Store 1405BD208");
+static_assert(__builtin_offsetof(cg_s, renderingThirdPerson) == 0x6B214, "cg_s::renderingThirdPerson (Store 1406282C4)");
 
 extern cg_s cgArray[1];
 

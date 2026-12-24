@@ -1091,7 +1091,7 @@ static bool SubmitFrame(GfxVkFrame *frame, bool last)
 	submit.signalSemaphoreInfoCount = presents ? 2 : 1;
 	submit.pSignalSemaphoreInfos = signals;
 	VkLatencySubmissionPresentIdNV latencyId;
-	GfxVkLatency_BeforeSubmit(&latencyId, &submit, last);
+	GfxVkLatency_BeforeSubmit(&latencyId, &submit);
 	result = GfxVk_Submit(&submit, last ? frame->fence : VK_NULL_HANDLE);
 	if (result != VK_SUCCESS)
 		return Lost("vkQueueSubmit2", result);

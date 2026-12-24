@@ -1,6 +1,7 @@
 // Vulkan's version of gfx_d3d/rb_draw3d.cpp's RB_StandardDrawCommands (engine.h).
 
 #include "engine.h"
+#include "vk_latch.h"
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_init.h"
 #include "gfx_d3d/r_model_lighting.h"
@@ -46,6 +47,10 @@ extern "C" void Vk_RB_StandardDrawCommands(GfxViewInfo *viewInfo)
 	}
 	R_ProcessWorkerCmdsWithTimeout(RB_IsOpaqueReady, 1);
 	RB_PatchModelLighting((const GfxModelLightingPatch *)data->modelLightingPatchList, data->modelLightingPatchCount);
+
+	// P0043: from here on the scene's own camera is drawn through
+	if (!viewInfo->isPIPScene)
+		VkLatch_BeginScene(data, (const GfxViewParms *)viewInfo->viewParms);
 
 	GfxCmdBuf cmdBuf;
 	bool depthPrepass = r_depthPrepass->current.integer != 0;
@@ -93,9 +98,11 @@ extern "C" void Vk_RB_StandardDrawCommands(GfxViewInfo *viewInfo)
 			sub_1401B9020(viewInfo);
 	}
 	RB_StandardDrawCommands_PreDrawOcclusionQueriesAndSun(viewInfo);
+	vkLatch.billboards = true;  // the sun, its glare and the lights' queries: squares placed in clip space
 	RB_DrawOcclusionQueries(data_14418F0F8->viewInfoIndex);
 	RB_StandardDrawCommands_PreDrawOcclusionQueriesAndSun(viewInfo);
 	RB_DrawSun(data_14418F0F8->viewInfoIndex);
+	vkLatch.billboards = false;
 	R_ProcessWorkerCmdsWithTimeout(RB_IsEmissiveReady, 1);
 	if (viewInfo->needsDistortionResolve)
 	{
@@ -106,7 +113,9 @@ extern "C" void Vk_RB_StandardDrawCommands(GfxViewInfo *viewInfo)
 	R_InitContext(data, &cmdBuf);
 	R_DrawEmissive(viewInfo, &viewInfo->drawList[5], &cmdBuf);
 	RB_StandardDrawCommands_PreDrawOcclusionQueriesAndSun(viewInfo);
+	vkLatch.billboards = true;
 	RB_DrawSunPostEffects(data_14418F0F8->viewInfoIndex);
+	vkLatch.billboards = false;
 
 	((GfxBackEndData *)data)->endFence = data_144435AF8[(unsigned int)data_144435BF8];
 	data_144435BF8 = (data_144435BF8 + 1) & 31;

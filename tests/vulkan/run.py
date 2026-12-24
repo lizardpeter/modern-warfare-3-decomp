@@ -39,6 +39,8 @@ def compile_shader(name, source, *flags):
 
 
 def build():
+    # the late latch's compute shaders are committed compiled: from these sources
+    subprocess.run([sys.executable, ROOT / "tools" / "renderer" / "compile_latch.py", "--check"], check=True)
     for shader in sorted((HERE / "shaders").iterdir()):
         compile_shader(shader.name, shader.name)
     for name, (source, flags) in VARIANTS.items():

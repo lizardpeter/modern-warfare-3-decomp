@@ -4,6 +4,7 @@
 
 #include <string.h>
 
+#include "vk_latch.h"
 #include "vk_setters.h"
 #include "universal/q_shared.h"
 
@@ -36,9 +37,12 @@ static inline void SetVertexConstantFromCode(GfxCmdBufContext context, const Mat
 	if (R_VertexConstantUpToDate(context, arg))
 		return;
 	unsigned int index = arg->u.codeConst.index;
-	const float *data = index < 0x54 ? context.source->consts[index]
-		: R_GetCodeMatrix(context.source, index, arg->u.codeConst.firstRow);
-	VkConstants_Set(GFXVK_VS, arg->dest, data, arg->u.codeConst.rowCount);
+	const unsigned int firstRow = arg->u.codeConst.firstRow, rowCount = arg->u.codeConst.rowCount;
+	if (index < 0x54)
+		VkConstants_Set(GFXVK_VS, arg->dest, context.source->consts[index], rowCount);
+	else
+		VkConstants_SetMatrix(arg->dest, R_GetCodeMatrix(context.source, index, firstRow), rowCount,
+			VkLatch_MatrixKind(context.source, index, firstRow, rowCount));
 }
 
 // For R_SetVertexShaderConstantFromCode (Store 1401FC720).

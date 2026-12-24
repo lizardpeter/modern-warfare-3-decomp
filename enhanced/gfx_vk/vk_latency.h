@@ -60,9 +60,6 @@ struct GfxVkLatency
 	double (*now)();                 // a clock in microseconds
 	void (*submitted)(u64 frame, u64 position);  // right after a frame's last submission, finished once GfxVk_Reached
 	void (*presenting)(bool returned);           // before and after each present call
-	// For the late latch: right before a frame's last submission, its commands recorded. What the GPU reads from memory the
-	// CPU can write may still be changed.
-	void (*latch)(u64 frame);
 };
 extern GfxVkLatency gfxVkLatency;
 
@@ -93,7 +90,7 @@ const void *GfxVkLatency_SwapChainInfo(VkSwapchainLatencyCreateInfoNV *info, con
 void GfxVkLatency_SwapChainGone();
 void GfxVkLatency_SwapChainMade();
 // Around each of the frame's submissions, and its present.
-void GfxVkLatency_BeforeSubmit(VkLatencySubmissionPresentIdNV *chain, VkSubmitInfo2 *submit, bool last);
+void GfxVkLatency_BeforeSubmit(VkLatencySubmissionPresentIdNV *chain, VkSubmitInfo2 *submit);
 void GfxVkLatency_AfterSubmit(u64 position, bool last);
 struct GfxVkLatencyPresent
 {

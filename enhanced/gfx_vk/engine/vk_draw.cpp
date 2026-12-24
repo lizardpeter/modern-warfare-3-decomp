@@ -8,6 +8,7 @@
 
 #include "engine.h"
 #include "vk_pipelines.h"
+#include "vk_latch.h"
 #include "gfx_d3d/d3d9_vertex_element.h"
 #include "universal/q_shared.h"
 #include "vk_platform.h"
@@ -48,6 +49,15 @@ struct StateSource
 };
 
 static StageConstants s_constants[2];  // GFXVK_VS, GFXVK_PS
+
+// The vertex registers that hold matrices the late latch turns (vk_latch.h): in each copy of them its shader has to run.
+struct CameraRows
+{
+	u32 first, count, kind;
+};
+static CameraRows s_cameraRows[68];  // they don't overlap, and the engine's code constants go to c0-c63
+static u32 s_cameraRowCount;
+static u64 s_cameraFrame;        // the frame they belong to
 static SamplerSlot s_samplers[SAMPLERS];
 static float s_mipBias;
 static float s_depthBias, s_slopeScaledDepthBias;
@@ -64,9 +74,8 @@ static void Fail(const char *what, const char *name)
 	Com_Error(ERR_FATAL, "\x15" "Vulkan: %s%s%s", what, name ? ": " : "", name ? name : "");
 }
 
-void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count)
+static void SetRegisters(StageConstants *constants, u32 firstRegister, const float *values, u32 count)
 {
-	StageConstants *constants = &s_constants[stage];
 	for (u32 i = 0; i < count && firstRegister + i < FLOAT_CONSTANTS; i++)
 	{
 		// a pass sets its literals each time it is drawn, nearly always to what they were
@@ -76,6 +85,60 @@ void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u
 		memcpy(constants->values[c], values + i * 4, 16);
 		constants->copied[c / 32] &= ~(1u << c % 32);
 	}
+}
+
+static void DropCameraRows(u32 first, u32 count);
+
+void VkConstants_Set(GfxVkStage stage, u32 firstRegister, const float *values, u32 count)
+{
+	if (stage == GFXVK_VS && s_cameraRowCount)
+		DropCameraRows(firstRegister, count);
+	SetRegisters(&s_constants[stage], firstRegister, values, count);
+}
+
+// These registers no longer hold a matrix to turn; the copy that is bound may have it turned.
+static void DropCameraRows(u32 first, u32 count)
+{
+	for (u32 i = 0; i < s_cameraRowCount; )
+	{
+		const CameraRows rows = s_cameraRows[i];
+		if (rows.first >= first + count || first >= rows.first + rows.count)
+		{
+			i++;
+			continue;
+		}
+		for (u32 c = rows.first; c < rows.first + rows.count; c++)
+			s_constants[GFXVK_VS].copied[c / 32] &= ~(1u << c % 32);
+		s_cameraRows[i] = s_cameraRows[--s_cameraRowCount];
+	}
+}
+
+void VkConstants_SetMatrix(u32 firstRegister, const float *values, u32 count, u32 kind)
+{
+	if (!kind || firstRegister + count > FLOAT_CONSTANTS)
+	{
+		VkConstants_Set(GFXVK_VS, firstRegister, values, count);
+		return;
+	}
+	if (s_cameraFrame != gfxVk.frameNumber)
+	{
+		s_cameraFrame = gfxVk.frameNumber;
+		s_cameraRowCount = 0;
+	}
+	const CameraRows rows = {firstRegister, count, kind};
+	// as it nearly always is: the same place, for the next object
+	for (u32 i = 0; i < s_cameraRowCount; i++)
+	{
+		if (memcmp(&s_cameraRows[i], &rows, sizeof(rows)))
+			continue;
+		SetRegisters(&s_constants[GFXVK_VS], firstRegister, values, count);
+		return;
+	}
+	DropCameraRows(firstRegister, count);
+	SetRegisters(&s_constants[GFXVK_VS], firstRegister, values, count);
+	for (u32 c = firstRegister; c < firstRegister + count; c++)
+		s_constants[GFXVK_VS].copied[c / 32] &= ~(1u << c % 32);
+	s_cameraRows[s_cameraRowCount++] = rows;
 }
 
 void VkState_SetDepthBias(float bias, float slopeScaledBias)
@@ -138,6 +201,8 @@ static void StartGiving(GfxDevice *device)
 	s_givenFrame = gfxVk.frameNumber;
 	s_changedSamplers = ALL_SAMPLERS;
 	s_stateGiven = false;
+	if (s_cameraFrame != gfxVk.frameNumber)
+		s_cameraRowCount = 0;
 	for (StageConstants &constants : s_constants)
 	{
 		memset(constants.copied, 0, sizeof(constants.copied));
@@ -220,16 +285,32 @@ static bool GiveConstants(GfxDevice *device, GfxVkStage stage, const VkEngineSha
 	u32 missing = 0;
 	for (u32 i = 0; i < CONSTANT_WORDS; i++)
 		missing |= shader->readConstants[i] & ~constants->copied[i];
-	if (missing)
+	const bool still = stage == GFXVK_VS && vkLatch.still && s_cameraRowCount;
+	if (missing || still)
 	{
-		// The registers from c0 to the last one it reads, in a new place: draws already recorded read the old one.
+		// The registers from c0 to the last one it reads, in a new place: draws already recorded read the old one. All of a
+		// matrix the late latch turns, as each of its rows takes the others.
+		u32 count = shader->floatConstants;
+		const u32 cameraRowCount = stage == GFXVK_VS && !still ? s_cameraRowCount : 0;
+		for (u32 i = 0; i < cameraRowCount; i++)
+			if (s_cameraRows[i].first < shader->floatConstants && s_cameraRows[i].first + s_cameraRows[i].count > count)
+				count = s_cameraRows[i].first + s_cameraRows[i].count;
+		const VkDeviceSize alignment = gfxVk.properties.limits.minUniformBufferOffsetAlignment;
 		GfxVkUpload upload;
-		if (!GfxVkUpload_Alloc(size, gfxVk.properties.limits.minUniformBufferOffsetAlignment, &upload))
+		if (!GfxVkUpload_Alloc(count * 16, alignment > 16 ? alignment : 16, &upload))
 			return false;
-		memcpy(upload.data, constants->values, size);
+		memcpy(upload.data, constants->values, count * 16);
 		constants->buffer = upload.buffer;
 		constants->offset = upload.offset;
 		FirstConstants(shader->floatConstants, constants->copied);
+		for (u32 i = 0; i < cameraRowCount; i++)
+		{
+			const CameraRows *rows = &s_cameraRows[i];
+			if (rows->first < shader->floatConstants && !VkLatch_Patch(upload.offset + rows->first * 16, rows->count, rows->kind))
+				return false;
+		}
+		if (still)
+			memset(constants->copied, 0, sizeof(constants->copied));  // this copy is for this draw only
 	}
 	device->SetConstants(stage, 0, constants->buffer, constants->offset, size);
 	return true;
@@ -353,6 +434,7 @@ void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles
 		Fail("a draw", gfxVk.error);
 	if (gfxVkPipelineStats.drawMs != spent)
 		VkPipelines_DrawWaited(StateOf(prim), gfxVkPipelineStats.drawMs - spent);
+	vkLatch.still = false;
 }
 
 void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primitives, const void *vertices, u32 stride)

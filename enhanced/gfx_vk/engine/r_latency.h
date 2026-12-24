@@ -10,7 +10,6 @@
 // - The main thread, while it builds a frame: R_LatencyFrame().
 // - The render thread, from RB_BeginFrame to the present: gfxVkLatency.drawn. 0 when what it draws isn't a frame of the game's
 //   (a loading screen drawn again).
-// - Right before the frame's last submission: gfxVkLatency.latch (vk_latency.h), for the late latch to set.
 u64 R_LatencyFrame();
 // When (microseconds of Sys_Microseconds) that frame read the mouse; 0 when it is too long ago or hasn't.
 double R_LatencyInputTime(u64 frame);

@@ -129,7 +129,6 @@ void GfxVkLatency_Destroy()
 	gfxVkLatency.now = old.now;
 	gfxVkLatency.submitted = old.submitted;
 	gfxVkLatency.presenting = old.presenting;
-	gfxVkLatency.latch = old.latch;
 }
 
 bool GfxVkLatency_Has(u32 mode)
@@ -272,13 +271,11 @@ double GfxVkLatency_Now()
 	return gfxVkLatency.now ? gfxVkLatency.now() : 0;
 }
 
-void GfxVkLatency_BeforeSubmit(VkLatencySubmissionPresentIdNV *chain, VkSubmitInfo2 *submit, bool last)
+void GfxVkLatency_BeforeSubmit(VkLatencySubmissionPresentIdNV *chain, VkSubmitInfo2 *submit)
 {
 	GfxVkLatency *latency = &gfxVkLatency;
 	if (latency->drawn <= latency->presented)
 		latency->drawn = 0;  // presented already (a frame drawn again): this one goes without a number
-	if (last && latency->latch)
-		latency->latch(latency->drawn);
 	if (latency->reflex && latency->drawn)
 	{
 		*chain = {VK_STRUCTURE_TYPE_LATENCY_SUBMISSION_PRESENT_ID_NV};

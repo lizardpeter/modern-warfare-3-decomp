@@ -317,8 +317,8 @@ static void Frame(u64 frame, bool flush = false, bool shown = true, u64 drawn = 
 	CHECK(gfxVkLatency.drawn == 0, "a number left for the next frame");
 }
 
-static u64 s_latched[4], s_given[4];
-static int s_latches, s_gives, s_presenting;
+static u64 s_given[4];
+static int s_gives, s_presenting;
 static u64 s_position;
 
 static double Clock()
@@ -341,7 +341,6 @@ int main()
 	CHECK(gfxVkLatency.mode == GFXVK_LATENCY_OFF, "a mode the GPU doesn't have was set");
 	GfxVkLatency_SetMode(GFXVK_LATENCY_BUILT_IN, 333);
 	gfxVkLatency.now = Clock;
-	gfxVkLatency.latch = [](u64 frame) { if (s_latches < 4) s_latched[s_latches++] = frame; };
 	gfxVkLatency.submitted = [](u64 frame, u64 position) {
 		CHECK(gfxVkLatency.waited > 0, "the waits for a frame slot and an image weren't measured");
 		if (s_gives < 4)
@@ -354,11 +353,10 @@ int main()
 	Frame(6, true);           // given to the GPU in two parts: one frame all the same
 	Frame(7, false, false);   // and one that isn't shown
 	Expect("the built-in mode asks nothing of the driver", {"submit 0 0", "present 0 0", "submit 0 0", "submit 0 0", "present 0 0", "submit 0 0"});
-	CHECK(s_latches == 3 && s_latched[0] == 5 && s_latched[1] == 6 && s_latched[2] == 7, "the late latch is called once a frame, with its number");
 	CHECK(s_gives == 3 && s_given[0] == 5 && s_given[1] == 6 && s_given[2] == 7 && s_presenting == 1212, "submissions and presents are told");
 	CHECK(GfxVk_WaitFor(s_position) && GfxVk_Reached(s_position), "the position told is the frame's end");
 	GfxVk_Shutdown();
-	CHECK(gfxVkLatency.latch && gfxVkLatency.now && gfxVkLatency.submitted && !gfxVkLatency.presented, "what the caller set stays, the rest goes");
+	CHECK(gfxVkLatency.now && gfxVkLatency.submitted && !gfxVkLatency.presented, "what the caller set stays, the rest goes");
 	gfxVkLatency = {};
 
 	// ---- an NVIDIA driver without present ids can't be asked for Reflex
