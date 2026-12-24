@@ -14,7 +14,7 @@ layout(set = 0, binding = 0, std430) readonly buffer Params
 	float scaleX, scaleY;
 	ivec2 fallback;
 	float depthScale;
-	float testYaw, testPitch;
+	float addYaw, addPitch;
 } p;
 
 // written by the raw input thread at any moment, also after the frame was submitted
@@ -42,8 +42,8 @@ void main()
 	const uint check = record.x ^ (record.y << 16 | record.y >> 16) ^ record.z ^ 0x9E3779B9u;
 	const ivec2 mouse = check == record.w ? ivec2(record.xy) : p.fallback;
 	const vec2 counts = vec2(mouse - p.base);
-	const float yaw = clamp(counts.x * p.yawPerCount + p.testYaw, -p.maxTurn, p.maxTurn);
-	const float pitch = clamp(clamp(counts.y * p.pitchPerCount + p.testPitch, -p.maxTurn, p.maxTurn), p.minPitch, p.maxPitch);
+	const float yaw = clamp(counts.x * p.yawPerCount + p.addYaw, -p.maxTurn, p.maxTurn);
+	const float pitch = clamp(clamp(counts.y * p.pitchPerCount + p.addPitch, -p.maxTurn, p.maxTurn), p.minPitch, p.maxPitch);
 	const vec2 y = SinCos(yaw), t = SinCos(pitch);
 	const mat3 turned = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, t.y, t.x), vec3(0.0, -t.x, t.y));
 	vec3 r[3];  // r[i][j]: the frame's view axis i along the turned one j

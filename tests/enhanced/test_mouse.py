@@ -13,8 +13,8 @@
 - IN_Frame: where the raw counts equal the cursor's movement it is the original Store function exactly; where they
   differ, CL_MouseEvent gets the counts (menus still get the cursor's position); a failed raw input registration
   stops the game with an error instead of falling back to the cursor.
-- The raw counters add relative reports only, ignore absolute ones and reports while the game isn't in front, take
-  and reset, and clamp instead of wrapping.
+- The raw counters add relative reports only, ignore absolute ones and reports while the game isn't in front; what is
+  taken is what came since the last time, once, clamped instead of wrapping.
 - In the game: the loader's 14-byte jumps at the exe's three functions reach the replacements (the redirect table
   applied to the emulated exe as runtime/loader does it).
 """
@@ -290,7 +290,8 @@ def check_in_frame_is_the_original_where_raw_equals_cursor(ctx):
         RAW["dy"] = (cell["cursor"][1] - cell["old"][1] + 2**31) % 2**32 - 2**31
         got = ctx.m.call(ctx.enhanced("IN_Frame"), [], "void", setup_fn, fk, ob)
         assert not isinstance(got[0], str), f"input {i}: {got[0]}"
-        assert got[2] == want[2], f"input {i}: the writes differ"
+        # (the DLL keeps whether the game has the mouse, for the late latch: P0043)
+        assert exe_writes(got[2]) == exe_writes(want[2]), f"input {i}: the writes differ"
         w, g = by_name(ctx, want[3], OBSERVED_IN_FRAME), by_name(ctx, got[3], OBSERVED_IN_FRAME)
         assert g == w, f"input {i}: the calls differ\n  original {w}\n  enhanced {g}"
 
@@ -325,28 +326,32 @@ def rawmouse(flags, x, y):
     return struct.pack("<HHIIiiI", flags, 0, 0, 0, x, y, 0)
 
 
+def pair(writes, at, start):
+    """Two 64-bit values after a call. The harness reports changed bytes only: one not reported kept its value."""
+    raw = struct.pack("<2q", *start)
+    return struct.unpack("<2q", b"".join(writes.get(at + i, raw[i:i + 1]) for i in range(16)))
+
+
 def check_raw_counters(ctx):
-    rx, ry = dll_static("s_rawDx"), dll_static("s_rawDy")
+    total, taken = dll_static("s_rawTotal"), dll_static("s_rawTaken")
     add, take = ctx.enhanced("IN_RawInputAdd"), ctx.enhanced("IN_TakeRawMouse")
     for flags, x, y, start, want in ((0, 5, -3, (0, 0), (5, -3)), (1, 5, -3, (7, 7), (7, 7)),
                                      (0, -2**31, 2**31 - 1, (2**40, -2**40), (2**40 - 2**31, -2**40 + 2**31 - 1))):
-        got = ctx.m.call(add, [rawmouse(flags, x, y)], "void",
-                         lambda w, s=start: (w.write(rx, struct.pack("<q", s[0])), w.write(ry, struct.pack("<q", s[1]))))
-        after = tuple(struct.unpack("<q", b"".join(got[2].get(a + i, struct.pack("<q", s)[i:i + 1])
-                                                   for i in range(8)))[0] for a, s in ((rx, start[0]), (ry, start[1])))
+        got = ctx.m.call(add, [rawmouse(flags, x, y)], "void", lambda w, s=start: w.write(total, struct.pack("<2q", *s)))
+        after = pair(got[2], total, start)
         assert after == want, f"IN_RawInputAdd({flags}, {x}, {y}) from {start}: {after}, want {want}"
-    for start, want in (((12, -7), (12, -7)), ((2**40, -2**40), (0x7FFFFFFF, -0x7FFFFFFF)), ((0, 0), (0, 0))):
-        got = ctx.m.call(take, [b"\xcc" * 4, b"\xcc" * 4], "void",
-                         lambda w, s=start: (w.write(rx, struct.pack("<q", s[0])), w.write(ry, struct.pack("<q", s[1]))))
-        assert tuple(struct.unpack("<i", b)[0] for b in got[1]) == want, f"IN_TakeRawMouse from {start}: {got[1]}"
-        # the harness reports changed bytes only: a byte not reported kept its value from the setup
-        after = [struct.unpack("<q", b"".join(got[2].get(a + i, struct.pack("<q", s)[i:i + 1]) for i in range(8)))[0]
-                 for a, s in ((rx, start[0]), (ry, start[1]))]
-        assert after == [0, 0], f"IN_TakeRawMouse from {start} left the counters at {after}"
+    for more, want in (((12, -7), (12, -7)), ((2**40, -2**40), (0x7FFFFFFF, -0x7FFFFFFF)), ((0, 0), (0, 0))):
+        for before in ((0, 0), (2**33 + 5, -9), (-2**31, 2**31)):
+            totals = tuple(b + m for b, m in zip(before, more))
+            got = ctx.m.call(take, [b"\xcc" * 4, b"\xcc" * 4], "void",
+                             lambda w: (w.write(total, struct.pack("<2q", *totals)), w.write(taken, struct.pack("<2q", *before))))
+            assert tuple(struct.unpack("<i", b)[0] for b in got[1]) == want, f"IN_TakeRawMouse, {more} more: {got[1]}"
+            assert pair(got[2], total, totals) == totals, "IN_TakeRawMouse changed the totals"
+            assert pair(got[2], taken, before) == totals, "IN_TakeRawMouse would give the same counts again"
 
 
 def check_raw_reports_only_while_in_front(ctx):
-    rx = dll_static("s_rawDx")
+    rx = dll_static("s_rawTotal")
     ctx.imports(tw.DESKTOP.models())
     raw = struct.pack("<IIQQ", 0, 48, 0, 0) + rawmouse(0, 9, 4)  # RAWINPUTHEADER (RIM_TYPEMOUSE 0) + RAWMOUSE
 
@@ -364,7 +369,7 @@ def check_raw_reports_only_while_in_front(ctx):
             w.ptr(tw.G_WV + 0x10, tw.HWND)
         got = ctx.m.call(ctx.enhanced("IN_RawInputWndProc"), [0x55, 0x00FF, 0, 0x1234], "int64", s)
         dx = struct.unpack("<q", b"".join(got[2].get(rx + i, b"\0") for i in range(8)))[0]
-        assert dx == want, f"foreground {foreground:#x}: s_rawDx {dx}, want {want}"
+        assert dx == want, f"foreground {foreground:#x}: s_rawTotal {dx}, want {want}"
 
 
 # -- in the game: the loader's jumps --------------------------------------------------------------------------------

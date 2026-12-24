@@ -28,7 +28,7 @@ struct CameraLatchParams  // std430: latch_camera.comp's Params
 	float scaleX, scaleY;        // the projection's [0][0] and [1][1]
 	int fallbackX, fallbackY;    // the totals when the frame was submitted, for a GPU that reads a torn record
 	float depthScale;            // the projection's [2][2]
-	float testYaw, testPitch;    // r_lateLatchTest: added to the turn, in radians
+	float addYaw, addPitch;      // radians turned besides: how far past its limit the mouse has the pitch, r_lateLatchTest's
 	unsigned unused[3];
 };
 static_assert(sizeof(CameraLatchParams) == 80, "latch_camera.comp Params");
@@ -84,8 +84,8 @@ inline void CameraLatch_Turn(const CameraLatchParams *p, int x, int y, float *ya
 {
 	const int dx = (int)((unsigned)x - (unsigned)p->baseX);
 	const int dy = (int)((unsigned)y - (unsigned)p->baseY);
-	*yaw = CameraLatch_Clamp((float)dx * p->yawPerCount + p->testYaw, -p->maxTurn, p->maxTurn);
-	*pitch = CameraLatch_Clamp(CameraLatch_Clamp((float)dy * p->pitchPerCount + p->testPitch, -p->maxTurn, p->maxTurn),
+	*yaw = CameraLatch_Clamp((float)dx * p->yawPerCount + p->addYaw, -p->maxTurn, p->maxTurn);
+	*pitch = CameraLatch_Clamp(CameraLatch_Clamp((float)dy * p->pitchPerCount + p->addPitch, -p->maxTurn, p->maxTurn),
 		p->minPitch, p->maxPitch);
 }
 
@@ -178,7 +178,7 @@ void CameraLatch_MouseTurned(bool follows, float yawPerCount, float pitchPerCoun
 void CameraLatch_MouseHeld();
 // Main thread: the predicted player's view angles (pitch, yaw) with every count the frame took in them. False when they
 // aren't the player's to turn freely just now, or the renderer isn't Vulkan's.
-bool CameraLatch_NewestAngles(float angles[2]);
+bool CameraLatch_NewestAngles(float angles[2]);  // the pitch stopped at its limit
 // Main thread, before a scene is culled: decides whether and how its camera is latched, keeps that for the render thread and
 // gives the view to cull with: wide enough for the latest turn, or culledWith.
 const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const GfxViewParms *viewParms, const GfxViewParms *culledWith);

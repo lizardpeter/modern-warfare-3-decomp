@@ -115,7 +115,7 @@ static void CL_LatchMouse(clientActive_t *cl, LocalClientNum_t localClientNum, d
 	const float pitchSign = m_pitch->current.value > 0.0f ? 1.0f : m_pitch->current.value < 0.0f ? -1.0f : 0.0f;
 	const bool follows = !playersKb[localClientNum][KB_STRAFE].active
 		&& (playersKb[localClientNum][KB_MLOOK].active || cl_freelook->current.enabled)
-		&& !(cl->cgameMaxYawSpeed > 0.0f) && !(cl->cgameMaxPitchSpeed > 0.0f) && !CL_Demo_IsPlaying(localClientNum);
+		&& !(cl->cgameMaxYawSpeed > 0.0f) && !(cl->cgameMaxPitchSpeed > 0.0f);
 	const float most = fabsf(countsX) > fabsf(countsY) ? fabsf(countsX) : fabsf(countsY);
 	CameraLatch_MouseTurned(follows, (float)-radiansPerCount, pitchSign * (float)radiansPerCount, most * (float)radiansPerCount);
 }

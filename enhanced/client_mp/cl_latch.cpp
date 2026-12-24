@@ -75,7 +75,9 @@ static float WrapAngle(float degrees)
 	return degrees - 360.0f * floorf(degrees * (1.0f / 360.0f) + 0.5f);
 }
 
-bool CameraLatch_NewestAngles(float angles[2])
+// CameraLatch_NewestAngles, and how far past its limit the mouse has taken the pitch: a command at the next tick takes that
+// back (PM_UpdateViewAngles moves delta_angles), and until then the mouse has it to come back over first.
+static bool NewestAngles(float angles[2], float *past)
 {
 	// null too when the game draws with Direct3D, which nothing here is to change
 	if (!r_lateLatch || !ViewTurnsFreely())
@@ -85,8 +87,15 @@ bool CameraLatch_NewestAngles(float angles[2])
 	const bool test = TestMode() == 2;
 	const float pitch = WrapAngle(cl->clViewangles[0] + ps->delta_angles[0]) + (test ? r_lateLatchTestPitch->current.value : 0.0f);
 	angles[0] = CameraLatch_Clamp(pitch, -PITCH_LIMIT, PITCH_LIMIT);
+	*past = pitch - angles[0];
 	angles[1] = WrapAngle(cl->clViewangles[1] + ps->delta_angles[1] + (test ? r_lateLatchTestYaw->current.value : 0.0f));
 	return true;
+}
+
+bool CameraLatch_NewestAngles(float angles[2])
+{
+	float past;
+	return NewestAngles(angles, &past);
 }
 
 // ---- the scene -------------------------------------------------------------------------------------------------------
@@ -117,7 +126,7 @@ static bool SeenByPlayer(const GfxViewParms *viewParms, const float angles[2])
 	return forward[0] * axis[0] + forward[1] * axis[1] + forward[2] * axis[2] > 0.978f;
 }
 
-static CameraLatchMode SceneMode(const GfxViewParms *viewParms, const GfxViewParms *culledWith, float angles[2])
+static CameraLatchMode SceneMode(const GfxViewParms *viewParms, const GfxViewParms *culledWith, float angles[2], float *past)
 {
 	const bool fresh = s_mouse.fresh;
 	s_mouse.fresh = false;  // a scene drawn again without new input is the one before, not one to turn further
@@ -127,15 +136,15 @@ static CameraLatchMode SceneMode(const GfxViewParms *viewParms, const GfxViewPar
 	const bool mouse = fresh && s_mouse.follows && s_mouse.goesToView;
 	// (r_lockPvs culls with a view kept from before; the high resolution screenshot draws a scene many times, in parts)
 	if ((!mouse && TestMode() != 1) || viewParms != culledWith || data_1444324F0 || !VkLatch_Available()
-		|| !IsSceneProjection(viewParms->projectionMatrix) || !CameraLatch_NewestAngles(angles) || !SeenByPlayer(viewParms, angles))
+		|| !IsSceneProjection(viewParms->projectionMatrix) || !NewestAngles(angles, past) || !SeenByPlayer(viewParms, angles))
 		return CAMERA_LATCH_OFF;
 	return (CameraLatchMode)mode;
 }
 
 const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const GfxViewParms *viewParms, const GfxViewParms *culledWith)
 {
-	float angles[2];
-	const CameraLatchMode mode = SceneMode(viewParms, culledWith, angles);
+	float angles[2], past = 0.0f;
+	const CameraLatchMode mode = SceneMode(viewParms, culledWith, angles, &past);
 	unsigned int index = 0;
 	while (index < 4 && s_scenes[index].data && s_scenes[index].data != data)
 		index++;
@@ -154,8 +163,8 @@ const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const Gfx
 	p->maxTurn = CameraLatch_Clamp(LEAST_TURN + 2.0f * s_mouse.turn, LEAST_TURN, CAMERA_LATCH_MAX_TURN);
 	if (TestMode() == 1)
 	{
-		p->testYaw = r_lateLatchTestYaw->current.value * DEGREES;
-		p->testPitch = r_lateLatchTestPitch->current.value * DEGREES;
+		p->addYaw = r_lateLatchTestYaw->current.value * DEGREES;
+		p->addPitch = r_lateLatchTestPitch->current.value * DEGREES;
 		p->maxTurn = CAMERA_LATCH_MAX_TURN;
 	}
 	else
@@ -164,6 +173,7 @@ const GfxViewParms *CameraLatch_BeginScene(const GfxBackEndData *data, const Gfx
 		p->baseY = s_mouse.baseY;
 		p->yawPerCount = s_mouse.yawPerCount;
 		p->pitchPerCount = s_mouse.pitchPerCount;
+		p->addPitch = past * DEGREES;
 	}
 	p->minPitch = CameraLatch_Clamp((-PITCH_LIMIT - angles[0]) * DEGREES, -CAMERA_LATCH_MAX_TURN, 0.0f);
 	p->maxPitch = CameraLatch_Clamp((PITCH_LIMIT - angles[0]) * DEGREES, 0.0f, CAMERA_LATCH_MAX_TURN);

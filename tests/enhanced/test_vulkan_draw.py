@@ -3,7 +3,7 @@ vk_material.cpp, vk_surfaces.cpp) against the originals, on the inputs of the or
 
 The originals run on fake_d3d9's device, which logs what it is given. Then the exe's functions are pointed at their Vulkan
 versions as the game does it (install.cpp's jump), so they call each other's, and run on the same inputs with the drawing
-layer (engine.h: VkConstants_Set, VkState_*, VkDraw_*, VkShader_Create, VkLayout_Create) replaced by hooks that log. Every
+layer (engine.h: VkConstants_*, VkState_*, VkDraw_*, VkShader_Create, VkLayout_Create) replaced by hooks that log. Every
 engine structure and global must end up the same, and every draw must find the same in force:
 
 - what the drawing layer is told (constants, textures, samplers, the depth bias) must be what the device was told;
@@ -79,6 +79,12 @@ def layer_hooks(ctx, fails):
         stage = ("Vertex", "Pixel")[arg(mu, 0) & 0xFFFFFFFF]
         D.log_line(mu, f"dev.Set{stage}ShaderConstantF {arg(mu, 1) & 0xFFFFFFFF:#x} 0 {count:#x} [" + " ".join(f"{w:#x}" for w in words) + "]")
 
+    def matrix(mu):
+        count = arg(mu, 2) & 0xFFFFFFFF
+        words = struct.unpack(f"<{count * 4}I", bytes(mu.mem_read(arg(mu, 1), count * 16)))
+        assert arg(mu, 3) & 0xFFFFFFFF == 0, "a matrix for the late latch while no scene is latched"
+        D.log_line(mu, f"dev.SetVertexShaderConstantF {arg(mu, 0) & 0xFFFFFFFF:#x} 0 {count:#x} [" + " ".join(f"{w:#x}" for w in words) + "]")
+
     def draw_up(mu):
         kind, count, vertices, stride = arg(mu, 1) & 0xFF, arg(mu, 2) & 0xFFFFFFFF, arg(mu, 3), arg(mu, 4) & 0xFFFFFFFF
         raw = bytes(mu.mem_read(vertices, D._vertex_count(kind, count) * stride)).hex()
@@ -98,7 +104,7 @@ def layer_hooks(ctx, fails):
         return created()
 
     spec = {
-        "VkConstants_Set": constants,
+        "VkConstants_Set": constants, "VkConstants_SetMatrix": matrix,
         "VkState_SetTexture": lambda mu: D.log_line(mu, f"dev.SetTexture {arg(mu, 0) & 0xFFFFFFFF:#x} {arg(mu, 1) & 0xFFFFFFFF:#x}"),
         "VkState_SetSampler": lambda mu: D.log_line(mu, f"dev.Sampler {arg(mu, 0) & 0xFFFFFFFF:#x} {arg(mu, 1) & 0xFFFFFFFF:#x}"),
         "VkState_SetMipBias": lambda mu: D.log_line(mu, f"dev.MipBias {xmm(mu, X.UC_X86_REG_XMM0):#x}"),
