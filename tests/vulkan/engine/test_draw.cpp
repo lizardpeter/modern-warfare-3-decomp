@@ -16,6 +16,7 @@
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
 #include "universal/q_shared.h"
+#include "vk_pipelines.h"
 #include "../sm3_asm.cpp"
 
 // ---- the exe's side ------------------------------------------------------------------------------------------------
@@ -31,6 +32,11 @@ void R_Set3D(GfxCmdBufSourceState *) {}
 void R_GetViewport(const GfxCmdBufSourceState *, GfxViewport *) {}
 void R_SetViewport(GfxCmdBufState *, const GfxViewport *) {}
 void R_UpdateViewport(GfxCmdBufSourceState *, const GfxViewport *) {}
+
+// vk_pipelines.cpp's side, which test_pipelines.cpp tests
+void VkPipelines_ShaderMade(const GfxVkShader *) {}
+void VkPipelines_DrawWaited(const GfxCmdBufState *, double) {}
+void VkPipelines_Stop() {}
 
 static std::string s_error;
 void Com_Error(errorParm_t code, const char *format, ...)

@@ -19,6 +19,30 @@ struct GfxVkMutex
 };
 void GfxVkPlatform_Lock(GfxVkMutex *mutex);
 void GfxVkPlatform_Unlock(GfxVkMutex *mutex);
+// A count threads wait for, asleep.
+struct GfxVkSemaphore
+{
+	void *state[8];
+};
+bool GfxVkPlatform_CreateSemaphore(GfxVkSemaphore *semaphore);
+void GfxVkPlatform_DestroySemaphore(GfxVkSemaphore *semaphore);
+void GfxVkPlatform_Post(GfxVkSemaphore *semaphore, unsigned int count);
+bool GfxVkPlatform_Wait(GfxVkSemaphore *semaphore, unsigned int milliseconds);  // false: the time ran out
+// A thread that gives way to the game's: the lowest priority but idle, until it is hurried because a draw waits for it.
+struct GfxVkThread
+{
+	void *state[4];
+	void (*run)(void *argument);
+	void *argument;
+};
+bool GfxVkPlatform_StartThread(GfxVkThread *thread, void (*run)(void *argument), void *argument);
+void GfxVkPlatform_HurryThread(GfxVkThread *thread, bool hurry);
+void GfxVkPlatform_JoinThread(GfxVkThread *thread);
+unsigned int GfxVkPlatform_Processors();
+double GfxVkPlatform_Milliseconds();                          // from any fixed point, to a microsecond or so
+// The renderer's own files, in a folder of theirs beside the player's settings (players2\vulkan).
+void *GfxVkPlatform_ReadFile(const char *name, unsigned long long most, unsigned long long *size);  // whole, to be freed; null: none, or over `most`
+bool GfxVkPlatform_WriteFile(const char *name, const void *data, unsigned long long size);  // the old one stays until the new one is whole
 // The instance extension the window's surface needs, and the surface for a window (an HWND in the game).
 const char *GfxVkPlatform_SurfaceExtension();
 VkResult GfxVkPlatform_CreateSurface(VkInstance instance, void *window, VkSurfaceKHR *surface);

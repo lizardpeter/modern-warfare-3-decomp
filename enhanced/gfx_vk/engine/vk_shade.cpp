@@ -281,94 +281,15 @@ extern "C" void Vk_R_SetupPass(GfxCmdBufContext context, unsigned int passIndex)
 			&pass->args[pass->perPrimArgCount + pass->perObjArgCount]);
 }
 
-// Sets the vertex declaration of a declaration type and draws one triangle of zeroed vertices (the warm-up's draw).
-static void WarmupDraw(GfxCmdBufState *state, const MaterialVertexDeclaration *decl, int vertDeclType)
-{
-	state->prim.vertDeclType = vertDeclType;
-	state->prim.vertexDecl = decl->routing.decl[vertDeclType];
-	alignas(16) unsigned char vertices[0x90] = {};
-	VkDraw_Up(&state->prim, 4, 1, vertices, 0x30);  // D3DPT_TRIANGLELIST
-}
-
-// For sub_1401BC4A0 (Store 1401BC4A0). Draws a triangle of nothing with each pass of a technique, with every
-// vertex type it will be drawn with, so its shaders are compiled before they are needed. The state words are whatever is in
-// force, as in the original, so the pipelines made here aren't yet the ones the materials will ask for.
+// For sub_1401BC4A0 (Store 1401BC4A0), the original's warm-up: with nothing but 2D on the screen, a triangle of nothing with
+// each pass of a technique, one technique a frame, so that Direct3D's driver compiles its shaders. A Vulkan driver compiles
+// a pipeline for the state in force too, which here would be the wrong one; the right ones are made ahead of all drawing by
+// VkPipelines_ZoneLoaded. Nothing drawn: the caller (1401BC8F0) goes on to the next technique at once, to the end.
 extern "C" unsigned int Vk_sub_1401BC4A0(const MaterialTechnique *technique, int techType)
 {
-	int vertDeclType;
-	if (!strncmp(technique->name, "lm_", 3))
-		vertDeclType = 2;
-	else if (!strncmp(technique->name, "lp_", 3) || !strncmp(technique->name, "lprobe_", 7)
-		|| !strncmp(technique->name, "effect_", 7))
-		vertDeclType = (unsigned int)(techType - 25) <= 15 ? 15 : 1;
-	else
-		vertDeclType = 0;
-
-	unsigned int drawn = 0;
-	for (unsigned int passIndex = 0; passIndex < technique->passCount; ++passIndex)
-	{
-		const MaterialPass *pass = &technique->passArray[passIndex];
-		R_SetVertexShader(gfxCmdBufContext.state, pass->vertexShader);
-		R_SetPixelShader(gfxCmdBufContext.state, pass->pixelShader);
-		unsigned int argCount = pass->perPrimArgCount + pass->perObjArgCount + pass->stableArgCount;
-		for (unsigned int argIndex = 0; argIndex < argCount; ++argIndex)
-		{
-			const MaterialShaderArgument *arg = &pass->args[argIndex];
-			unsigned int samplerIndex;
-			const GfxImage *image;
-			if (arg->type == MTL_ARG_MATERIAL_VERTEX_SAMPLER)
-			{
-				samplerIndex = arg->dest | 0x80000000;
-				image = data_144431A90;
-			}
-			else if (arg->type == MTL_ARG_MATERIAL_PIXEL_SAMPLER)
-			{
-				samplerIndex = arg->dest;
-				image = data_144431A90;
-			}
-			else if (arg->type == MTL_ARG_CODE_PIXEL_SAMPLER)
-			{
-				samplerIndex = arg->dest;
-				if (arg->u.nameHash == 3)
-					image = data_144431A98;
-				else if (arg->u.nameHash == 0x1A)
-					image = data_144431AA0;
-				else
-					image = data_144431A90;
-			}
-			else
-			{
-				continue;
-			}
-			GfxCmdBufContext context = gfxCmdBufContext;
-			R_SetSampler(context, samplerIndex, 10, image);
-		}
-
-		GfxCmdBufState *state = gfxCmdBufContext.state;
-		const MaterialVertexDeclaration *decl = pass->vertexDecl;
-		if (vertDeclType)
-		{
-			if (decl->routing.decl[vertDeclType])
-			{
-				WarmupDraw(state, decl, vertDeclType);
-				drawn += 1;
-			}
-		}
-		else
-		{
-			static const int s_types[4] = {0, 1, 2, 15};
-			for (int type : s_types)
-			{
-				if (pass->vertexDecl->routing.decl[type])
-				{
-					WarmupDraw(state, pass->vertexDecl, type);
-					drawn += 1;
-				}
-			}
-		}
-		state->prim.vertDeclType = 0;
-	}
-	return drawn;
+	(void)technique;
+	(void)techType;
+	return 0;
 }
 
 // For RB_EndTessSurface (Store 1401B81F0). What has been gathered (2D and debug geometry), with every pass of the technique.

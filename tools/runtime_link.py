@@ -53,6 +53,14 @@ CALL_HOOKS = [
     # P0040: CG_AddViewWeapon's weapon movement, stepped on a fixed 5 ms grid
     CallHook(0x78F75, 0x50340, "?BG_CalculateWeaponMovement@@YAXPEAUweaponState_t@@PEAM1@Z",
              "Enhanced_CalculateWeaponMovement", "enhanced/cgame_mp/cg_weapon_grid.cpp"),
+    # P0041: the materials' technique sets remapped after zones loaded (DB_PostLoadXZone's call, R_BeginFrame's): then the
+    # Vulkan renderer knows the pipelines they can be drawn with
+    CallHook(0x10DCFA, 0x1E7D60, "?Material_OverrideTechniqueSets@@YAXXZ", "Enhanced_OverrideTechniqueSets",
+             "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    CallHook(0x1F4805, 0x1E7D60, "?Material_OverrideTechniqueSets@@YAXXZ", "Enhanced_OverrideTechniqueSets",
+             "enhanced/gfx_vk/engine/load_hooks.cpp"),
+    # P0041: CL_SetCGameTime's first snapshot, which ends the loading screen
+    CallHook(0xC71AB, 0xC61F0, "?CL_FirstSnapshot@@YAXH@Z", "Enhanced_FirstSnapshot", "enhanced/gfx_vk/engine/load_hooks.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

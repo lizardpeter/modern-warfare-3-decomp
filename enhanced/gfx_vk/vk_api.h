@@ -36,6 +36,7 @@
 	X(CreateDescriptorPool) X(DestroyDescriptorPool) X(ResetDescriptorPool) X(AllocateDescriptorSets) \
 	X(UpdateDescriptorSets) \
 	X(CreateGraphicsPipelines) X(CreateComputePipelines) X(DestroyPipeline) \
+	X(CreatePipelineCache) X(DestroyPipelineCache) X(GetPipelineCacheData) \
 	X(CreateCommandPool) X(DestroyCommandPool) X(ResetCommandPool) X(AllocateCommandBuffers) \
 	X(BeginCommandBuffer) X(EndCommandBuffer) X(CmdExecuteCommands) \
 	X(CreateFence) X(DestroyFence) X(WaitForFences) X(ResetFences) X(GetFenceStatus) \
@@ -43,6 +44,9 @@
 	X(CmdPipelineBarrier2) X(CmdBeginRendering) X(CmdEndRendering) \
 	X(CmdBindPipeline) X(CmdBindDescriptorSets) X(CmdBindVertexBuffers2) X(CmdBindIndexBuffer) \
 	X(CmdSetViewport) X(CmdSetScissor) X(CmdSetStencilReference) X(CmdSetPrimitiveTopology) \
+	X(CmdSetCullMode) X(CmdSetFrontFace) X(CmdSetDepthBiasEnable) X(CmdSetDepthBias) \
+	X(CmdSetDepthTestEnable) X(CmdSetDepthWriteEnable) X(CmdSetDepthCompareOp) \
+	X(CmdSetStencilTestEnable) X(CmdSetStencilOp) X(CmdSetStencilCompareMask) X(CmdSetStencilWriteMask) \
 	X(CmdDraw) X(CmdDrawIndexed) X(CmdDrawIndirect) X(CmdDrawIndexedIndirect) \
 	X(CmdDispatch) X(CmdDispatchIndirect) \
 	X(CmdCopyBuffer) X(CmdCopyImage) X(CmdCopyBufferToImage) X(CmdCopyImageToBuffer) X(CmdBlitImage) \

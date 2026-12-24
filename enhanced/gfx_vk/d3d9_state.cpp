@@ -284,6 +284,18 @@ static u32 s_stateCount;
 static SamplerEntry s_samplers[SAMPLER_TABLE];
 static u32 s_samplerCount;
 
+// The pipelines made ahead share the blend states with the draws', which look here only for a combination they haven't had.
+static volatile char s_blendLock;
+
+const GfxVkBlendState *GfxVkD3d9_Blend(const GfxVkBlendState *description)
+{
+	while (__atomic_test_and_set(&s_blendLock, __ATOMIC_ACQUIRE))
+		__builtin_ia32_pause();
+	const GfxVkBlendState *found = s_blends.Find(description, GfxVkBlendState_Create);
+	__atomic_clear(&s_blendLock, __ATOMIC_RELEASE);
+	return found;
+}
+
 static u32 Hash(const void *data, u32 size)
 {
 	u32 hash = 2166136261u;
@@ -309,7 +321,7 @@ const GfxVkD3d9States *GfxVkD3d9_States(const GfxVkD3d9RenderState *state)
 	GfxVkRasterizerState rasterizer;
 	StateEntry *entry = &s_states[slot];
 	GfxVkD3d9_Describe(state, &blend, &depthStencil, &rasterizer, &entry->states.pixelVariant);
-	entry->states.blend = s_blends.Find(&blend, GfxVkBlendState_Create);
+	entry->states.blend = GfxVkD3d9_Blend(&blend);
 	entry->states.depthStencil = s_depthStencils.Find(&depthStencil, GfxVkDepthStencilState_Create);
 	entry->states.rasterizer = s_rasterizers.Find(&rasterizer, GfxVkRasterizerState_Create);
 	if (!entry->states.blend || !entry->states.depthStencil || !entry->states.rasterizer)

@@ -8,6 +8,7 @@
 
 #include "engine.h"
 #include "vk_platform.h"
+#include "vk_pipelines.h"
 #include "window.h"
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_draw_bsp.h"
@@ -83,6 +84,7 @@ extern "C" long Vk_R_CreateDeviceInternal(HWND hwnd, unsigned int behavior, D3DP
 		return (long)0x8876086A;  // D3DERR_NOTAVAILABLE
 	}
 	dx.device = VkRenderer_Device();
+	VkPipelines_Start(VkRenderer_SampleCount(dx.multiSampleType));
 	if (!VkWindow_DesktopSize(hwnd, &dx.adapterFullscreenWidth, &dx.adapterFullscreenHeight))
 	{
 		dx.adapterFullscreenWidth = d3dpp->BackBufferWidth;
@@ -211,6 +213,7 @@ extern "C" void Vk_R_BeginRegistration(vidConfig_t *vidConfigOut)
 {
 	Swap_Init();
 	R_RegisterDvars();
+	VkPipelines_RegisterDvars();
 	R_RegisterCmds();
 
 	memset(data_144431D80, 0, sizeof(data_144431D80));
