@@ -233,7 +233,8 @@ BT.709 to BT.2020 and ST 2084, or scRGB (1.0 = 80 nits). HDR10 is preferred: hal
 
 **When.** `r_hdr 1`, and DXGI says the monitor is in HDR mode (`IDXGIOutput6::GetDesc1`, asked again when a display changes): a driver
 offers the formats on monitors shown as SDR too. Otherwise SDR, and the log says why. It goes on and off between frames, without a
-restart.
+restart. As it goes on, every target gets its second image at once (`VkHdr_Target`) and the renderer's own passes run on it
+(`GfxVkWide_Prepare`), so no image and none of their pipelines is left to be made in a match.
 
 **Rules for other code.** Anything that adds passes on the scene's targets has to go through `GfxDevice` or `VkTexture_StretchRect`; a
 copy made with raw commands misses the second image. What reads the back buffer for a picture (screenshots, video) reads
