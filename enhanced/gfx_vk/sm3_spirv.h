@@ -82,6 +82,10 @@ struct GfxVkSm3Options
 	// bit n: s<n> never has a texture of a depth format, so the comparison Direct3D 9 makes with one is left out, and
 	// its descriptor.
 	u32 neverDepth;
+	// Vertex shaders: over 1, b0 holds this many copies of c[], constantStride registers apart (at least floatConstantCount),
+	// and an instance reads the copy of its number (gl_InstanceIndex): one draw for models that differ in their constants.
+	// The buffer bound may be shorter, down to the instances drawn.
+	u32 constantCopies, constantStride;
 };
 
 struct GfxVkSm3Shader

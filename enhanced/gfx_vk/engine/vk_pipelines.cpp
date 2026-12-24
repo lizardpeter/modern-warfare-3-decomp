@@ -5,6 +5,7 @@
 #include "vk_pipelines.h"
 #include "gfx_wide.h"
 #include "vk_hdr.h"
+#include "gfx_d3d/r_draw_staticmodel.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_state_vertex.h"
 #include "gfx_d3d/rb_tess.h"
@@ -697,8 +698,11 @@ static bool WasAsked(const MaterialPass *pass, u32 stateBits0, u32 targets, u32 
 
 // The same steps a draw takes from the engine's state to a key (vk_draw.cpp, vk_frame.cpp), from the material's.
 static u32 QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, const GfxRenderTarget *target,
-	const GfxVkVertexLayout *layout, u32 urgency)
+	const GfxVkVertexLayout *layout, u32 urgency, bool severalModels)
 {
+	const VkEngineShader *vertexShader = VkShaderOf(pass->vertexShader->vs);
+	if (severalModels && !vertexShader->instanced)
+		return 0;
 	const VkTexture *color = VkTextureOf(target->color), *depth = VkTextureOf(target->depthStencil);
 	const bool drawsColor = color && color->image.image;
 	if (!drawsColor && !depth)
@@ -725,7 +729,7 @@ static u32 QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, co
 		readsScene |= arg->type == MTL_ARG_CODE_PIXEL_SAMPLER && arg->u.nameHash < 32 && CODE_IMAGES_OF_THE_SCENE >> arg->u.nameHash & 1;
 	}
 	GfxVkPipelineParts parts = {};
-	parts.shaders[GFXVK_VS] = VkShaderOf(pass->vertexShader->vs)->shader;
+	parts.shaders[GFXVK_VS] = severalModels ? vertexShader->instanced : vertexShader->shader;
 	parts.shaders[GFXVK_PS] = pixelShader ? VkShaderOf(pixelShader->ps)->shader : nullptr;
 	parts.layout = layout;
 	parts.blend = GfxVkD3d9_Blend(&blend);
@@ -752,7 +756,8 @@ static u32 QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, co
 	return queued;
 }
 
-u32 VkPipelines_QueueMaterial(const Material *material)
+// severalModels: only as copies of a map model drawn at once are (VkDraw_ModelsBegin), with the variants of the shaders.
+u32 VkPipelines_QueueMaterial(const Material *material, bool severalModels)
 {
 	const MaterialTechniqueSet *set = material->techniqueSet;
 	if (!set || !material->stateBitsTable)
@@ -773,7 +778,9 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 			|| (type >= TECHNIQUE_FAKELIGHT_NORMAL && type != TECHNIQUE_THERMAL))
 			continue;
 		const u32 targets = TargetsOf(technique, type);
-		const u32 vertexTypes = VertexTypesOf(material, set, technique, type);
+		u32 vertexTypes = VertexTypesOf(material, set, technique, type);
+		if (severalModels && !(vertexTypes &= 1u << VERTDECL_PACKED))
+			continue;
 		for (u32 passIndex = 0; passIndex < technique->passCount; passIndex++)
 		{
 			const MaterialPass *pass = &technique->passArray[passIndex];
@@ -781,7 +788,7 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 			if (!pass->vertexDecl || !pass->vertexShader || !pass->vertexShader->vs || (pass->pixelShader && !pass->pixelShader->ps))
 				continue;
 			const GfxStateBits *stateBits = &material->stateBitsTable[material->stateBitsEntry[type] + passIndex];
-			if (WasAsked(pass, stateBits->loadBits[0], targets, vertexTypes))
+			if (WasAsked(pass, stateBits->loadBits[0], targets, vertexTypes | (u32)severalModels << 31))
 				continue;
 			for (u32 vertexType = 0; vertexType < 16; vertexType++)
 			{
@@ -789,7 +796,7 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 					? VkLayoutOf(pass->vertexDecl->routing.decl[vertexType]) : nullptr;
 				for (u32 target = 0; layout && target < TARGET_COUNT; target++)
 					if (targets >> target & 1)
-						ways += QueuePass(pass, stateBits, &gfxRenderTargets[target], layout, urgency);
+						ways += QueuePass(pass, stateBits, &gfxRenderTargets[target], layout, urgency, severalModels);
 			}
 		}
 	}
@@ -799,6 +806,41 @@ u32 VkPipelines_QueueMaterial(const Material *material)
 static void QueueMaterials(void *header, void *data)
 {
 	*(u32 *)data += VkPipelines_QueueMaterial((const Material *)header);
+}
+
+// The materials of the models a map has more than one of.
+static void QueueMapModels(void *header, void *data)
+{
+	const GfxWorld *world = (const GfxWorld *)header;
+	const dvar_t *setting = r_vkModelInstancing;
+	if (!world->smodelDrawInsts || !setting || !setting->current.enabled)
+		return;
+	enum { SEEN = 1024 };  // models told apart, a power of two; a map has a few hundred
+	static struct
+	{
+		const XModel *model;
+		bool asked;
+	} seen[SEEN];              // under s_materialsLock
+	memset(seen, 0, sizeof(seen));
+	for (u32 i = 0; i < world->smodelCount; i++)
+	{
+		const XModel *model = world->smodelDrawInsts[i].model;
+		if (!model)
+			continue;
+		u32 slot = ((u32)((size_t)model >> 3) * 2654435761u) >> 22, tries = 0;
+		for (; seen[slot].model && seen[slot].model != model && tries < SEEN; tries++)
+			slot = (slot + 1) & (SEEN - 1);
+		if (tries == SEEN)
+			return;
+		if (seen[slot].model && !seen[slot].asked)
+		{
+			seen[slot].asked = true;
+			for (u32 surf = 0; surf < model->numsurfs; surf++)
+				if (model->materialHandles[surf])
+					*(u32 *)data += VkPipelines_QueueMaterial(model->materialHandles[surf], true);
+		}
+		seen[slot].model = model;
+	}
 }
 
 static u32 s_waits;
@@ -814,6 +856,7 @@ static void QueueAllMaterials()
 		s_asked = (Asked *)GfxVkPlatform_Alloc(sizeof(Asked) * ASKED_TABLE);
 	s_round++;                         // an earlier zone's techniques may have lain where this one's do
 	DB_EnumXAssets_FastFile(5, QueueMaterials, &ways, false);  // ASSET_TYPE_MATERIAL
+	DB_EnumXAssets_FastFile(21, QueueMapModels, &ways, false);  // ASSET_TYPE_GFXWORLD
 	const u32 added = GfxVkPipelines_Count() - before;
 	if (!added)
 		return;

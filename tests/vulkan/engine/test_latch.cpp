@@ -469,6 +469,33 @@ struct Scene
 		s_meshUsed += (u32)(vertices.size() * sizeof(Vertex));
 		VkDraw_Indexed(prim, 0, (u32)vertices.size() / 3);
 	}
+
+	// Copies of a map model (P0058). At once with the latch, one by one in the pictures it is compared with.
+	void DrawModels(const MaterialVertexShader &vs, const std::vector<Vertex> &vertices, const std::vector<Matrix> &places, u32 dest)
+	{
+		static dvar_t setting;
+		setting.current.enabled = s_mode != CAMERA_LATCH_OFF;
+		r_vkModelInstancing = &setting;
+		CHECK(VkShaderOf(vs.vs)->instanced, "no variant");
+		DrawIndexed(vs, std::vector<Vertex>(vertices.begin(), vertices.begin() + 3));  // sets the streams
+		GfxCmdBufPrimState *prim = &gfxCmdBufState.prim;
+		prim->streams[0].offset = s_meshUsed;
+		memcpy((char *)s_mesh.buffer.allocation.mapped + s_meshUsed, vertices.data(), vertices.size() * sizeof(Vertex));
+		s_meshUsed += (u32)(vertices.size() * sizeof(Vertex));
+		const u64 before = vkDrawStats.models;
+		VkDraw_ModelsBegin(prim, 0, (u32)vertices.size() / 3, (u32)places.size());
+		for (const Matrix &place : places)
+		{
+			world = place;
+			Usual();
+			if (dest)
+				Set(dest, VIEW_PROJECTION + 2, 4);
+			VkDraw_Model();
+		}
+		VkDraw_ModelsEnd();
+		CHECK(vkDrawStats.models - before == (setting.current.enabled ? places.size() : 0), "%u models at once",
+			(u32)(vkDrawStats.models - before));
+	}
 };
 
 static void MakeMesh()
@@ -676,6 +703,17 @@ static void DrawScene(Scene &scene, const View &gun, u32 seed)
 		}
 		if (scene.flushes && i % 20 == 10)
 			Flush();
+	}
+	for (const MaterialVertexShader *vs : {&s_shaders.usual, &s_shaders.part})
+	{
+		// the second takes only two rows of a matrix at its last registers, and the latch turns all four
+		std::vector<Matrix> copies;
+		for (int i = 0; i < 9; i++)
+			copies.push_back(Place(rng, 100));
+		scene.DrawModels(*vs, Shape(rng, 20), copies, vs == &s_shaders.part ? 20 : 0);
+		scene.world = Place(rng, 100);
+		scene.Usual();
+		scene.Draw(s_shaders.usual, Shape(rng, 20));
 	}
 	// flat, over it all: through the same registers, with the same values the billboards' matrix had
 	static const float identity[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};

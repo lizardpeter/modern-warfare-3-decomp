@@ -168,6 +168,14 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    here are Mesa's software driver: with anisotropic filtering it reads the wrong mip level where a face ends (measured: level
    2.0 for 0.5; right without anisotropy).
 
+   **Repeated models at once** (P0058). `Vk_sub_1401D5190` and `Vk_sub_1401D5BC0` draw a surface once for each model of a list, and
+   between two of them only vertex shader constants change (R_SetupPassPerPrimArgs has no other kind). So each vertex shader has a
+   second form whose b0 holds up to 64 copies of the registers (`GfxVkSm3Options::constantCopies`, as many as
+   `maxUniformBufferRange` allows), and reads the one of `gl_InstanceIndex`; the list becomes one instanced draw, in the same order.
+   The late latch turns the matrices in each copy as it does those of separate draws. The second form is another shader to a
+   pipeline: `VkPipelines_ZoneLoaded` queues the pipelines of every model the map has more than one of with it, and the list of
+   earlier runs knows it by an identity of its own.
+
    Not done or not known yet:
 
    - It hasn't run on a graphics card or on Windows. Speed isn't measured: a software driver says nothing about it.

@@ -87,6 +87,11 @@ struct VkEngineShader
 	u32 floatConstants;            // how many of c0 up the program reads (GfxVkSm3Shader::floatConstantCount)
 	bool intConstants;             // it reads integer or boolean registers (GfxVkSm3IntBlock, b1)
 	u16 samplers;                  // bit n: s<n> is sampled
+	// Vertex shaders: the same program reading c<n> from its instance's copy (GfxVkSm3Options::constantCopies), and how many
+	// copies it takes; null and 0 where not even two fit. VkDraw_Models draws with it.
+	GfxVkShader *instanced;
+	u32 instances;
+	u32 instanceStride;            // the registers from one copy to the next
 };
 inline VkEngineShader *VkShaderOf(IDirect3DVertexShader9 *shader) { return (VkEngineShader *)shader; }
 inline VkEngineShader *VkShaderOf(IDirect3DPixelShader9 *shader) { return (VkEngineShader *)shader; }
@@ -252,7 +257,19 @@ void VkState_SetMipBias(float bias);  // D3DSAMP_MIPMAPLODBIAS, which the engine
 // Gives the device everything in force that it doesn't have yet (states, shaders, constants, streams), then draws. What
 // can't be drawn ends the game with the reason (Com_Error). `prim` is a GfxCmdBufState's.
 void VkDraw_Indexed(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles);
+// The same geometry drawn once for each of `models` that differ only in the vertex shader's constants, in one draw where that
+// saves something (r_vkModelInstancing). For each in turn: set its constants, then VkDraw_Model; VkDraw_ModelsEnd after the
+// last. Nothing else may change or be drawn in between.
+void VkDraw_ModelsBegin(const GfxCmdBufPrimState *prim, u32 baseIndex, u32 triangles, u32 models);
+void VkDraw_Model();
+void VkDraw_ModelsEnd();
 void VkDraw_Up(const GfxCmdBufPrimState *prim, u32 d3dPrimitiveType, u32 primitives, const void *vertices, u32 stride);
+extern const dvar_t *r_vkModelInstancing;
+struct VkDrawStats
+{
+	u64 modelDraws, models;        // draws of several models since the start, and the models in them
+};
+extern VkDrawStats vkDrawStats;
 // For code that sets shaders, constants, textures or states on the GfxDevice itself (the video's drawing): the next draw
 // gives it all of its own again.
 void VkDraw_Forget();
@@ -265,7 +282,7 @@ void VkDraw_Shutdown();
 VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens, const char *name);
 const GfxVkVertexLayout *VkLayout_Create(const D3DVERTEXELEMENT9 *elements);
 // For the pipelines made ahead (vk_pipelines.h), from any thread. The shader made from the program with this hash
-// (GfxVkShader::identity), or null: not loaded. A layout by its content: the one VkLayout_Create gives; null: out of memory.
+// (GfxVkShader::identity; its instanced variant has one of its own), or null: not loaded. A layout by its content: the one VkLayout_Create gives; null: out of memory.
 const GfxVkShader *VkShader_Find(const u64 hash[2]);
 u32 VkShader_Count(double *milliseconds);  // how many there are, and the time converting and making them took
 const GfxVkVertexLayout *VkLayout_Shared(const GfxVkVertexLayout *description);

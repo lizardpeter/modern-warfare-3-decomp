@@ -231,6 +231,7 @@ jobs:
           IW5_ORIGINALS=/tmp/originals python3 tools/build_runtime.py
           IW5_ORIGINALS=/tmp/originals python3 tests/differential/run.py --enhanced
           IW5_ORIGINALS=/tmp/originals python3 tests/enhanced/run.py
+          IW5_ORIGINALS=/tmp/originals python3 tests/speedups/run.py
       - name: The enhanced build for the game folder (docs/enhanced-build.md)
         uses: actions/upload-artifact@v4
         with:

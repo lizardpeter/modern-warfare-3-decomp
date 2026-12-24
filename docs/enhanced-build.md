@@ -63,7 +63,7 @@ reach anything not identified in the exe yet.
   small movements stay exact however long you play (B0003).
 
 **P0003, local startup** (docs/online.md). The DLL is the game's GDK runtime: the local profile (signed in
-locally, "Unknown Soldier"), task queues, networking, the title's constants and saves (P0017: in the game folder's
+locally, under the name P0048 sets), task queues, networking, the title's constants and saves (P0017: in the game folder's
 `players\`) are answered inside it; Store and package queries return unavailable. (P0005, which skipped the Xbox Live
 SDK's initialization, is withdrawn: the original startup runs.)
 
@@ -242,6 +242,37 @@ movement that came after the frame had read the mouse, so what you see of your a
 - The weapon, its muzzle flash and the HUD stay where they are on the screen; names over heads and objective markers are where they are without it.
 - It does nothing while something else decides where you look: menus, killcams, spectating, prone, ladders, turrets, vehicles, being frozen in place.
 - With Vulkan the view also follows the mouse on every frame. Since P0033 it moved at the 200 Hz of the commands (B0062).
+
+**P0054, ENHANCED OPTIONS.** OPTIONS > VIDEO has a new last line, ENHANCED OPTIONS, in the main menu and in a match: your
+name, field of view, mouse sensitivity, max FPS, the FPS counter and the microphone's mute. All of it is saved. The page is made in
+memory from the game's own menus, so no game file changes. LOOK's sensitivity slider now sets `m_sens` too (0.1 to 10; the page's
+field takes anything from 0.01 to 100). `cg_drawFPS` is saved in the config from now on.
+
+**P0053, your name.** `name` sets what other players see, up to 15 characters (`name lizardpeter`, or the options page). It is
+"Unknown Soldier" until you do. Your stats and saves belong to the local account, not to the name, so changing it keeps them.
+
+**P0052, `unlockall`.** Typed in the console in the menus, after PLAY has loaded your stats, it unlocks everything that can be earned:
+prestige 20, level 80, every weapon with its attachments and camouflages, perks and their Pro versions, killstreaks, deathstreaks,
+challenges, titles, emblems and 15 custom classes. It only raises values and can't be undone, so copy `players2\` first if
+you want your progress back. Still locked is what playing never gave: Call of Duty Elite's items (two camouflages, 7 titles and 19 emblems)
+and items the online service handed out.
+
+**P0055-P0057, faster drawing work.** The parts of the renderer that prepare a frame on the processor, measured against the exe's own
+code on the same data (`python3 tests/speedups/run.py --bench`, on a server processor, one thread):
+
+| Work | Original | Enhanced |
+| --- | --- | --- |
+| Moving a vertex with its bones (about half of the exe's own time in a match) | 99 to 113 ns | 13 to 15 ns |
+| The same with the result in ordinary memory, not the graphics card's | about 800 ns | 13 to 15 ns |
+| Mixing the light on a model | 426 ns | 47 ns |
+| Writing it to the texture | 28 ns | 12 ns |
+| Finding what of the map a view sees | 4 to 9 us | 3 to 8 us |
+
+They use AVX2 where the processor has it and SSE2 otherwise, and give exactly the same bytes. What this does to the frame rate
+hasn't been measured: it depends on whether the processor or the graphics card is what holds the frame up.
+
+**P0058, repeated models at once (Vulkan only).** With `+set r_vulkan 1`, copies of a map model that are seen together are drawn in
+one call. In two views of Seatown that made 1151 draws 985, and 1899 draws 1835. `r_vkModelInstancing 0` turns it off.
 
 **P0018, publisher files** (docs/online.md). The social configuration and the playlists (Team Deathmatch and
 Free-for-all on the launch maps) the online menu needs, unless `publisher\` next to the game has its own.

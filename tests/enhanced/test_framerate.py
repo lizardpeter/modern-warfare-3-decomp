@@ -33,6 +33,9 @@ def check_com_maxfps_goes_to_1000(ctx):
     want_writes, want = run()
     with installed_redirect(ctx, entry):
         got_writes, got = run()
+    name = [c for c in got if c[1:2] == (b"name",)]  # P0053's
+    assert len(name) == 1, name
+    got.remove(name[0])
     assert want[0] == ("Dvar_RegisterInt", b"com_maxfps", 85, 0, 100, 0, b"Cap frames per second"), want[0]
     assert got[0] == ("Dvar_RegisterInt", b"com_maxfps", 333, 0, 1000, 1, b"Cap frames per second"), got[0]
     assert got[1:] == want[1:], "another registration changed"

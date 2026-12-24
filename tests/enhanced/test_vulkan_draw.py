@@ -85,6 +85,20 @@ def layer_hooks(ctx, fails):
         assert arg(mu, 3) & 0xFFFFFFFF == 0, "a matrix for the late latch while no scene is latched"
         D.log_line(mu, f"dev.SetVertexShaderConstantF {arg(mu, 0) & 0xFFFFFFFF:#x} 0 {count:#x} [" + " ".join(f"{w:#x}" for w in words) + "]")
 
+    models = {}
+
+    def models_begin(mu):  # each model as the draw it stands for; tests/vulkan/engine/test_draw.cpp has the rest
+        assert not models, "models in models"
+        models.update(prim=arg(mu, 0), draw=f"{arg(mu, 1) & 0xFFFFFFFF:#x} {arg(mu, 2) & 0xFFFFFFFF:#x}", left=arg(mu, 3) & 0xFFFFFFFF)
+
+    def model(mu):
+        models["left"] -= 1
+        D.log_line(mu, f"dev.DrawIndexedPrimitive {models['draw']} {drawn_with(mu, models['prim'])}")
+
+    def models_end(mu):
+        assert models["left"] == 0, f"{models['left']} models fewer than said"
+        models.clear()
+
     def draw_up(mu):
         kind, count, vertices, stride = arg(mu, 1) & 0xFF, arg(mu, 2) & 0xFFFFFFFF, arg(mu, 3), arg(mu, 4) & 0xFFFFFFFF
         raw = bytes(mu.mem_read(vertices, D._vertex_count(kind, count) * stride)).hex()
@@ -112,6 +126,7 @@ def layer_hooks(ctx, fails):
             mu, f"dev.DepthBias {xmm(mu, X.UC_X86_REG_XMM0):#x} {xmm(mu, X.UC_X86_REG_XMM1):#x}"),
         "VkDraw_Indexed": lambda mu: D.log_line(
             mu, f"dev.DrawIndexedPrimitive {arg(mu, 1) & 0xFFFFFFFF:#x} {arg(mu, 2) & 0xFFFFFFFF:#x} {drawn_with(mu, arg(mu, 0))}"),
+        "VkDraw_ModelsBegin": models_begin, "VkDraw_Model": model, "VkDraw_ModelsEnd": models_end,
         "VkDraw_Up": draw_up, "VkLayout_Create": layout, "VkShader_Create": shader}
     return {ctx.enhanced(name): fn for name, fn in spec.items()}
 

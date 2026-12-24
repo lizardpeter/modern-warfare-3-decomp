@@ -114,6 +114,8 @@ extern "C" long Vk_R_CreateDeviceInternal(HWND hwnd, unsigned int behavior, D3DP
 extern "C" void Vk_R_StoreDirect3DCaps(unsigned int adapterIndex)
 {
 	(void)adapterIndex;
+	r_vkModelInstancing = Dvar_RegisterBool("r_vkModelInstancing", true, DVAR_ARCHIVE,
+		"Vulkan: draw the copies of a map model that are seen together in one draw");
 	Dvar_SetInt(r_rendererInUse, 0);  // GFX_RENDERER_SHADER_3, the only one
 	data_144432698 = 16;              // the pixel shader's samplers
 	data_14443269C = 4;               // the vertex shader's

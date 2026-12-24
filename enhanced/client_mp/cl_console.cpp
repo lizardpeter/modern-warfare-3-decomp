@@ -22,6 +22,7 @@
 #include "enhanced/console.h"
 
 #include "client_mp/client_mp.h"
+#include "qcommon/cmd.h"
 #include "qcommon/dvar.h"
 
 struct Font_s;
@@ -33,17 +34,7 @@ void R_AddCmdDrawText(const char *text, int maxChars, Font_s *font, float x, flo
 void R_AddCmdDrawStretchPic(float x, float y, float w, float h, float s0, float t0, float s1, float t1,
                             const float *color, Material *material);
 const unsigned char *R_GetCharacterGlyph(Font_s *font, unsigned int letter);
-void Cbuf_AddText(int localClientNum, const char *text);
 void Dvar_ForEach(void (*callback)(const dvar_t *dvar, void *userData), void *userData);
-
-// qcommon/cmd.cpp's command list (Cmd_AddCommand 14025ECF0 links 0x18-byte entries at its head)
-struct cmd_function_s
-{
-	cmd_function_s *next;
-	const char *name;
-	void (*function)();
-};
-extern cmd_function_s *cmd_functions;
 
 #define CON_INPUT_MAX 256
 #define CON_LINES 512

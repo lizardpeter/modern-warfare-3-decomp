@@ -127,7 +127,7 @@ enum
 	SpvDecorate = 71, SpvMemberDecorate = 72, SpvVectorShuffle = 79, SpvCompositeConstruct = 80,
 	SpvCompositeExtract = 81, SpvCompositeInsert = 82, SpvSampledImageOp = 86, SpvImageSampleImplicitLod = 87, SpvImageSampleExplicitLod = 88,
 	SpvImageSampleDrefImplicitLod = 89, SpvImageSampleDrefExplicitLod = 90, SpvConvertFToS = 110, SpvConvertUToF = 112,
-	SpvFNegate = 127, SpvIAdd = 128, SpvFAdd = 129, SpvFSub = 131, SpvFMul = 133, SpvFDiv = 136,
+	SpvFNegate = 127, SpvIAdd = 128, SpvFAdd = 129, SpvFSub = 131, SpvIMul = 132, SpvFMul = 133, SpvFDiv = 136,
 	SpvVectorTimesScalar = 142, SpvDot = 148, SpvAny = 154, SpvLogicalNotEqual = 165, SpvLogicalOr = 166,
 	SpvLogicalAnd = 167, SpvLogicalNot = 168, SpvSelect = 169, SpvIEqual = 170, SpvINotEqual = 171,
 	SpvULessThan = 176, SpvSLessThan = 177, SpvFOrdEqual = 180, SpvFUnordNotEqual = 183, SpvFOrdLessThan = 184,
@@ -143,7 +143,7 @@ enum
 	SpvDecorationBinding = 33, SpvDecorationDescriptorSet = 34, SpvDecorationOffset = 35, SpvDecorationNoContraction = 42,
 
 	SpvBuiltInPosition = 0, SpvBuiltInPointSize = 1, SpvBuiltInFragCoord = 15, SpvBuiltInFrontFacing = 17,
-	SpvBuiltInFragDepth = 22,
+	SpvBuiltInFragDepth = 22, SpvBuiltInInstanceIndex = 43,
 
 	SpvCapabilityShader = 1, SpvCapabilityDenormFlushToZero = 4465,
 	SpvCapabilitySignedZeroInfNanPreserve = 4466, SpvCapabilityDemote = 5379,
@@ -396,6 +396,7 @@ private:
 	Id functions[MAX_LABELS];
 	Id floatTypes[5], boolTypes[5];
 	Id floatBlock, intBlock;
+	Id instanceIndex;              // options.constantCopies
 	Id temps[TEMPS], inputs[16], textures[8], outputs[12], attributes[2], raster[3], colors[4], misc[2];
 	Id inputArray, outputArray;    // v# or o# when the program addresses them relatively
 	Id address, loopRegister, predicateRegister, depth;
@@ -1308,12 +1309,20 @@ Id Converter::VectorType(ValueKind kind, u32 components)
 	return components == 1 ? scalar : Type(SpvTypeVector, scalar, components);
 }
 
-// c[index] from b0.
+// c[index] from b0, or from the instance's copy there.
 Id Converter::FloatRegister(Id index)
 {
+	const bool instanced = !pixel && options.constantCopies > 1;
+	if (instanced)
+	{
+		if (!instanceIndex)
+			instanceIndex = Interface(SpvStorageInput, IntType(), SpvDecorationBuiltIn, SpvBuiltInInstanceIndex);
+		const Id first = Value(SpvIMul, IntType(), Load(IntType(), instanceIndex), Int((int)options.constantStride));
+		index = Value(SpvIAdd, IntType(), first, index);
+	}
 	if (!floatBlock)
 	{
-		const Id array = Array(FloatType(4), out->floatConstantCount);
+		const Id array = Array(FloatType(4), instanced ? options.constantStride * options.constantCopies : out->floatConstantCount);
 		Emit(&decorations, SpvDecorate, array, SpvDecorationArrayStride, 16);
 		const Id block = NewId();
 		Emit(&globals, SpvTypeStruct, block, array);

@@ -81,6 +81,12 @@ CALL_HOOKS = [
              "enhanced/client_mp/cl_voice.cpp"),
     CallHook(0x3382CC, 0x3144C0, "?Dvar_RegisterInt@@YAPEBUdvar_t@@PEBDHHHI0@Z", "Enhanced_RegisterVoicePacketLimit",
              "enhanced/client_mp/cl_voice.cpp"),
+    # P0054: cg_drawFPS's registration, archived: it is a setting in the options now
+    CallHook(0x9446D, 0x314290, "?Dvar_RegisterEnum@@YAPEBUdvar_t@@PEBDPEAPEBDHI0@Z", "Enhanced_RegisterDrawFps",
+             "enhanced/universal/dvar_hooks.cpp"),
+    # P0054: every call of Menus_Open, the options' menus prepared first
+    *(CallHook(site, 0x2EF550, "?Menus_Open@@YAXPEAUUiContext@@PEAUmenuDef_t@@H@Z", "Enhanced_Menus_Open",
+               "enhanced/ui/options_menu.cpp") for site in (0x2E1528, 0x2E1B5C, 0x2EF9A3, 0x2EF9DF, 0x2F6253)),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

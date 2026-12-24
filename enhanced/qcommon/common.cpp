@@ -6,6 +6,8 @@
 // itself is waited for precisely in enhanced/gfx_d3d/r_init.cpp. Every other registration is the original's.
 #include "qcommon/common.h"
 
+#include "enhanced/player_name.h"
+
 // Store 14026CCB0
 void Com_InitDvars()
 {
@@ -56,4 +58,5 @@ void Com_InitDvars()
 	                                              "Whether to display the subscriber maps.");
 	ui_open_free_content_notice = Dvar_RegisterBool("ui_open_free_content_notice", false, 0,
 	                                                "flag to open the free content popup");
+	PlayerName_Init();
 }

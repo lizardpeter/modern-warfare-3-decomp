@@ -57,4 +57,4 @@ bool VkPipelineRecord_From(const GfxVkPipeline *pipeline, VkPipelineRecord *reco
 // False: a shader isn't loaded, this GPU can't make it, or it isn't a pipeline at all (the record may be from a damaged file).
 bool VkPipelineRecord_Resolve(const VkPipelineRecord *record, GfxVkPipelineKey *key, GfxVkPipelineParts *parts);
 // The pipelines a material can be drawn with, queued. Returns how many ways there were, some the same.
-u32 VkPipelines_QueueMaterial(const Material *material);
+u32 VkPipelines_QueueMaterial(const Material *material, bool severalModels = false);

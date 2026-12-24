@@ -367,6 +367,7 @@ extern "C" void Vk_sub_1401D5190(GfxStaticModelDrawStream *drawStream, const Gfx
 		const unsigned short *smodelList = drawStream->smodelList;
 		const GfxStaticModelDrawInst *drawInsts = data_144431BB0->smodelDrawInsts;
 		unsigned int i = 0;
+		VkDraw_ModelsBegin(&state->prim, (u32)args.baseIndex, (u32)args.triCount, smodelCount);
 		do
 		{
 			const GfxStaticModelDrawInst *drawInst = &drawInsts[smodelList[i]];
@@ -374,9 +375,10 @@ extern "C" void Vk_sub_1401D5190(GfxStaticModelDrawStream *drawStream, const Gfx
 			if (drawInst->lightingHandle != 1)
 				R_SetModelLightingCoordsForSource(drawInst->lightingHandle, source);
 			sub_1401EA350(&drawInst->groundLighting, source);
-			R_SetupPassPerPrimArgs(*context);
-			VkDrawTriangles(&state->prim, &args);
+			R_SetupPassPerPrimArgs(*context);  // vertex constants, and nothing else
+			VkDraw_Model();
 		} while (++i < smodelCount);
+		VkDraw_ModelsEnd();
 	} while (--surfCount);
 }
 
@@ -399,12 +401,14 @@ extern "C" void Vk_sub_1401D5BC0(GfxSModelSurfIter *iter, const GfxCmdBufContext
 		R_SetStaticModelVertexBuffer(state, surf);
 		const GfxStaticModelDrawInst *drawInsts = data_144431BB0->smodelDrawInsts;
 		unsigned int i = 0;
+		VkDraw_ModelsBegin(&state->prim, (u32)args.baseIndex, (u32)args.triCount, smodelCount);
 		do
 		{
 			R_DrawStaticModel_SetPlacement(&drawInsts[list->smodels[i]], source);
 			R_SetupPassPerPrimArgs(*context);
-			VkDrawTriangles(&state->prim, &args);
+			VkDraw_Model();
 		} while (++i < smodelCount);
+		VkDraw_ModelsEnd();
 	} while (--surfCount);
 }
 

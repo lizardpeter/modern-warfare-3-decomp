@@ -17,6 +17,7 @@
 
 #include "check.h"
 #include "gfx_d3d/d3d9_vertex_element.h"
+#include "gfx_d3d/r_draw_staticmodel.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
@@ -58,9 +59,16 @@ void Com_Error(errorParm_t, const char *format, ...)
 }
 
 static std::vector<Material *> s_materials;  // of the zone that is loaded
+static GfxWorld *s_world;                    // and its map
 void DB_EnumXAssets_FastFile(int type, void (*func)(void *, void *), void *data, bool)
 {
-	CHECK(type == 5, "assets of type %d", type);
+	CHECK(type == 5 || type == 21, "assets of type %d", type);
+	if (type == 21)
+	{
+		if (s_world)
+			func(s_world, data);
+		return;
+	}
 	for (Material *material : s_materials)
 		func(material, data);
 }
@@ -245,7 +253,7 @@ static void *Load(GfxVkStage stage, const std::string &text)
 	return VkShader_Create(stage, tokens.data(), (u32)tokens.size(), "a test's shader");
 }
 
-static const char s_vsText[] = "vs_3_0\ndcl_position v0\ndcl_texcoord0 v1\ndcl_position o0\ndcl_texcoord0 o1\nmov o0, v0\nmov o1, v1\n";
+static const char s_vsText[] = "vs_3_0\ndcl_position v0\ndcl_texcoord0 v1\ndcl_position o0\ndcl_texcoord0 o1\nadd o0, v0, c3\nmov o1, v1\n";
 static std::string PsText(u32 n)
 {
 	return "ps_3_0\ndcl_texcoord0 v0\ndcl_2d s2\ndef c1, 0." + std::to_string(1000 + n) + ", 0, 0, 1\ntexld r0, v0, s2\nadd oC0, r0, c1\n";
@@ -271,7 +279,7 @@ static void LoadPrograms(u32 count)
 		s_programs.layouts[i] = VkLayout_Create(elements[i]);
 }
 
-static void DrawWith(const MaterialVertexShader *vs, const MaterialPixelShader *ps, const GfxVkVertexLayout *layout, u32 target,
+static void Prepare(const MaterialVertexShader *vs, const MaterialPixelShader *ps, const GfxVkVertexLayout *layout, u32 target,
 	u32 bits0, u32 bits1)
 {
 	if (s_target != target)
@@ -288,6 +296,12 @@ static void DrawWith(const MaterialVertexShader *vs, const MaterialPixelShader *
 	s_state->refStateBits[0] = bits0;
 	Vk_R_ChangeState_1(s_state, bits1);
 	s_state->refStateBits[1] = bits1;
+}
+
+static void DrawWith(const MaterialVertexShader *vs, const MaterialPixelShader *ps, const GfxVkVertexLayout *layout, u32 target,
+	u32 bits0, u32 bits1)
+{
+	Prepare(vs, ps, layout, target, bits0, bits1);
 	static const float vertices[3][8] = {{-1, -1, 0.5f, 1}, {1, -1, 0.5f, 1}, {-1, 1, 0.5f, 1}};
 	VkDraw_Up(&s_state->prim, 4, 1, vertices, 32);
 }
@@ -924,6 +938,65 @@ static void TestMaterials(u32 samples, bool hdr)
 				CHECK(gfxVkPipelineStats.byDraws == were, "%s, state %u, technique %u, vertices %u, target %u wasn't made ahead",
 					cases[c].name, k, draw.type, draw.vertexType, draw.target);
 			}
+	// A map with two crates and one smoke model: what the crates are drawn with at once is made too, nothing for the other.
+	{
+		static dvar_t setting;
+		setting.current.enabled = true;
+		const Material *crate[3] = {&materials[8], nullptr, &materials[9]}, *smoke[1] = {&materials[16]};
+		const XModel models[2] = {{"crate", 1, 1, 3, {}, crate}, {"smoke", 1, 1, 1, {}, smoke}};
+		GfxStaticModelDrawInst places[4] = {};
+		places[0].model = places[2].model = &models[0];
+		places[1].model = &models[1];
+		GfxWorld map = {};
+		map.smodelCount = 4;
+		map.smodelDrawInsts = places;
+		s_world = &map;
+		r_vkModelInstancing = &setting;
+		const u32 were = GfxVkPipelines_Count();
+		VkPipelines_ZoneLoaded();
+		CHECK(WaitUntilMade(), "they are never made");
+		const u32 more = GfxVkPipelines_Count() - were;
+		CHECK(more, "nothing made for models drawn at once");
+		const VkEngineShader *vs = VkShaderOf(s_programs.vs.vs);
+		CHECK(vs->instanced && VkShader_Find(vs->instanced->identity) == vs->instanced && VkShader_Find(vs->shader->identity) == vs->shader,
+			"the variant isn't found by its identity");
+		VkGeometryBuffer buffers[2] = {};  // vertices of zeros, and 0, 0, 0
+		for (VkGeometryBuffer &buffer : buffers)
+		{
+			CHECK(GfxVkBuffer_Create(&buffer.buffer, 256, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, true),
+				"buffer: %s", gfxVk.error);
+			memset(buffer.buffer.allocation.mapped, 0, 256);
+			buffer.current = buffer.buffer.buffer;
+		}
+		for (u32 k = 0; k < 2; k++)
+			for (const Draw &draw : cases[2].draws)
+			{
+				if (draw.vertexType != 1)
+					continue;
+				const u32 byDraws = gfxVkPipelineStats.byDraws;
+				const u64 atOnce = vkDrawStats.models;
+				VkState_SetTexture(2, (IDirect3DBaseTexture9 *)&s_plain);
+				Prepare(&s_programs.vs, &pixels[draw.type], VkLayoutOf(declaration.routing.decl[1]), draw.target, states[k][0], states[k][1]);
+				s_state->prim.indexBuffer = (IDirect3DIndexBuffer9 *)&buffers[1];
+				s_state->prim.streams[0].vb = (IDirect3DVertexBuffer9 *)&buffers[0];
+				VkDraw_ModelsBegin(&s_state->prim, 0, 1, 2);
+				VkDraw_Model();
+				VkDraw_Model();
+				VkDraw_ModelsEnd();
+				CHECK(vkDrawStats.models == atOnce + 2, "not drawn at once");
+				CHECK(gfxVkPipelineStats.byDraws == byDraws, "crates at once, state %u, technique %u, target %u: not made ahead", k,
+					draw.type, draw.target);
+			}
+		EndFrame();
+		GfxVk_WaitIdle();
+		for (VkGeometryBuffer &buffer : buffers)
+			GfxVkBuffer_Destroy(&buffer.buffer);
+		s_state->prim.indexBuffer = nullptr;
+		s_state->prim.streams[0].vb = nullptr;
+		setting.current.enabled = false;
+		s_world = nullptr;
+		r_vkModelInstancing = nullptr;
+	}
 	VkState_SetTexture(2, nullptr);
 	ExpectNoError("materials");
 	u32 kinds[4] = {};
