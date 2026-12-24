@@ -16,6 +16,7 @@ build/shaders/shaders.bin, or --shaders names another file); without them that p
 """
 import argparse
 import concurrent.futures
+import os
 import shutil
 import subprocess
 import sys
@@ -81,6 +82,15 @@ def validate(folder):
     return bad
 
 
+def validation_messages(out):
+    """The validation layer's messages in a test's output. Not one: a colour written with no colour target bound at all
+    (newer layers warn). The game draws its shadow maps so, for the pixel shader's alpha test, and nobody gets the colour in
+    Direct3D or in Vulkan. A colour lost beside a target that is there (location 1 up) stays a failure."""
+    lines = out.splitlines()
+    return [line for line, after in zip(lines, lines[1:] + [""]) if ("VUID" in line or "Validation Error" in line or "Validation Warning" in line)
+            and not ("ShaderOutputNotConsumed" in line and "writes to output Location 0 but there is no" in after)]
+
+
 def run(exe, *args, spirv=None):
     """Runs one test; returns whether it passed."""
     command = [OUT / exe, *args]
@@ -89,9 +99,11 @@ def run(exe, *args, spirv=None):
         spirv.mkdir(parents=True)
         command.append(spirv)
     start = time.time()
-    r = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    # every message, or ten that are allowed would hide the next one of the same name
+    r = subprocess.run(command, capture_output=True, text=True, errors="replace",
+                       env={**os.environ, "VK_LAYER_ENABLE_MESSAGE_LIMIT": "false"})
     out = r.stdout + r.stderr
-    messages = [l for l in out.splitlines() if "VUID" in l or "Validation Error" in l or "Validation Warning" in l]
+    messages = validation_messages(out)
     print(out.rstrip() if len(messages) < 20 else "\n".join(messages[:20] + [out[-2000:]]))
     if r.returncode or messages:
         print(f"FAILED {exe} {args[0]}: exit {r.returncode}, {len(messages)} validation message(s)")

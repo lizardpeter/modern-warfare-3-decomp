@@ -35,7 +35,7 @@ void main()
 	const uint patchWord = patches[part.first + gl_GlobalInvocationID.x];
 	const uint at = patchWord & 0x3FFFFF, which = patchWord >> 22 & 3, count = patchWord >> 25 & 7;
 	const mat4 m = mat4(camera.m[which][0], camera.m[which][1], camera.m[which][2], camera.m[which][3]);  // m[k][j]
-	vec4 rows[4] = vec4[4](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
+	mat4 rows = mat4(0.0);  // rows[i]: a register
 	for (uint i = 0; i < count; ++i)
 		rows[i] = registers[at + i];
 	for (uint i = 0; i < count; ++i)

@@ -226,7 +226,8 @@ one reads the depth: neither touches the picture.
 Ten bits (A2R10G10B10) hold nothing above white.
 
 **So each target has two images** (`gfx_wide.h`): the 8 bits, written exactly as without HDR, and floats beside them, written by the
-same draws as a second attachment (the converted shaders' output at location 1, `GfxVkPixelVariant::wide`) with the curve
+same draws as a second attachment (the output at location 1 of a second module, converted for the first pipeline that needs
+it, `GfxVkShader_KeepForWide`; `GfxVkPixelVariant::wide`) with the curve
 continued past 1. Blending in the second differs from the first where a draw blends decoded or over a sum that was cut, so it is
 *settled* before anything uses it: where the 8 bits are below white it may differ by half a step (that is the
 precision 8 bits lose), where they are white it says how much more there was. Draws that read a target run twice, once per kind.

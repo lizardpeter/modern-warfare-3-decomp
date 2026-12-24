@@ -84,6 +84,7 @@ struct GfxVkShader
 	u32 patchControlPoints;        // hull shaders
 	bool pixelVariants;            // takes GfxVkPixelVariant
 	u32 depthSamplers;             // and these samplers may have a depth texture (GFXVK_BINDING_DEPTH)
+	struct GfxVkWideShader *wide;  // GfxVkShader_KeepForWide's, or null
 	VkPipelineLayout computeLayout;  // compute shaders: made with the shader
 	VkPipeline computePipeline;
 };

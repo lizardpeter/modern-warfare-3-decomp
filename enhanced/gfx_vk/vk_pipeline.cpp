@@ -129,8 +129,62 @@ GfxVkShader *GfxVkShader_CreateSm3(const GfxVkSm3Shader *sm3)
 	return shader;
 }
 
+struct GfxVkWideShader
+{
+	VkShaderModule module;  // null until a pipeline asks; any of the pipeline threads makes it
+	GfxVkSm3Options options;
+	u32 tokenCount;
+	u32 tokens[1];
+};
+
+bool GfxVkShader_KeepForWide(GfxVkShader *shader, const u32 *tokens, u32 tokenCount, const GfxVkSm3Options *options)
+{
+	GfxVkWideShader *wide = (GfxVkWideShader *)GfxVkPlatform_Alloc(sizeof(GfxVkWideShader) + (size_t)tokenCount * 4);
+	if (!wide)
+		return false;
+	wide->module = VK_NULL_HANDLE;
+	wide->options = *options;
+	wide->options.wideOutput = true;
+	wide->tokenCount = tokenCount;
+	memcpy(wide->tokens, tokens, (size_t)tokenCount * 4);
+	shader->wide = wide;
+	return true;
+}
+
+// The module that writes the second image too. Null: it couldn't be made.
+static VkShaderModule WideModule(GfxVkWideShader *wide)
+{
+	VkShaderModule made = __atomic_load_n(&wide->module, __ATOMIC_ACQUIRE);
+	if (made)
+		return made;
+	GfxVkSm3Shader converted;
+	if (GfxVkSm3_Convert(wide->tokens, wide->tokenCount, &wide->options, &converted))
+	{
+		VkShaderModuleCreateInfo info = {VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
+		info.codeSize = (size_t)converted.wordCount * 4;
+		info.pCode = converted.spirv;
+		if (vk.CreateShaderModule(gfxVk.device, &info, nullptr, &made) != VK_SUCCESS)
+			made = VK_NULL_HANDLE;
+	}
+	GfxVkSm3_Free(&converted);
+	VkShaderModule other = VK_NULL_HANDLE;
+	if (made && !__atomic_compare_exchange_n(&wide->module, &other, made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+	{
+		// another thread was first
+		vk.DestroyShaderModule(gfxVk.device, made, nullptr);
+		made = other;
+	}
+	return made;
+}
+
 void GfxVkShader_Destroy(GfxVkShader *shader)
 {
+	if (shader->wide)
+	{
+		if (shader->wide->module)
+			vk.DestroyShaderModule(gfxVk.device, shader->wide->module, nullptr);
+		GfxVkPlatform_Free(shader->wide);
+	}
 	if (shader->computePipeline)
 		vk.DestroyPipeline(gfxVk.device, shader->computePipeline, nullptr);
 	if (shader->computeLayout)
@@ -216,7 +270,9 @@ static VkResult BuildPipeline(GfxVkPipeline *entry)
 		memset(stage, 0, sizeof(*stage));
 		stage->sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
 		stage->stage = StageBit((GfxVkStage)i);
-		stage->module = shaders[i]->module;
+		stage->module = key->wideDraw && shaders[i]->wide ? WideModule(shaders[i]->wide) : shaders[i]->module;
+		if (!stage->module)
+			return VK_ERROR_OUT_OF_HOST_MEMORY;
 		stage->pName = "main";
 		stage->pSpecializationInfo = shaders[i]->pixelVariants ? &variant : nullptr;
 	}
