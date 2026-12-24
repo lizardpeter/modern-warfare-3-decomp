@@ -185,7 +185,7 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
   jump, with Vulkan only.
 - **One thread.** Drivers send the window messages while they take or give back a monitor and while a swap chain is made for
   it, and wait for the answers. So all of it happens on the window's thread, the main one, with the render thread stopped:
-  in `Vk_R_CheckLostDevice`, where the original reset a lost device. The render thread only notes that the monitor or the
+  in `Vk_R_CheckLostDevice`, where the original reset a lost device (in a match `R_SyncGpu` calls it, every frame). The render thread only notes that the monitor or the
   surface was lost and shows nothing until then. Where the main thread waits for the render thread (`sub_140288EE0`,
   `sub_1401E04D0`) it answers messages *sent* to its windows, never input.
 - **The states.** Window in front: mode set if it differs (`CDS_FULLSCREEN`, which Windows undoes when a process ends, however
@@ -346,7 +346,7 @@ read where it was, so it is no older; the keys and the clock are read after the 
 | --- | --- | --- |
 | `R_LatencyFrameStart` | main | the frame's number; the waits, in the order below |
 | Com_EventLoop, twice | main | keys and mouse buttons |
-| `R_SyncGpu` (CL_SyncGpu) | main | nothing left to wait for (`r_frameSynced`); the sound, if it is due |
+| `R_SyncGpu` (CL_SyncGpu) | main | nothing left to wait for (`r_frameSynced`); the window's changes (`R_CheckLostDevice`); the sound, if it is due |
 | `R_LatencyInputRead` (IN_Frame) | main | the mouse |
 | `Vk_LatencyHandsOver`, `Vk_LatencyHandedOver` (sub_1401DF650) | main | the number goes with the frame, by `endSwapFrame` |
 | `Vk_LatencyTaken` (RB_BeginFrame) | render | `gfxVkLatency.drawn` |

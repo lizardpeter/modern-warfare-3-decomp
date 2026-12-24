@@ -149,6 +149,8 @@ void R_SyncGpu(WorkCallback workCallback)
 		// the frame waited at its start (P0042); the sound the original updates while it waits here is due all the same
 		r_frameSynced = false;
 		g_maxFpsWaitTime = 0;
+		if (!R_CheckLostDevice())  // the window's side of full screen and HDR has its turn here in every frame
+			return;
 		if (g_sceneUpdateSound)
 		{
 			g_sceneUpdateSound = 0;
