@@ -161,6 +161,12 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    it, and not by the tests before: the post effects switch a render target's sRGB reads on and off between passes
    (1401DB3D0), so each texture has a view for both and the sampler's state picks one.
 
+   **Repeated models at once** (P0053). `Vk_sub_1401D5190` and `Vk_sub_1401D5BC0` draw a surface once for each model of a list, and
+   between two of them only vertex shader constants change (R_SetupPassPerPrimArgs has no other kind). So each vertex shader has a second
+   form whose b0 holds up to 64 copies of the registers (`GfxVkSm3Options::constantCopies`, as many as `maxUniformBufferRange`
+   allows), and reads the one of `gl_InstanceIndex`; the list becomes one instanced draw, in the same order. The copies take the room in
+   the upload ring the separate draws took. The second form is another shader to a pipeline, so its pipelines are made on first use.
+
    Not done or not known yet:
 
    - It hasn't run on a graphics card or on Windows. Speed isn't measured: a software driver says nothing about it.

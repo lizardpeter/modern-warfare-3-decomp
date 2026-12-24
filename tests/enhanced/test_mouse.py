@@ -46,7 +46,7 @@ def dll_static(name):
     """Address of a static of the enhanced DLL, from its link map."""
     for line in (ROOT / "build" / "iw5mp_ship" / "enhanced" / "recon.map").read_text().splitlines():
         parts = line.split()
-        if len(parts) >= 3 and parts[1] == name:
+        if len(parts) >= 3 and (parts[1] == name or parts[1].startswith(f"?{name}@?A0x")):  # or an unnamed namespace's
             return int(parts[2], 16)
     raise KeyError(name)
 
