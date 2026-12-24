@@ -19,12 +19,12 @@ LIBRARIES = ("ode",)
 # the exe's function: the one it is in the source
 RENAMED = {"dFactorCholesky3": "dFactorCholesky", "dSolveCholesky3": "dSolveCholesky", "dInvertPDMatrix3": "dInvertPDMatrix",
            "ContactGetInfo2": "contactGetInfo2", "ODE_CollideBoxBox": "dBoxBox"}
-RCX, RDX, R8, R9 = ARGS
+_, RDX, R8, _ = ARGS
 
 WORLD, BODY, GEOM, CONTACT_JOINT, JOINT = 0x14D70, 0x170, 0x100, 0xD0, 0x160   # a world has the solver's rows at its end
 POS, QUATERNION, ROTATION, FORCES = 0x100, 0x110, 0x120, 0xB8
 BALL, HINGE, SLIDER, CONTACT, ORIENTATION, PATH, UNIVERSAL, FIXED, NULL, AMOTOR = range(1, 11)
-TYPE, FLAGS, SPACE_CLASS = 8, 12, 2
+FLAGS = 12
 SURFACE = struct.Struct("<i10f")
 CONTACT_GEOM = 0x20   # three floats of position and normal, depth, surface flags
 
@@ -86,7 +86,7 @@ def run(exe, build_id, functions, address):
     call = lambda name, *a: m.call(at(name), *a)  # noqa: E731
     m.before = {at(n): f for n, f in (("dFactorCholesky3", size_three(RDX)), ("dSolveCholesky3", size_three(R8)),
                                       ("dInvertPDMatrix3", size_three(R8)))}
-    m.before |= {at(n): no_step_info for n in ("fixedGetInfo2",)}
+    m.before[at("fixedGetInfo2")] = no_step_info
     m.before[at("ODE_CollideBoxBox")] = whole_sides
     for name, prepare in (("dxJointLimitMotor::addLimot", None), ("hingeGetInfo2", no_step_info), ("sliderGetInfo2", no_step_info),
                           ("ContactGetInfo2", no_step_info)):
