@@ -89,6 +89,10 @@ thumbnails, and the message of the day — go through libjpeg-turbo 3.2.2 instea
 gray JPEGs now show, and three ways a hostile or broken download could crash or hang the game are closed (B0047, B0048, B0049).
 The screenshot and video writer is unchanged.
 
+The physics engine, ODE 0.5, stays the game's own copy on purpose: it has structures and
+joints of its own that a newer one lacks, and a newer one moves things a little differently
+(docs/external-libraries.md, "ODE, the physics engine's solver").
+
 **P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
 `/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
 

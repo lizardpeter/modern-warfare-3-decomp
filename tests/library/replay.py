@@ -6,7 +6,9 @@ the exe's function runs to its return and everything it wrote is undone; the lib
 and memory, and is undone; the two are compared; then the exe carries on. So a function deep inside the library is tested on the
 states it really sees, and needs no test of its own.
 
-Two runs agree when they return the same value, as wide as the prototype says, and leave the same memory. Not compared:
+Two runs agree when they return the same value, as wide as the prototype says, and leave the same memory, bit for bit: a float
+one unit off in its last place is a difference. `off` keeps, per function, the largest relative difference between floats that
+both sides left, to say how far apart two that differ are. Not compared:
 
 - the stack below the entry, and the caller's space for the arguments, which are the callee's to use;
 - blocks allocated and freed again during the call;
@@ -16,8 +18,9 @@ Two runs agree when they return the same value, as wide as the prototype says, a
 A pointer to a function or constant of the DLL equals one to the exe's copy of it. `shared` lists the globals both
 have: the DLL's copies are set from the exe's before each run and compared as if they were the exe's.
 
-A function is replayed on its first three entries, then on entry 4, 8, 16, ...
+A function is replayed on its first entries (three, or `first`), then on every entry whose number is a power of two.
 """
+import math
 import struct
 from collections import defaultdict
 
@@ -34,9 +37,24 @@ HEAP, HEAP_SIZE = 0x20000000, 0x8000000
 STUBS, SORT, STUBS_SIZE = 0x30000000, 0x30008000, 0x10000
 RETURN, TEB = 0x31000000, 0x32000000
 FILLS = (0xA7, 0x5C)
+LIMIT = 180   # seconds, for what never returns: a modular exponentiation takes 20 on a busy machine
 # return types narrower or wider than an int
 WIDTHS = {"unsigned char": 1, "uint8": 1, "char": 1, "Byte": 1, "ulong64": 8, "mp_word": 8}
 POINTERS = {"voidpf", "voidp"}
+FLOATS = {"float", "dReal"}
+XMMS = (X.UC_X86_REG_XMM0, X.UC_X86_REG_XMM1, X.UC_X86_REG_XMM2, X.UC_X86_REG_XMM3)
+# the C runtime's math functions, rounded to the type they return. Both sides call the same ones, so what is compared is what
+# they are called with and what is done with the result, not Microsoft's last bit
+MATH = {"sqrtf": math.sqrt, "sinf": math.sin, "cosf": math.cos, "asinf": math.asin, "atan2f": math.atan2, "floor": math.floor,
+        "copysignf": math.copysign}
+
+
+def f32(v):
+    """v rounded to a float; NaN and infinity stay what they are."""
+    try:
+        return struct.unpack("<f", struct.pack("<f", v))[0]
+    except OverflowError:
+        return math.copysign(math.inf, v)
 
 
 class Replay:
@@ -77,7 +95,10 @@ class Replay:
         self.brk, self.log, self.freed, self.fill, self.replaying = HEAP, None, [], 0, False
         self.hit = self.skip = None
         self.entries, self.results = defaultdict(int), defaultdict(lambda: [0, []])  # results: [replays, [differences]]
+        self.first = 3
         self.before = {}   # {exe function: fn(machine)} run before the library's function only (a changed signature)
+        self.moved = {}    # {exe function: fn(machine) -> {address the library writes: where the game's layout has it}}
+        self.off = {}      # {exe function: largest relative difference of a float}, or None if something else differed
         self.padding = {}  # {exe function: fn(machine) -> addresses not to compare}
         self.changed = {}  # {exe function: fn(machine) -> True where only the game's change to it applies: not replayed}
         self.files = {}    # {path: bytes}: what fopen finds
@@ -143,7 +164,25 @@ class Replay:
         if p and self.log is not None:
             self.freed.append((p, self.r64(p - 16)))
 
+    def f32(self, va):
+        return struct.unpack("<f", self.read(va, 4))[0]
+
+    def floats(self, va, values):
+        self.write(va, struct.pack(f"<{len(values)}f", *values))
+
+    def _math(self, name):
+        double = name == "floor"
+        size, code = (8, "<d") if double else (4, "<f")
+        a = [struct.unpack(code, (self.mu.reg_read(r) & (1 << 8 * size) - 1).to_bytes(size, "little"))[0] for r in XMMS[:2]]
+        try:
+            v = MATH[name](*a[:2 if name in ("atan2f", "copysignf") else 1])
+        except (ValueError, OverflowError):  # out of the function's domain, or not a number
+            v = math.nan
+        self.mu.reg_write(XMM0, int.from_bytes(struct.pack(code, float(v) if double else f32(v)), "little"))
+
     def _model(self, name):
+        if name in MATH:
+            return self._math(name)
         a = [self.mu.reg_read(r) for r in ARGS]
         if name == "malloc":
             return self.alloc(a[0], fill=self.fill)
@@ -212,11 +251,16 @@ class Replay:
         return at if "tell" in name else 0
 
     # -- running
-    def call(self, va, *args, seconds=20):
-        """Call an exe function; returns RAX."""
+    def call(self, va, *args, seconds=LIMIT):
+        """Call an exe function; returns RAX, or XMM0's low float where the prototype says so. A Python float is passed as one."""
         mu, sp = self.mu, STACK + STACK_SIZE - 0x10008
         mu.mem_write(sp, struct.pack("<Q", RETURN))
         for i, v in enumerate(args):
+            if isinstance(v, float):
+                v = struct.unpack("<I", struct.pack("<f", v))[0]
+                if i < 4:
+                    mu.reg_write(XMMS[i], v)
+                    continue
             if i < 4:
                 mu.reg_write(ARGS[i], v & M64)
             else:
@@ -225,7 +269,10 @@ class Replay:
         self.skip, pc = None, va
         while True:
             self.hit = None
-            mu.emu_start(pc, RETURN, timeout=seconds * 1_000_000)
+            try:
+                mu.emu_start(pc, RETURN, timeout=seconds * 1_000_000)
+            except UcError as e:
+                raise RuntimeError(f"{va:X} {self.names.get(va)}: {e} at {mu.reg_read(RIP):X}") from e
             if self.hit is None:
                 if mu.reg_read(RIP) != RETURN:
                     raise RuntimeError(f"{va:X} {self.names.get(va)} did not return in {seconds} s")
@@ -243,33 +290,34 @@ class Replay:
             return
         self.entries[address] += 1
         n = self.entries[address]
-        if n <= 3 or n & (n - 1) == 0:
+        if n <= self.first or n & (n - 1) == 0:
             self.hit = address
             mu.emu_stop()
 
     def _run(self, pc, arguments, before=None, fill=0):
-        """Run one function from the current state, then undo it. (error, RAX, {address: byte it left}, {address: byte it found})"""
+        """Run one function from the current state, then undo it. (error, value returned, {address: byte it left})"""
         mu, sp = self.mu, self.mu.reg_read(RSP)
         self.log, self.freed, self.fill, self.replaying, brk = [], [], fill, True, self.brk
+        prepared = 0
         context, back = mu.context_save(), self.read(sp, 8)
         hook = mu.hook_add(UC_HOOK_MEM_WRITE, lambda mu, t, a, n, v, u: self.log.append((a, bytes(mu.mem_read(a, n)))))
         error = None
         try:
             if before:
                 before(self)
+            prepared = len(self.log)   # what `before` wrote is undone, but is no result of the function
             mu.mem_write(sp, struct.pack("<Q", RETURN))
-            mu.emu_start(pc, RETURN, timeout=20_000_000)
+            mu.emu_start(pc, RETURN, timeout=LIMIT * 1_000_000)
             if mu.reg_read(RIP) != RETURN:
                 error = "did not return"
         except (UcError, MemoryError) as e:
             error = f"{e} at {mu.reg_read(RIP):X}"
-        result, found = mu.reg_read(RAX), {}
-        for a, old in self.log:
-            for i, b in enumerate(old):
-                found.setdefault(a + i, b)
+        kind = self.kind.get(pc) or self.kind.get(self.back.get(pc))
+        result = mu.reg_read(XMM0) & M32 if kind in FLOATS else mu.reg_read(RAX)
         gone = {a for p, n in self.freed for a in range(p, p + n)}
         own = range(sp - STACK_USED, sp + 8 + 8 * max(4, arguments))
-        left = {a: mu.mem_read(a, 1)[0] for a in found if a not in own and a not in gone}
+        written = {a + i for a, old in self.log[prepared:] for i in range(len(old))}
+        left = {a: mu.mem_read(a, 1)[0] for a in written if a not in own and a not in gone}
         for a, old in reversed(self.log):
             mu.mem_write(a, old)
         mu.mem_write(sp, back)
@@ -277,6 +325,13 @@ class Replay:
         mu.context_restore(context)
         self.log, self.fill, self.replaying, self.brk = None, 0, False, brk
         return error, result, left
+
+    def _imported(self, code):
+        """The name of the import the code at an address jumps to (what both images' vtables have for a pure function)."""
+        if not any(lo <= code < hi for lo, hi in self.images):
+            return None
+        jump = self.read(code, 6)
+        return self.imports.get(self.r64(code + 6 + struct.unpack("<i", jump[2:])[0])) if jump[:2] == b"\xFF\x25" else None
 
     def _same(self, x, y):
         """A value the exe's function left and one the library's did, both as pointers."""
@@ -286,8 +341,24 @@ class Replay:
         if not (exe[0] <= x < exe[1] and dll[0] <= y < dll[1]):
             return False
         p, q = struct.unpack("<QQ", self.read(x, 16)), struct.unpack("<QQ", self.read(y, 16))
-        return all(u == v or self.back.get(v) == u or exe[0] <= u < exe[1] and dll[0] <= v < dll[1]
-                   and self.read(u, 8) == self.read(v, 8) for u, v in zip(p, q))
+        return all(u == v or self.back.get(v) == u or self._imported(u) and self._imported(u) == self._imported(v)
+                   or exe[0] <= u < exe[1] and dll[0] <= v < dll[1] and self.read(u, 8) == self.read(v, 8) for u, v in zip(p, q))
+
+    def _apart(self, va, differ, mine, theirs, returned):
+        """Note how far apart two results are, if all that differs is floats."""
+        pairs = [(mine(a), theirs(a)) for a in {a & ~3 for a in differ}]
+        if returned is None or self.off.get(va, 0) is None:
+            self.off[va] = None
+            return
+        pairs.append(tuple(struct.pack("<I", v & M32) for v in returned))
+        for x, y in pairs:
+            x, y = struct.unpack("<f", x)[0], struct.unpack("<f", y)[0]
+            if x == y or x != x and y != y:
+                continue
+            if not (math.isfinite(x) and math.isfinite(y)) or 0 < min(abs(x), abs(y)) < 1e-30:
+                self.off[va] = None
+                return
+            self.off[va] = max(self.off.get(va, 0), abs(x - y) / max(abs(x), abs(y), 1e-3))
 
     def _replay(self, va):
         for at, n, exe in self.shared:
@@ -303,14 +374,16 @@ class Replay:
             result[1].append(f"the library's {error2}")
             return
         dll = self.images[1]
-        moved = {}
+        moved, place = {}, self.moved[va](self) if va in self.moved else {}
         for a, b in left2.items():
+            a = place.get(a, a)
             if dll[0] <= a < dll[1]:  # the library's own globals: compared only if shared
                 a = next((exe + a - at for at, n, exe in self.shared if at <= a < at + n), None)
             if a is not None:
                 moved[a] = b
         now = lambda w, a: w[a] if a in w else self.mu.mem_read(a, 1)[0]  # noqa: E731
         word = lambda w, a: struct.unpack("<Q", bytes(now(w, (a & ~7) + i) for i in range(8)))[0]  # noqa: E731
+        word4 = lambda w, a: bytes(now(w, a + i) for i in range(4))  # noqa: E731
         differ = {a for a in left.keys() | moved.keys() if now(left, a) != now(moved, a)
                   and not self._same(word(left, a), word(moved, a))}
         if va in self.padding:
@@ -333,6 +406,9 @@ class Replay:
             mask = (1 << 8 * WIDTHS.get(kind, 4)) - 1
             if value & mask != value2 & mask:
                 said = f"returned {value & mask:X}, the library {value2 & mask:X}"
+        if said or differ:
+            self._apart(va, differ, lambda a: word4(left, a), lambda a: word4(moved, a),
+                        (value, value2) if kind in FLOATS else (0, 0) if not said else None)
         if differ:
             a = min(differ)
             said += f" {len(differ)} bytes differ, first at {a:X}: {now(left, a):02X}, the library {now(moved, a):02X}"

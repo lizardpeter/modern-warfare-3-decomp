@@ -93,7 +93,7 @@ jobs:
       - name: Toolchain
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q gcc-mingw-w64-x86-64
+          sudo apt-get install -y -q gcc-mingw-w64-x86-64 clang lld llvm
           pip install -q -r tests/differential/requirements.txt
       - run: python3 tools/fetch_originals.py ${{ matrix.build }} /tmp/originals --only exe
       - run: IW5_ORIGINALS=/tmp/originals python3 tests/library/run.py --build ${{ matrix.build }} --check-records
