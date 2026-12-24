@@ -1,9 +1,10 @@
-"""zlib 1.1.4: both copies of the inflate code, and the deflate code, on whole streams."""
+"""zlib 1.1.4: both copies of the inflate code, and the deflate code, on whole streams; and unzip.c on whole archives (zips.py)."""
 import random
 import zlib
 
 import build
-from replay import RSP, X, Replay
+import zips
+from replay import Replay
 
 LIBRARIES = ("zlib",)
 Z_STREAM = 80   # the game's z_stream has no `reserved` field
@@ -14,23 +15,9 @@ CONFIGURATION = [(0, 0, 0, 0), (4, 4, 8, 4), (4, 5, 16, 8), (4, 6, 32, 32), (4, 
                  (8, 32, 128, 256), (32, 128, 258, 1024), (32, 258, 258, 4096)]
 
 
-def stream_size(register, level=None):
-    """Upstream's z_stream is 88 bytes, and its init functions check that; and the game's deflateInit2_ always uses level 1
-    (what its callers pass, built in by link-time code generation), where the source, with FASTEST, does so for any."""
-    def fix(m):
-        if register is None:
-            m.u64(m.mu.reg_read(RSP) + 8 + 8 * 7, 88)
-        else:
-            m.mu.reg_write(register, 88)
-    return fix
-
-
 def run(exe, build_id, functions, address):
     m = Replay(exe, build.build(*LIBRARIES), functions)
     at = lambda name, copy=0: address[name][copy]  # noqa: E731
-    m.before = {va: stream_size(r) for name, r in (("inflateInit2_", X.UC_X86_REG_R9), ("inflateInit_", X.UC_X86_REG_R8),
-                                                  ("deflateInit_", X.UC_X86_REG_R9), ("deflateInit2_", None))
-                for va in address.get(name, ())}
     rnd = random.Random(5)
     z, source, target, version = m.alloc(128), m.alloc(1 << 18), m.alloc(1 << 19), m.string(b"1.1.4")
     texts = [b"", b"a", b"hello hello hello " * 200, bytes(rnd.randrange(256) for _ in range(5000)),
@@ -100,4 +87,5 @@ def run(exe, build_id, functions, address):
     if "crc32" in address:
         for crc, p, n in ((0, source, 5000), (0x1234, source + 1, 77), (0, 0, 0)):
             m.call(at("crc32"), crc, p, n)
+    zips.run(m, address)
     return m

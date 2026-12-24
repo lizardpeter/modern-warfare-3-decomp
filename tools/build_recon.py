@@ -256,7 +256,8 @@ def main():
         if enhanced:
             # enhanced/'s own headers; and one section per function, so the src/ copies an exe-first thunk replaces
             # are dropped from the DLL (/opt:ref), not left as unnamed code
-            flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections"]
+            flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections",
+                      f"-I{ROOT / 'external' / 'zlib-1.4'}"]  # for minizip's headers, which include "zlib.h"
         if ROOT / "enhanced" / "gfx_vk" in src.parents:
             # ours, on the render thread's path: nothing to compare it with. The exe calls it and it calls the exe, so a
             # Com_Error longjmp can unwind through it.

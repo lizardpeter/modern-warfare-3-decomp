@@ -79,6 +79,8 @@ class Replay:
         self.entries, self.results = defaultdict(int), defaultdict(lambda: [0, []])  # results: [replays, [differences]]
         self.before = {}   # {exe function: fn(machine)} run before the library's function only (a changed signature)
         self.padding = {}  # {exe function: fn(machine) -> addresses not to compare}
+        self.changed = {}  # {exe function: fn(machine) -> True where only the game's change to it applies: not replayed}
+        self.files = {}    # {path: bytes}: what fopen finds
         self.unmodelled = set()
         mu.hook_add(UC_HOOK_CODE, self._on_import, begin=STUBS, end=SORT - 1)
         for va in self.twin:
@@ -172,8 +174,42 @@ class Replay:
         if name == "abs":
             v = a[0] & M32
             return v if v < 1 << 31 else (1 << 32) - v
+        if name in self.FILE_FUNCTIONS:
+            return self._file(name, *a)
         self.unmodelled.add(name)
         return 0
+
+    # A FILE is 16 bytes of the machine's memory: which of `files`, and the position, so that undoing a run undoes it too
+    FILE_FUNCTIONS = {"fopen", "fclose", "fread", "fseek", "_fseeki64", "ftell", "_ftelli64", "ferror"}
+
+    def _file(self, name, a, b, c, d):
+        signed = lambda v, bits: (v & (1 << bits) - 1) - ((v >> bits - 1 & 1) << bits)  # noqa: E731
+        paths = list(self.files)
+        if name == "fopen":
+            path = self.cstr(a)
+            assert self.cstr(b) == b"rb"
+            return self.alloc(16, struct.pack("<QQ", paths.index(path) + 1, 0)) if path in self.files else 0
+        f = d if name == "fread" else a
+        which, at = struct.unpack("<QQ", self.read(f, 16))
+        if not 1 <= which <= len(paths):
+            raise MemoryError(f"{name} on something that is not an open file")
+        data = self.files[paths[which - 1]]
+        if name == "fclose":
+            self.write(f, bytes(8))
+            self._free(f)
+            return 0
+        if name == "fread":
+            got = data[at:at + b * c]
+            self.write(a, got)
+            self.u64(f + 8, at + len(got))
+            return len(got) // b if b else 0
+        if name in ("fseek", "_fseeki64"):
+            to = (0, at, len(data))[c & M32] + signed(b, 32 if name == "fseek" else 64)
+            if to < 0:
+                return M64
+            self.u64(f + 8, to)
+            return 0
+        return at if "tell" in name else 0
 
     # -- running
     def call(self, va, *args, seconds=20):
@@ -202,6 +238,8 @@ class Replay:
             return
         if self.skip == address:
             self.skip = None
+            return
+        if address in self.changed and self.changed[address](self):
             return
         self.entries[address] += 1
         n = self.entries[address]
