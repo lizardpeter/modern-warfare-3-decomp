@@ -38,6 +38,17 @@ LIBRARIES = [
          url="https://github.com/libtom/libtommath", commit="333aebc89409194a49d8c47628ed70bdfabfb648",
          files=["LICENSE", "changes.txt", "bn*.c", "*.h"], units=["bn*.c"], includes=[], flags=["-U__x86_64__", "-DMP_PREC=64"],
          note="big integers for LibTomCrypt"),
+    dict(name="ode", version="0.5.0", dir="ode-0.5.0", license="BSD-3-Clause",
+         url="https://github.com/odedevs/ode", commit="7bac210f051b3ffcfaf9a168db3d7c302f7a49a4",
+         files=["LICENSE-BSD.TXT", "LICENSE.TXT", "README", "CHANGELOG", "configurator.c", "include/ode", "ode/src/*.cpp", "ode/src/*.c",
+                "ode/src/*.h"],
+         units=[f"ode/src/{n}.cpp" for n in (
+             "collision_kernel", "collision_space", "collision_std", "collision_transform", "collision_util", "error", "joint", "lcp",
+             "mass", "mat", "matrix", "memory", "misc", "obstack", "ode", "odemath", "quickstep", "rotation", "step", "stepfast",
+             "util")] + ["ode/src/fast*.c"],
+         includes=["config/ode", "ode-0.5.0/include"], flags=["-DdNODEBUG", "-include", "game_layout.h"], compiler="clang-msvc",
+         note="the physics engine's solver, changed by the game: single precision, no trimesh library (collision_trimesh_box.cpp "
+              "reads the game's own triangle lists)"),
     dict(name="libHttpClient", version="e169f59 (2024-03-05)", dir="libHttpClient", license="MIT",
          url="https://github.com/microsoft/libHttpClient", commit="e169f59ef655028167e6100f4be3a0b2f115cc85",
          files=["LICENSE.md", "NOTICE.txt", "README.md", "Include", "Source"], compiled=False,

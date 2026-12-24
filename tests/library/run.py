@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The open-source libraries' functions in the Store exes against their published source (replay.py).
 
-    python3 tests/library/run.py [--build iw5mp_ship] [--check-records] [zlib|tomcrypt ...]
+    python3 tests/library/run.py [--build iw5mp_ship] [--check-records] [zlib|tomcrypt|ode ...]
 
 Needs mingw-w64, the exes ($IW5_ORIGINALS, default originals/), unicorn, pefile and cryptography. Writes
 build/<build>/library-results.tsv. --check-records fails if records/functions.tsv says `matches` for a library function
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from model import read_tsv  # noqa: E402
 
-TESTS = ("zlib", "tomcrypt")
+TESTS = ("zlib", "tomcrypt", "ode")
 BUILDS = ("iw5mp_ship", "iw5sp_ship")
 
 
@@ -37,7 +37,8 @@ def main():
                 if r["library"] in module.LIBRARIES and r["name"]:
                     va, name, file = int(r["va"], 16), r["name"], r["file"].rsplit("/", 1)[-1]
                     # the exe's descriptor calls it AES, the source the functions Rijndael
-                    functions[va] = (file, name.replace("aes_", "rijndael_") if file == "aes.c" else name)
+                    source = name.replace("aes_", "rijndael_") if file == "aes.c" else getattr(module, "RENAMED", {}).get(name, name)
+                    functions[va] = (file, source)
                     address[name].append(va), address[f"{file}:{name}"].append(va)
             m = module.run(exe, build_id, functions, address)
             ran |= functions.keys()
@@ -48,7 +49,8 @@ def main():
                 verdict = "pass" if va in good else f"FAIL {bad[0]}" if bad else "not reached"
                 lines.append(f"{build_id}\t{va:08X}\t{file}\t{name}\t{n}\t{verdict}")
                 if verdict != "pass":
-                    print(f"{verdict:12} {va:08X} {name} ({file}), {len(bad)} of {n}")
+                    off = m.off.get(va) if bad else None
+                    print(f"{verdict:12} {va:08X} {name} ({file}), {len(bad)} of {n}" + (f", floats within {off:.1e}" if off else ""))
             print(f"{build_id} {test}: {len(good)} of {len(functions)} functions behave as the source, "
                   f"{sum(n for n, _ in m.results.values()):,} replays, {time.time() - start:.0f} s", flush=True)
             if m.missing or m.unmodelled:

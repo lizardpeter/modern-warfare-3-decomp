@@ -9,6 +9,7 @@ also identified by name (`records/library.tsv`) and, where a test reaches it, ru
 | [zlib](../external/zlib-1.1.4) | 1.1.4, with minizip's `unzip.c` 0.15 | Zlib | Its copyright strings; every function tested behaves as this source built with `FASTEST` |
 | [libtomcrypt](../external/libtomcrypt-1.17) | 1.17 | public domain | The Xbox 360 PDB's library path (`libs/libtomcrypt-1.17`); every function tested behaves as this source |
 | [libtommath](../external/libtommath-0.41) | 0.41 | public domain | The same (`libs/libtommath-0.41`) |
+| [ode](../external/ode-0.5.0) | 0.5.0, changed by the game | BSD-3-Clause (its choice of two; LICENSE.TXT, the LGPL, comes along) | Line numbers in the Xbox 360 PDB; see below |
 | [speex](../external/speex-1.1.9) | 1.1.9, changed by the game | BSD-3-Clause | Best fit of 1.1.7 to 1.1.9 when run side by side; see below |
 | [libHttpClient](../external/libHttpClient) | e169f59 (2024-03-05) | MIT | Black Ops 2's Store exe has this one; the same log strings are here. Not checked further |
 | [xbox-live-api](../external/xbox-live-api) | 8744d20 (GDK 2406) | MIT | As above: the nearest public revision, not exact |
@@ -20,7 +21,6 @@ Only multiplayer has Speex. Also there, but not in `external/`:
   be replaced or named. The JPEG reader that is used is stb_image's.
 - **stb_image:** an early 1.x, as `mjpeg/stb_image.c`, changed to give brightness and color planes. Its functions are in
   `records/names.tsv`; no published revision that old is known.
-- **ODE:** `physics/ode/src/`, the physics engine's solver, a changed copy of a version not identified yet.
 
 The Xbox 360 reference also links libvpx, miniupnpc and libnatpmp. The Store exes show no trace of them: UPnP is
 DemonWare's own `bdUPnP` there. No public source: DemonWare, Bink, XAL.
@@ -40,6 +40,69 @@ Found by running them beside the source until every difference had an explanatio
 - **speex:** floating point. The game added three floats to the narrowband decoder's state, after `pitch_gain_buf_idx`, that follow
   the voice's level, with requests of its own in `nb_decoder_ctl` to read them.
 
+- **ode:** single precision, no assertions, without its trimesh library (`collision_trimesh_box.cpp` reads the game's own triangle
+  lists). See the next section.
+
+## ODE, the physics engine's solver
+
+`physics/ode/src/` moves ragdolls, vehicles and loose objects. The collision shapes, the contacts and the vehicles around it
+(`physics/*.cpp`) are the game's own.
+
+**Which version.** The Xbox 360 PDB has the line of every function, so each upstream revision can be laid beside it: how many of
+the reference's functions exist there, and how many neighbours lie the same number of lines apart. Both counts peak from
+2004-05-26 to 2004-09-21 (327 of 427 names, 203 of the gaps); from 2004-09-21 on they fall. `ode/odemath.h` narrows it: the PDB has `dMULTIPLY0_333` at
+line 183 and `dMULTIPLY2_333` at 185, as upstream until 2004-06-19, when they moved to 201 and 203. The release in that window is
+0.5.0 of 2004-05-29. The game carries three later fixes of upstream's: an angular motor's axis on the first body was overwritten with the
+world's (2004-09-29), a joint's limits can be set in either order (2005-12-01), and a motor that stands still at its upper
+limit pushes the right way (2006-07-10).
+
+**What the game changed** (`external/config/ode/game_layout.h` has the structures, checked against the exe's own offsets):
+
+- Bodies, joints and worlds are initialized in memory the game owns (`ODE_BodyInit`, `ODE_InitJoint`, `ODE_WorldInit`), from pools of
+  504 bodies and 2,016 geometries (multiplayer), and up to 1,024 joints per world. Position to angular velocity lie together at a body's end.
+- The joints' function tables are a type number and two switches (`jointGetInfo1`, `jointGetInfo2`). New joint types: orientation
+  and path, for vehicles.
+- Geometry classes are the box, the transform (with an offset of its own), the simple space and six user classes, which hold the
+  game's shapes. Contacts have three floats per vector and surface flags instead of the two geometries. Pairs with a disabled
+  body are skipped.
+- The solver's core is rewritten: rows of 0x90 bytes at the end of the world, a second loop for a single body, another random order,
+  no warm start and no `alloca`: an island has room for 14 bodies and 95 joints. An island of more joints is put to sleep; more
+  bodies overrun the arrays (B0056).
+
+**Which functions.** 155 of upstream's and 279 of the game's own functions around them are named in multiplayer, 157 and 283 in single
+player. They came from the order of the code: the linker keeps a file's functions together, sorted by name, so the
+reference's sorted list and the exe's code line up (`tools/match/file_order.py`, docs/matching.md). Each name then had to agree with
+the call graph, and small functions were read. 408 of the single player functions are the same instructions as
+multiplayer's.
+
+**Is it the source?** `tests/library/test_ode.py` runs 113 of the 155 in multiplayer, and 114 of the 157 in single player, bit for
+bit as upstream's source: all the vector, quaternion, matrix and mass functions, the box against box collider, the joints' limits and rows, the
+integration of a body (`dxStepBody`), and the bodies' and spaces' bookkeeping. They run on random input and on every state that
+a few small scenes bring up: boxes that fall on the ground, two boxes in contact, a jointed chain. The C runtime's `sinf`, `atan2f`
+and so on are modelled, the same for both sides, so their last bits are Microsoft's and untested. The other 42:
+
+- changed by the game, so there is nothing to compare: the solver's core (`SOR_LCP`, `compute_invM_JT`, `multiply_J`,
+  `dxQuickStepper`, `dxProcessIslands`, `dWorldQuickStep`), the making and destroying of bodies, joints and geometries, the
+  transform, the table of colliders, and the spaces' pairs (disabled bodies);
+- the same but for a change: `ContactGetInfo2` writes everything upstream does and one field more; `amotorComputeGlobalAxes`,
+  `dxJointLimitMotor::set` and `addLimot`, with the four functions that call them, have the three later fixes;
+- not run: five functions of `collision_trimesh_box.cpp`. Upstream's need the OPCODE library's headers and keep their state in
+  globals.
+
+**Could the current release replace it?** No, and the enhanced build doesn't. ODE is alive (0.16.6 is the newest release), but:
+
+- It moves things differently. RESULTS
+- It has no place for what the game added, which its own code reads and writes in ODE's structures: contact flags, the orientation and
+  path joints, one-sided rows, worlds stepped from saved states. All 279 functions around it would have to be rewritten against
+  other structures.
+- Nothing would be gained that shows. Its additions are joint types, collision shapes and threading the game doesn't call.
+
+**Defects fixed upstream since.** The later fixes to the code the game has were checked for crashes, endless loops, NaN and writes out
+of bounds. None applies: they concern functions that aren't linked (trimesh, spheres, rays, sliders), or are in already, or the game
+replaced the code. The one that came closest, boxes falling through triangles whose edge is almost parallel to the box's
+(2006-10-30), didn't show in 20,000 such cases, and 6,000 random box and triangle collisions gave no NaN and no
+contact past the limit. So P0047 stays unused. B0056 is the game's own.
+
 ## Which functions are theirs
 
 `records/library.tsv` has one row per identified function: the library, the file in it, the name, and the method, evidence and
@@ -48,6 +111,8 @@ confidence, as in `records/names.tsv`. The methods, strongest first:
 - `structure`: its slot in one of LibTomCrypt's descriptor tables in the exe, which name 62 functions outright;
 - `code` (single player): the same instructions as an identified multiplayer function, addresses apart (`tools/match/parallel.py`);
 - `content`, `callee`: suggested by `tools/external/identify.py`, then checked;
+- `file-order`: its place among its file's functions in the linker's order, with the calls (`+callee`, `+caller`) or a reading
+  (`+semantic`) that confirm it;
 - `string`: the only function in the exe, and the only one in the source, with a string of its log messages;
 - `semantic`: read against the source.
 
@@ -65,6 +130,7 @@ that passes on every state it was seen in is `matches` in `records/functions.tsv
 |---|---|---|
 | zlib | 52 of 65 | 48 of 57 |
 | libtomcrypt and libtommath | 253 of 255 | 244 of 246 |
+| ode | 113 of 155 | 114 of 157 |
 
 Not `matches`, on purpose:
 
@@ -72,6 +138,7 @@ Not `matches`, on purpose:
 - **`exptmod`** (`ltm_desc.c`): 1 of 5 states leaves another value in digits past the number's end. Libtommath 0.41 copies one digit
   too many out of an array it never set there (`bn_fast_s_mp_mul_digs.c`), so the source doesn't say what it should be.
 - **`yarrow_done`** is never called.
+- **ODE's** other 42 and 43 functions: see its section above.
 - **Speex** is compiled with relaxed floating point, so it can't match bit for bit, and its decoder is changed. Of the functions a first
   test reached, 45 gave the source's results to within 1%. Named, not `matches`.
 
@@ -95,6 +162,10 @@ holds the options (the P-224 curve and what it needs), the random numbers from `
 checks a peer's key more strictly. The same files as black-ops-2-decomp's. The exe's other uses stay on 1.17: the hashes and the RSA
 signature check of fast files.
 
+Not replaced, for good:
+
+- **ODE:** a newer one would move ragdolls and vehicles differently; see its section above.
+
 Not replaced yet:
 
 - **Speex:** next, by Opus, as in Black Ops 2 (its P0102): voice capture and playback assume Speex's frames and rate.
@@ -109,4 +180,5 @@ like `add` can't be taken for the game's.
 - `tools/external/libraries.py`: each library's upstream commit, the files copied and the compile flags.
 - `tools/external/vendor.py`: copies them. `--check` compares every file with upstream's git blob id (`external/manifest.tsv`). Never
   edit these files; build configuration goes in `external/config/`.
+- `tools/match/file_order.py`: a reference file's functions beside the exe's, in the linker's order (docs/matching.md).
 - `tools/external/identify.py`: suggests names, from constants, structure offsets, the call graph and the order of the files.

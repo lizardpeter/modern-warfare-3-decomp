@@ -79,6 +79,9 @@ what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 from 2002, and the key exchange between players on LibTomCrypt 1.18.2 instead of 1.17, with stricter checks of a key another player
 sends. Files, network messages and keys keep their form, so players with and without the enhanced build still meet.
 
+The physics engine, ODE 0.5, stays the game's own copy on purpose: a newer one moves ragdolls and vehicles differently
+(docs/external-libraries.md, "ODE, the physics engine's solver").
+
 **P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
 `/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
 
