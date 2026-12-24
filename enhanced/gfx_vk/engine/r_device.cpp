@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_hdr.h"
 #include "vk_platform.h"
 #include "window.h"
 #include "client_mp/client_mp.h"
@@ -199,6 +200,8 @@ extern "C" bool Vk_R_CheckLostDevice()
 		return true;
 	HWND window = dx.windows[0].hwnd;
 	VkWindow_KeepPlace(window);
+	if (VkHdr_Wanted())
+		VkHdrMonitor_Update(window);
 	if (!VkWindow_NeedsUpdate())
 		return true;
 	const int nesting = R_PopRemoteScreenUpdate();
@@ -270,6 +273,7 @@ extern "C" void Vk_R_BeginRegistration(vidConfig_t *vidConfigOut)
 {
 	Swap_Init();
 	R_RegisterDvars();
+	VkHdr_RegisterDvars();
 	R_RegisterCmds();
 
 	memset(data_144431D80, 0, sizeof(data_144431D80));

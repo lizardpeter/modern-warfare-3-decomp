@@ -134,6 +134,7 @@ inline GfxVkShader *Shader(const char *text)
 	std::string error;
 	const std::vector<u32> tokens = Sm3_Assemble(text, &error);
 	GfxVkSm3Options options = {};
+	options.wideOutput = true;
 	GfxVkSm3Shader converted;
 	if (tokens.empty() || !GfxVkSm3_Convert(tokens.data(), (u32)tokens.size(), &options, &converted))
 	{

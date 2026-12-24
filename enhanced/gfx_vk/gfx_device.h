@@ -68,6 +68,8 @@ struct GfxVkPixelVariant
 	u32 depthTextures;         // bit n: the texture at s<n> has a depth format, so reading it compares (its sampler
 	                           // must have compareEnable, VK_COMPARE_OP_LESS_OR_EQUAL). The device sets this itself,
 	                           // from the textures bound.
+	u32 wide;                  // the target has a second image (gfx_wide.h), which gets the colour uncut: 1 as it is, 2 with
+	                           // the sRGB curve. The device sets this itself too.
 };
 
 struct GfxVkShader
@@ -130,6 +132,9 @@ const GfxVkVertexLayout *GfxVkVertexLayout_Create(const GfxVkVertexLayout *descr
 void GfxVkPipelines_Shutdown();
 u32 GfxVkPipelines_Count();
 
+// Which of a target's two images a draw writes (gfx_wide.h).
+enum GfxVkWideDraw : u32 { GFXVK_WIDE_NONE, GFXVK_WIDE_BOTH, GFXVK_WIDE_FIRST, GFXVK_WIDE_SECOND };
+
 struct GfxVkPipelineKey
 {
 	u32 shaders[GFXVK_GRAPHICS_STAGES];
@@ -140,6 +145,7 @@ struct GfxVkPipelineKey
 	u32 colorFormats[GFXVK_MAX_COLOR_TARGETS];
 	u32 depthFormat;
 	u32 samples;
+	u32 wideDraw;                  // GfxVkWideDraw; not NONE: colorFormats[1] is the target's second image's
 	GfxVkPixelVariant pixelVariant;
 };
 
@@ -236,6 +242,10 @@ private:
 	bool BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint, VkPipelineLayout layout);
 	bool FlushDraw();
 	void EndSegment();
+	GfxVkImage *Wide() const;
+	bool StartWide();
+	bool SecondWide(bool counted);
+	bool WideReads(bool *linear) const;
 
 	VkCommandBuffer cmd;
 	bool rendering;
@@ -254,6 +264,7 @@ private:
 	u32 depthTextures;             // the pixel shader's s0-s15 that have a depth format bound
 	bool wholePixelCenters;
 	bool srgbWrite;
+	u32 wideDraw;                  // GfxVkWideDraw of the next draw
 	VkPrimitiveTopology topology;
 	const GfxVkPipeline *pipeline;
 	VkPipeline boundPipeline;

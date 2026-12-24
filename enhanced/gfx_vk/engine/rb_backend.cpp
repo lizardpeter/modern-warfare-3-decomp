@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_hdr.h"
 #include "vk_platform.h"
 #include "window.h"
 #include "gfx_d3d/r_buffers.h"
@@ -112,8 +113,10 @@ extern "C" void Vk_RB_CallExecuteRenderCommands()
 	R_ProcessWorkerCmdsWithTimeout(RB_IsFinishReady, 1);
 	if (!data_14418F0F8->finishReady)
 		return;
-	if (data_14418F0F8->viewInfoCount || data_14418F0F8->pipInfoCount)
+	const bool scene = data_14418F0F8->viewInfoCount || data_14418F0F8->pipInfoCount;
+	if (scene)
 		RB_Draw3DCommon();
+	VkHdr_EndScene(scene);
 	R_InitCmdBufSourceState(&gfxCmdBufSourceState, gfxCmdBufInput, 0);
 	gfxCmdBufSourceState.data = data_14418F0F8;
 	memset(gfxCmdBufState.vertexShaderConstState, 0,

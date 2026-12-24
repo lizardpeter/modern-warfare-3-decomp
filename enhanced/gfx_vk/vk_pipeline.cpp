@@ -279,7 +279,11 @@ static GfxVkPipeline *BuildPipeline(const GfxVkPipelineKey *key, const GfxVkShad
 
 	VkPipelineColorBlendAttachmentState targets[GFXVK_MAX_COLOR_TARGETS];
 	for (u32 i = 0; i < key->colorCount; i++)
-		targets[i] = blend->targets[gfxVk.enabled.independentBlend ? i : 0];
+		targets[i] = blend->targets[gfxVk.enabled.independentBlend && !key->wideDraw ? i : 0];
+	if (key->wideDraw == GFXVK_WIDE_FIRST)
+		targets[1].colorWriteMask = 0;
+	else if (key->wideDraw == GFXVK_WIDE_SECOND)
+		targets[0].colorWriteMask = 0;
 	VkPipelineColorBlendStateCreateInfo colorBlend = {VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
 	colorBlend.attachmentCount = key->colorCount;
 	colorBlend.pAttachments = targets;

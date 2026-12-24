@@ -64,6 +64,7 @@ struct GfxVkImage
 	VkImageLayout layout;          // what the whole image is in, as of the commands recorded so far
 	GfxVkAllocation allocation;
 	bool ownsImage;                // false for swap chain images
+	struct GfxVkWide *wide;        // a render target's second image, for HDR (gfx_wide.h), or null
 };
 
 struct GfxVkImageParms
@@ -196,6 +197,9 @@ struct GfxVkContext
 	VkSemaphore timeline;         // counts the submissions finished
 	u64 position;                 // the submission being recorded, or the last one while none is (GfxVk_Position)
 	bool recording;               // between BeginFrame and EndFrame
+	// HDR (gfx_wide.h): draws write a target's second image too, where it has one; and whether what is drawn is the interface,
+	// over a scene that is finished.
+	bool wideTargets, wideInterface;
 	bool lost;                    // the GPU is gone: nothing submitted will finish any more
 	GfxVkSwapChain swap;
 	bool hasSwapChain;

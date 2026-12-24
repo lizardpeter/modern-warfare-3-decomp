@@ -36,3 +36,10 @@ inline int Finish(const char *what)
 	printf("%s: %d failure(s)\n", what, s_failures);
 	return s_failures != 0;
 }
+
+// HDR (vk_hdr.h) for the tests that aren't about it: off.
+__attribute__((weak)) void VkHdr_Target(VkTexture *) {}
+__attribute__((weak)) bool VkHdr_Show(GfxVkImage *, GfxVkImage *) { return false; }
+__attribute__((weak)) void VkHdr_NextFrame() {}
+__attribute__((weak)) void VkHdr_SetGammaRamp(const D3DGAMMARAMP *, bool) {}
+__attribute__((weak)) void VkHdr_Stop() {}

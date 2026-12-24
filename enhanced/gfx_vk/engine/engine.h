@@ -147,6 +147,7 @@ VkTexture *VkRenderer_BackBuffer();
 void VkFrame_Present();
 // IDirect3DDevice9::SetGammaRamp. Kept in windowed mode, where Direct3D 9 leaves the desktop's ramp alone.
 void VkRenderer_SetGammaRamp(const D3DGAMMARAMP *ramp);
+bool VkRenderer_ShowsGammaRamp();  // full screen
 
 // ---- render targets (vk_frame.cpp) -----------------------------------------------------------------------------
 // What Direct3D 9 keeps of them, from call to call and frame to frame.

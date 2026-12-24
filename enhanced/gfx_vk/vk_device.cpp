@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include "vk_device.h"
+#include "gfx_wide.h"
 #include "vk_platform.h"
 #include "vk_present.h"
 
@@ -340,6 +340,7 @@ void GfxVkImage_Destroy(GfxVkImage *image)
 {
 	if (!image->image)
 		return;
+	GfxVkWide_Detach(image);
 	GfxVkRetired item = {};
 	item.view = image->view;
 	if (image->textureView != image->view)

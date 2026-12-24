@@ -1,0 +1,16 @@
+ps_3_0
+// s0: colours with the sRGB curve, which goes on past 1; out: without it, for reads that expect it gone before they filter
+def c1, 12.92, 0.0031308, 0.4166666667, 0.055
+def c2, 0.9478672986, 0.0521327014, 2.4, 0.04045
+def c3, 0.0773993808, 1.055, 0, 1
+dcl_texcoord v0.xy
+dcl_2d s0
+texld r0, v0, s0
+mul r8.xyz, r0, c3.x
+mad r9.xyz, r0, c2.x, c2.y
+pow r9.x, r9.x, c2.z
+pow r9.y, r9.y, c2.z
+pow r9.z, r9.z, c2.z
+add r10.xyz, r0, -c2.w
+cmp r0.xyz, r10, r9, r8
+mov oC0, r0
