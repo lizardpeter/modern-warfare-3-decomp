@@ -481,6 +481,10 @@ static bool CreateDevice(bool withSwapChain)
 	VkPhysicalDeviceVulkan12Features has12 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
 	VkPhysicalDeviceVulkan13Features has13 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
 	has13.pNext = &has12;
+	VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT cubes = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_NON_SEAMLESS_CUBE_MAP_FEATURES_EXT};
+	const bool cubesKnown = HasName(VK_EXT_NON_SEAMLESS_CUBE_MAP_EXTENSION_NAME, available, availableCount);
+	if (cubesKnown)
+		has12.pNext = &cubes;
 	VkPhysicalDeviceFeatures2 has = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	has.pNext = &has13;
 	vk.GetPhysicalDeviceFeatures2(gfxVk.gpu, &has);
@@ -534,6 +538,13 @@ static bool CreateDevice(bool withSwapChain)
 	want13.dynamicRendering = VK_TRUE;
 	want13.synchronization2 = VK_TRUE;
 	want13.shaderDemoteToHelperInvocation = VK_TRUE;
+	gfxVk.nonSeamlessCubes = cubesKnown && cubes.nonSeamlessCubeMap;
+	if (gfxVk.nonSeamlessCubes)
+	{
+		extensions[extensionCount++] = VK_EXT_NON_SEAMLESS_CUBE_MAP_EXTENSION_NAME;
+		cubes.pNext = nullptr;
+		want12.pNext = &cubes;
+	}
 	VkPhysicalDeviceFeatures2 want = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 	want.pNext = &want13;
 	GfxVkLatencyFeatures latencyFeatures;

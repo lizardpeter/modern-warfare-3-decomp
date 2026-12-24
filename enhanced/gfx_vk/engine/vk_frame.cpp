@@ -116,11 +116,6 @@ GfxDevice *VkRecording()
 		s_device.EndPass();
 		VkResources_Flush(s_commands);
 	}
-	if (VkResources_Waiting())
-	{
-		s_device.EndPass();
-		VkResources_Flush(s_commands);
-	}
 	return &s_device;
 }
 

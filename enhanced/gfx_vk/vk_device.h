@@ -184,6 +184,9 @@ struct GfxVkContext
 	VkPhysicalDeviceMemoryProperties memory;
 	VkPhysicalDeviceFeatures enabled;
 	bool memoryBudget;            // VK_EXT_memory_budget likewise
+	// VK_EXT_non_seamless_cube_map: Direct3D 9 filters each face of a cube map by itself, Vulkan over their edges, which
+	// shows as lines where a cube map wasn't made for that (the sky)
+	bool nonSeamlessCubes;
 	// what a shader may ask of 32-bit floats: infinities and NaN kept (shaderSignedZeroInfNanPreserveFloat32),
 	// denormals flushed to zero (shaderDenormFlushToZeroFloat32)
 	bool preserveInfNan, flushDenormals;

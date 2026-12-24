@@ -47,7 +47,7 @@ static float RandomFloat() { return (float)(Random() >> 8) / 16777216.0f; }
 enum { SIZE = 64 };
 static GfxVkImage s_color;
 static GfxVkBuffer s_readback;
-static GfxVkShader *s_vs, *s_flat, *s_textured;
+static GfxVkShader *s_vs, *s_flat, *s_textured, *s_cube;
 static const GfxVkVertexLayout *s_layout;
 static GfxDevice s_device;
 
@@ -95,6 +95,7 @@ static bool Start()
 	s_vs = Shader("vs_3_0\ndcl_position v0\ndcl_texcoord0 v1\ndcl_position o0\ndcl_texcoord0 o1\nmov o0, v0\nmov o1, v1\n");
 	s_flat = Shader("ps_3_0\ndcl_texcoord0 v0\nmov oC0, v0\n");
 	s_textured = Shader("ps_3_0\ndcl_texcoord0 v0\ndcl_2d s0\ntexld r0, v0, s0\nmov oC0, r0\n");
+	s_cube = Shader("ps_3_0\ndcl_texcoord0 v0\ndcl_cube s0\ntexld r0, v0, s0\nmov oC0, r0\n");
 	const D3DVERTEXELEMENT9 elements[] = {{0, 0, 3, 0, 0, 0}, {0, 16, 3, 0, 5, 0}, {0xFF, 0, 17, 0, 0, 0}};
 	GfxVkVertexLayout layout;
 	CHECK(GfxVkD3d9_VertexLayout(elements, &layout), "%s", gfxVk.error);
@@ -630,7 +631,7 @@ static void CreateTexture(GfxVkImage *image, const GfxVkD3d9Format *format, bool
 	CHECK(GfxVkImage_Create(image, &parms), "texture: %s", gfxVk.error);
 }
 
-static void Upload(VkCommandBuffer cmd, GfxVkImage *image, u32 level, const void *data, u32 bytes)
+static void Upload(VkCommandBuffer cmd, GfxVkImage *image, u32 level, const void *data, u32 bytes, u32 layer = 0)
 {
 	GfxVkUpload upload;
 	CHECK(GfxVkUpload_Alloc(bytes, 16, &upload), "texels: %s", gfxVk.error);
@@ -638,7 +639,7 @@ static void Upload(VkCommandBuffer cmd, GfxVkImage *image, u32 level, const void
 	GfxVkImage_Transition(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 	VkBufferImageCopy region = {};
 	region.bufferOffset = upload.offset;
-	region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, 0, 1};
+	region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, level, layer, 1};
 	region.imageExtent = {image->extent.width >> level, image->extent.height >> level, 1};
 	vk.CmdCopyBufferToImage(cmd, upload.buffer, image->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 }
@@ -833,6 +834,56 @@ static void TestSamplers()
 				exact += !memcmp(texel, pixels[i], 16);
 		CHECK((exact > SIZE * SIZE * 9 / 10) == (shrunk == 1), "%s: %u of %u pixels are one texel's", shrunk ? "shrunk" : "enlarged",
 			exact, SIZE * SIZE);
+		count++;
+	}
+	GfxVkImage_Destroy(&image);
+
+	// a cube map, six faces of one colour each: Direct3D 9 filters within a face, whatever the address mode
+	CHECK(gfxVk.nonSeamlessCubes, "no VK_EXT_non_seamless_cube_map");
+	GfxVkImageParms parms = {};
+	parms.width = parms.height = TEXELS;
+	parms.depth = parms.mipLevels = 1;
+	parms.arrayLayers = 6;
+	parms.cube = true;
+	parms.samples = VK_SAMPLE_COUNT_1_BIT;
+	parms.format = format.format;
+	parms.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	CHECK(GfxVkImage_Create(&image, &parms), "cube: %s", gfxVk.error);
+	const VkCommandBuffer faces = GfxVk_BeginFrame();
+	for (u32 face = 0; face < 6; face++)
+	{
+		for (auto &texel : constant)
+			for (float &value : texel)
+				value = (float)face;
+		Upload(faces, &image, 0, constant, sizeof(constant), face);
+	}
+	CHECK(GfxVk_EndFrame(), "end frame: %s", gfxVk.error);
+	for (u32 mode = WRAP; mode <= CLAMP; mode++)
+	{
+		// straight at the +x face, and past its four edges
+		const float corners[4][4] = {{1, 1.5f, 1.5f, 0}, {1, 1.5f, -1.5f, 0}, {1, -1.5f, 1.5f, 0}, {1, -1.5f, -1.5f, 0}};
+		Begin(nullptr, true);
+		Use(State(PLAIN, NO_DEPTH_TEST));
+		s_device.SetShader(GFXVK_PS, s_cube);
+		s_device.SetTexture(GFXVK_PS, 0, &image, image.textureView);
+		s_device.SetSampler(GFXVK_PS, 0, GfxVkD3d9_Sampler(SamplerWord(LINEAR, LINEAR, NONE, mode), 0, false));
+		Rect(0, 0, SIZE, SIZE, 0.5f, 0.5f, corners, 4);
+		const float(*pixels)[4] = End();
+		u32 seen = 0;
+		for (u32 y = 0; y < SIZE; y++)
+		{
+			for (u32 x = 0; x < SIZE; x++)
+			{
+				const float up = 1.5f - ((float)y + 0.5f) / SIZE * 3, z = 1.5f - ((float)x + 0.5f) / SIZE * 3;
+				if (fabsf(fabsf(up) - fabsf(z)) < 0.01f && fabsf(z) > 1)
+					continue;  // on the edge itself: either face
+				const float face = fabsf(up) < 1 && fabsf(z) < 1 ? 0.0f : fabsf(up) > fabsf(z) ? (up > 0 ? 2.0f : 3.0f) : z > 0 ? 4.0f : 5.0f;
+				CHECK(pixels[y * SIZE + x][0] == face, "cube, address mode %u, pixel (%u, %u): %g, expected face %g", mode, x, y,
+					pixels[y * SIZE + x][0], face);
+				seen |= 1u << (u32)face;
+			}
+		}
+		CHECK(seen == 0x3D, "cube: faces %#x", seen);
 		count++;
 	}
 	GfxVkImage_Destroy(&image);

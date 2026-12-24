@@ -325,7 +325,9 @@ static bool GiveSamplers(GfxDevice *device, GfxVkStage stage, u32 first, u32 cha
 		const u32 slot = (u32)__builtin_ctz(changed);
 		const SamplerSlot *from = &s_samplers[first + slot];
 		VkTexture *texture = from->texture;
-		const VkSampler sampler = GfxVkD3d9_Sampler(from->decoded, s_mipBias,
+		// a cube map's faces end at their edges, whatever the addressing (each is filtered by itself, gfxVk.nonSeamlessCubes)
+		const u32 clamped = texture && texture->image.viewType == VK_IMAGE_VIEW_TYPE_CUBE ? 0x3F00000 : 0;
+		const VkSampler sampler = GfxVkD3d9_Sampler(from->decoded | clamped, s_mipBias,
 			stage == GFXVK_PS && texture && texture->format.depth);
 		if (!sampler)
 			return false;

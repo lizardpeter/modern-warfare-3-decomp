@@ -528,7 +528,7 @@ static void TestTextures()
 	images[1].texture = (IDirect3DBaseTexture9 *)&cube;
 	images[2].texture = (IDirect3DBaseTexture9 *)&shadow;
 	const GfxCmdBufContext context = {nullptr, s_state};
-	float expected[20][4];
+	float expected[21][4];
 	States(PLAIN, NO_DEPTH);
 	Use(&s_plainVs, &sample);
 	// 0-3: each texel, point filtered
@@ -609,18 +609,30 @@ static void TestTextures()
 		if (n == 18)
 			expected[n][1] = FromSrgb(colors[1][1]);
 	}
+	// 20: the edge of a cube's face, filtered and with wrapping asked for: neither the other side of the face nor the next
+	VkTexture halves = MakeTexture(0x15, 2, 2, VK_IMAGE_USAGE_SAMPLED_BIT, true);
+	u32 halfTexels[24];
+	for (u32 i = 0; i < 24; i++)
+		halfTexels[i] = i < 4 ? (i & 1 ? 0xFF000080 : 0xFF800000) : 0xFF008000;
+	Fill(&halves, halfTexels, sizeof(halfTexels));
+	images[1].texture = (IDirect3DBaseTexture9 *)&halves;
+	Use(&s_plainVs, &sampleCube);
+	Vk_R_SetSampler(context, 2, 2, &images[1]);
+	const float edge[4] = {1, 0.5f, 0.96f, 0};
+	DrawCell(20, edge);
+	memcpy(expected[20], colors[0], 16);
 	EndFrame();
-	for (u32 n = 0; n < 20; n++)
+	for (u32 n = 0; n < 21; n++)
 		ExpectCell(n, expected[n], "textures");
-	CHECK(plain.references == 4 && cube.references == 1 && shadow.references == 1, "references %d %d %d", plain.references,
+	CHECK(plain.references == 3 && cube.references == 1 && shadow.references == 1, "references %d %d %d", plain.references,
 		cube.references, shadow.references);
 	Vk_R_DisableSampler(s_state, 2);
 	Vk_R_DisableSampler(s_state, 5);
 	Vk_R_DisableSampler(s_state, 17);
 	CHECK(plain.references == 1, "references %d", plain.references);
-	for (VkTexture *texture : {&plain, &cube, &shadow})
+	for (VkTexture *texture : {&plain, &cube, &shadow, &halves})
 		GfxVkImage_Destroy(&texture->image);
-	printf("textures: 20 cells\n");
+	printf("textures: 21 cells\n");
 }
 
 // ---- vertices ------------------------------------------------------------------------------------------------------------

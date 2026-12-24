@@ -343,6 +343,8 @@ void GfxVkD3d9_DescribeSampler(u32 decoded, float mipBias, bool depthCompare, Vk
 	};
 	memset(out, 0, sizeof(*out));
 	out->sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+	if (gfxVk.nonSeamlessCubes)
+		out->flags = VK_SAMPLER_CREATE_NON_SEAMLESS_CUBE_MAP_BIT_EXT;
 	// D3DTEXF_NONE, _POINT, _LINEAR, _ANISOTROPIC
 	out->minFilter = min >= 2 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
 	out->magFilter = mag >= 2 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;

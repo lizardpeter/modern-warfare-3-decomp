@@ -163,6 +163,11 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
    it, and not by the tests before: the post effects switch a render target's sRGB reads on and off between passes
    (1401DB3D0), so each texture has a view for both and the sampler's state picks one.
 
+   Direct3D 9 filters each face of a cube map by itself; Vulkan does over their edges unless told not to
+   (`VK_EXT_non_seamless_cube_map`, used where the driver has it). Thin lines at the corners of the sky in pictures made
+   here are Mesa's software driver: with anisotropic filtering it reads the wrong mip level where a face ends (measured: level
+   2.0 for 0.5; right without anisotropy).
+
    Not done or not known yet:
 
    - It hasn't run on a graphics card or on Windows. Speed isn't measured: a software driver says nothing about it.
