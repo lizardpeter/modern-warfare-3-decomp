@@ -90,23 +90,23 @@ static GfxVkImage *OneSample(GfxDevice *device, GfxVkImage *image, GfxVkImage *i
 		? into : nullptr;
 }
 
+static bool DrawLinear(VkCommandBuffer cmd, GfxVkImage *from, GfxVkImage *to)
+{
+	GfxVkPass pass = {};
+	pass.to = to;
+	pass.shader = SHADER(linear, s_linear);
+	pass.textures[0] = from;
+	if (!pass.shader || !MakeImage(to, WIDE, from, VK_SAMPLE_COUNT_1_BIT))
+		return false;
+	pass.toRect = pass.fromRect = All(to);
+	return GfxVkCopy_Pass(cmd, &pass);
+}
+
 bool GfxVkWide_Linear(VkCommandBuffer cmd, GfxVkImage *target, bool *recorded)
 {
 	GfxVkWide *wide = target->wide;
-	*recorded = false;
-	if (wide->linearMade)
-		return true;
-	*recorded = true;
-	GfxVkPass pass = {};
-	pass.to = &wide->linear;
-	pass.shader = SHADER(linear, s_linear);
-	pass.textures[0] = &wide->color;
-	if (!pass.shader || !MakeImage(&wide->linear, WIDE, target, VK_SAMPLE_COUNT_1_BIT))
-		return false;
-	pass.toRect = All(pass.to);
-	pass.fromRect = pass.toRect;
-	wide->linearMade = GfxVkCopy_Pass(cmd, &pass);
-	return wide->linearMade;
+	*recorded = !wide->linearMade;
+	return wide->linearMade || (wide->linearMade = DrawLinear(cmd, &wide->color, &wide->linear));
 }
 
 bool GfxVkWide_Settle(GfxDevice *device, VkCommandBuffer cmd, GfxVkImage *target, float white)
@@ -133,6 +133,16 @@ bool GfxVkWide_Settle(GfxDevice *device, VkCommandBuffer cmd, GfxVkImage *target
 	device->Continue(cmd);
 	wide->settled = done;
 	wide->linearMade = false;
+	return done;
+}
+
+bool GfxVkWide_Prepare(GfxDevice *device, VkCommandBuffer cmd, GfxVkImage *target)
+{
+	if (!GfxVkWide_Settle(device, cmd, target, 1.0f))
+		return false;
+	// into the image the settling read from, which nothing needs any more
+	const bool done = target->samples != VK_SAMPLE_COUNT_1_BIT || DrawLinear(cmd, &target->wide->color, &s.wide);
+	device->Continue(cmd);
 	return done;
 }
 

@@ -426,6 +426,17 @@ static void CheckShown(const Look &look, const char *what)
 
 static const Look s_look = {200, 200, 1000, false};
 
+// Those of the passes on second images (gfx_wide.cpp): made as HDR goes on, none in a scene.
+static u32 OwnPipelines()
+{
+	static u32 s_count;
+	s_count = 0;
+	GfxVkPipelines_Visit([](const GfxVkPipeline *pipeline, void *) {
+		s_count += !pipeline->key.wideDraw && pipeline->key.colorFormats[0] == GFXVK_WIDE_FORMAT;
+	}, nullptr);
+	return s_count;
+}
+
 static void TestPicture(u32 samples)
 {
 	std::vector<u32> plain[2];
@@ -438,9 +449,12 @@ static void TestPicture(u32 samples)
 	}
 	CHECK(!s_back->image.wide, "a second image without HDR");
 	Switch(true);
+	CHECK(s_back->image.wide && s_resolved->image.wide && s_work->image.wide, "second images left to be made in a scene");
+	const u32 own = OwnPipelines();
 	for (int post = 0; post < 2; post++)
 	{
 		Scene(post);
+		CHECK(own && OwnPipelines() == own, "%u samples: %u of the renderer's own pipelines left for a scene", samples, OwnPipelines() - own);
 		const std::vector<u32> picture = Picture();
 		CHECK(picture == plain[post], "%u samples, post %d: the 8 bits aren't what they are without HDR", samples, post);
 		const std::vector<double> wide = Wide();

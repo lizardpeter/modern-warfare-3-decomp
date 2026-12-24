@@ -54,9 +54,16 @@ static void Tell(Told what, const char *text)
 
 void VkHdr_Target(VkTexture *texture)
 {
-	if (gfxVk.wideTargets && texture && !texture->image.wide && texture->image.image && VkHdr_GetsSecond(texture)
-		&& !GfxVkWide_Attach(VkRecording(), &texture->image))
-		Tell(TOLD_GPU, gfxVk.error);
+	if (!gfxVk.wideTargets || !texture || texture->image.wide || !texture->image.image || !VkHdr_GetsSecond(texture))
+		return;
+	// all of them with the first, which is the back buffer's in the menus: nothing is left to be made in a match
+	for (int i = 0; i < 10; i++)
+	{
+		VkTexture *target = gfxRenderTargets[i].color ? VkTextureOf(gfxRenderTargets[i].color) : nullptr;
+		if (target && target->image.image && !target->image.wide && VkHdr_GetsSecond(target)
+			&& !(GfxVkWide_Attach(VkRecording(), &target->image) && GfxVkWide_Prepare(VkRecording(), VkCommands(), &target->image)))
+			Tell(TOLD_GPU, gfxVk.error);
+	}
 }
 
 // How bright 1 is in the picture as it is shown: the interface's white, which the scene is brought to as it ends.

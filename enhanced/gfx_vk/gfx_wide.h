@@ -33,6 +33,9 @@ inline bool GfxVkWide_DrawsTwice(const GfxVkDepthStencilState *d)
 }
 // Gives the target its second image, black. True when it has one.
 bool GfxVkWide_Attach(GfxDevice *device, GfxVkImage *target);
+// Starts a second image off with what the 8 bits have. It takes the passes the first scene will need, so their pipelines are
+// made now, as HDR goes on, and not in the middle of a match.
+bool GfxVkWide_Prepare(GfxDevice *device, VkCommandBuffer cmd, GfxVkImage *target);
 void GfxVkWide_Detach(GfxVkImage *target);
 // The `linear` image as `color` is now. Records a pass of its own: the caller's bindings have to be given again when *recorded.
 bool GfxVkWide_Linear(VkCommandBuffer cmd, GfxVkImage *target, bool *recorded);
