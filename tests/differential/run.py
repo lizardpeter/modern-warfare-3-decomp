@@ -266,6 +266,8 @@ def main():
     if "--check-records" in sys.argv:
         for rec in symbols.read_tsv(ROOT / "records" / "functions.tsv"):
             ran = {x[1] for x in results} | passed  # with -k, only the functions that ran
+            if rec["src"].startswith("external/"):
+                continue  # a library's function: tests/library/run.py
             if rec["build"] == build and rec["status"] in MATCHED and rec["va"] not in passed and \
                     (not only or rec["va"] in ran):
                 print(f"FAIL records claim {rec['status']} for {build}:{rec['va']} without a passing test")

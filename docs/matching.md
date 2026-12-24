@@ -82,6 +82,23 @@ Two Store-analysis faults cost most of the earlier result (6.9%): Ghidra's non-r
 and the 7,688 chained `.pdata` parts were created as functions of their own (docs/store-build.md). The matcher reads
 each x64 function over its `.pdata` extent and chained parts.
 
+## tools/match/file_order.py: the linker's order
+
+    python tools/match/file_order.py iw5mp_ship physics/ode/src/joint.cpp
+    python tools/match/file_order.py iw5mp_ship physics/ --check
+
+Link-time code generation keeps the functions of one source file together, in the ASCII order of their decorated names: C++
+functions first (`?`), then C ones, capitals before small letters. The reference's MAP has those names, and only their ends
+differ between 32 and 64 bits, so its sorted list and the Store's code run in parallel. With a file's place known from a few
+matches, every function in between has only the names left between its neighbours. This isn't matching by address position across builds:
+the order within a file follows from the names.
+
+The order alone is not proof. The linker drops what nobody calls and merges equal functions, so most names are missing.
+A name also needs the call graph: every identified function the Store's calls must be one that the reference's can
+reach, directly or through what was inlined. All of `physics/` was named this way, 434 functions in multiplayer and
+439 in single player, and none is out of order. The call graph found the one wrong name in the first draft
+(`Phys_BuildWindingsForBrush` for `...Brush2`), and three wrong pairs of the matcher's. `--check` repeats both tests on the records.
+
 ## Other sources of names
 
 - The PC Steam exes (`iw5mp_steam`, x86) are the same platform layer as the Store build on the 2011 code, and

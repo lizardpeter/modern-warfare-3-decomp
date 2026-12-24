@@ -146,6 +146,8 @@ struct audioSample_t
 static_assert(sizeof(audioSample_t) == 0x28, "audioSample_t (Store)");
 
 extern IDirectSound8 *data_14489A820;
+extern dsound_sample_t data_14489BD50[19];  // every sample there is: one for each of the 18 talkers, and the recording's
+extern dsound_sample_t *data_14489C340;    // the next free one
 extern bool data_14489A828;                // playing is set up
 extern IDirectSoundCapture8 *data_14489C348;
 extern bool data_14489BD40;                // recording is set up
@@ -162,6 +164,7 @@ extern unsigned int data_140560168;        // the recording buffer's size
 extern int data_14056016C;                 // samples a second (8192)
 extern int data_140560174;                 // channels (1)
 extern "C" long __stdcall DirectSoundCreate8(const GUID *device, IDirectSound8 **ds, void *outer);
+extern "C" long __stdcall DirectSoundCaptureCreate(const GUID *device, IDirectSoundCapture8 **capture, void *outer);
 
 dsound_sample_t *sub_14020C180();          // the next free sample, cleared to the defaults
 int DSound_Init(int unused, HWND hwnd);
@@ -170,6 +173,7 @@ void DSound_PlayFrame(dsound_sample_t *sample);
 void DSound_Shutdown();
 bool DSound_StopSample(dsound_sample_t *sample);
 int DSound_AddSamples(dsound_sample_t *sample, const void *data, int size);
+int DSoundRecord_Init(HWND hwnd);
 int DSoundRecord_DestroySample(dsound_sample_t *sample);
 void DSoundRecord_Frame();
 void DSoundRecord_Shutdown();

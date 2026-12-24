@@ -75,6 +75,24 @@ the local DemonWare. The engine's own UDP networking remains available.
 discovery are served on loopback inside the DLL; the local networking interface reports the network present. That is
 what the native PLAY button waits for (docs/online.md, "What PLAY waits for").
 
+**P0041, P0042 and P0046, current libraries** (docs/external-libraries.md). Decompression and compression run on zlib 1.4 instead of
+1.1.4 from 2002. The key exchange between players, the signature check of fast files and every hash run on LibTomCrypt 1.18.2 instead
+of 1.17, with stricter checks of a key another player sends. The signature check accepts and refuses the same as before, and is a
+little faster. Files, network messages and keys keep their form, so players with and without the enhanced build still meet.
+
+**P0045, the archive reader** (docs/external-libraries.md). `.iwd` files are read by minizip from zlib 1.4 instead of the 1998 version. A
+damaged or hostile archive gives an error or an empty file instead of a hang or a read outside the game's buffers, and listing the archives
+at startup is faster.
+
+**P0044, JPEG pictures** (docs/external-libraries.md). The pictures the menus download — other players' screenshots and their
+thumbnails, and the message of the day — go through libjpeg-turbo 3.2.2 instead of the game's stb_image 1.29. Progressive and
+gray JPEGs now show, and three ways a hostile or broken download could crash or hang the game are closed (B0047, B0048, B0049).
+The screenshot and video writer is unchanged.
+
+The physics engine, ODE 0.5, stays the game's own copy on purpose: it has structures and
+joints of its own that a newer one lacks, and a newer one moves things a little differently
+(docs/external-libraries.md, "ODE, the physics engine's solver").
+
 **P0019, a clean menu.** The build number ("2.0.3") is no longer drawn in the corner of the menus;
 `/ui_drawBuildNumber 1` (archived) brings it back, as in black-ops-2-decomp.
 
@@ -230,6 +248,36 @@ Free-for-all on the launch maps) the online menu needs, unless `publisher\` next
 
 Under Wine in CI, PLAY → Private Match → Start Game reaches a running match on Seatown through the native menus. A
 Windows run remains to be confirmed. Online matchmaking (Find Game) has no other players to find.
+
+## Voice chat (P0043)
+
+Voice chat is Opus 1.6.1 at 48 kHz and 64 kbit/s, where the original records 8192 samples a second for Speex at about 9 kbit/s.
+**Everyone in the match needs this build to hear each other.**
+
+- **Every talker has a decoder.** The original shares one, so two players talking at once garble each other (B0044).
+- **Less delay.** From the microphone's buffer to the speaker's, 86 ms in the tests instead of 426, without the network and the sound
+  devices' own share. Packets go out in the game frame that recorded them (the original waits for 200 ms of them), and a
+  talker starts to play with 80 ms waiting instead of 366.
+- **20 ms frames.** In the tests 10 ms ones gave the same delay: what counts is how much sound waits to be played, and that has
+  to cover a game frame at each end, uneven arrival and the sound card's own lead. They would allow about 10 ms less of it, for
+  twice the packets.
+- **Lost packets are made up for.** Packets are numbered. The last lost one is rebuilt from the rough copy Opus puts in the next
+  packet, up to two before it are concealed, and late or repeated ones are left out. After the newest sound there is silence;
+  the original repeats what its buffer held seconds before.
+- **What it costs.** About 81 kbit/s with the packets' headers, for each player it is sent straight to: up to eight for a client
+  (650 kbit/s) and two for the host, as before; the others get it passed on by a player it was sent to. `sv_voiceQuality`, the host's
+  setting, is 40 to 88 kbit/s over 0 to 9. The game drops voice messages past a number a second (`maxVoicePacketsPerSec`, 100, and
+  `maxVoicePacketsPerSecForServer`, 20): the defaults are now 1000 and 200, for ten times the messages.
+- **No microphone, no problem.** The original switches voice chat off for a player with no recording device, so they hear nobody
+  (B0045). Now they hear everyone.
+- **Bad messages are harmless.** A voice message is checked whole before any of it is played or passed on. In the original one
+  made for it overruns the stack of a player asked to pass it on (B0046); besides the check, the function that sends packets now
+  drops what doesn't fit its buffer, whatever it came from.
+- `winvoice_mic_mute` (P0021), muting other players, the talking icons, the microphone meter, `winvoice_mic_scaler` (which no longer
+  distorts above 1), `winvoice_loopback` and `winvoice_save_voice` (now 48 kHz) work as before.
+
+Not tested: real microphones and speakers, and two machines over a network. The tests run the game's own code from one buffer to
+the other in an emulator.
 
 ## Testing
 

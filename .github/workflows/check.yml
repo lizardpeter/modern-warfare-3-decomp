@@ -77,6 +77,27 @@ jobs:
           python3 tools/renderer/extract_shaders.py code_post_gfx_mp ui_mp common_mp
           python3 tests/vulkan/run.py
 
+  external-libraries:
+    # external/ is upstream's, and the exes' copies of those libraries behave as it (docs/external-libraries.md)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [iw5mp_ship, iw5sp_ship]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 tools/external/vendor.py --check
+      - name: Toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-mingw-w64-x86-64 clang lld llvm
+          pip install -q -r tests/differential/requirements.txt
+      - run: python3 tools/fetch_originals.py ${{ matrix.build }} /tmp/originals --only exe
+      - run: IW5_ORIGINALS=/tmp/originals python3 tests/library/run.py --build ${{ matrix.build }} --check-records
+
   zones:
     # the Store exe's own loaders, in Unicorn, read MP zones to their end and fill every block (docs/assets/zones.md);
     # the C compiler the loader translation uses keeps C's switch rules (docs/assets/loader-translation.md)

@@ -73,6 +73,14 @@ CALL_HOOKS = [
     # P0049: FXIR_DrawSpriteElems' call to FXIR_DrawElement, the player's own weapon's sprites kept apart
     CallHook(0x1250A9, 0x126B80, "?FXIR_DrawElement@@YAXPEBUFxCamera@@PEBUFxElemDef@@PEBXGPEAUFxDrawState@@@Z",
              "Enhanced_DrawSpriteElement", "enhanced/client_mp/cl_latch.cpp"),
+    # P0043: CL_VoicePacket's read of the packet count, the whole message checked first
+    CallHook(0xD6A25, 0x281170, "?MSG_ReadByte@@YAHPEAUmsg_t@@@Z", "Enhanced_ReadVoicePacketCount",
+             "enhanced/client_mp/cl_voice.cpp"),
+    # P0043: the registrations of maxVoicePacketsPerSec and maxVoicePacketsPerSecForServer, for a message each frame
+    CallHook(0x33829D, 0x3144C0, "?Dvar_RegisterInt@@YAPEBUdvar_t@@PEBDHHHI0@Z", "Enhanced_RegisterVoicePacketLimit",
+             "enhanced/client_mp/cl_voice.cpp"),
+    CallHook(0x3382CC, 0x3144C0, "?Dvar_RegisterInt@@YAPEBUdvar_t@@PEBDHHHI0@Z", "Enhanced_RegisterVoicePacketLimit",
+             "enhanced/client_mp/cl_voice.cpp"),
 ]
 CALL_HOOK_SIZE = 24  # RVA, target, the original five bytes, three bytes of padding
 

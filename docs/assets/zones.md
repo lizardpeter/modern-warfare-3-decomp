@@ -30,7 +30,7 @@ checked and dropped (a hash block) or checked and passed to inflate:
   |---:|---:|---|
   | 0x000 | 8 | `IWffs100` |
   | 0x00C | 0x20 | SHA-256 of bytes 0x12C-0x1FD0 of this block (0x1EA4 bytes) |
-  | 0x02C | 0x100 | RSA-2048 signature of that hash (1400F49D0: PKCS #1 v1.5, SHA-256; the public key is the 0x10E-byte DER at 140477690) |
+  | 0x02C | 0x100 | RSA-2048 signature of that hash (1400F49D0: PSS with SHA-256 and 8 bytes of salt; the public key is the 0x10E-byte DER at 140477690) |
   | 0x12C | 0x20 | zone name; must equal the name being loaded, and byte 0x14B must be 0 |
   | 0x150 | ... | one SHA-256 per hash block, in order, up to 0x1FD0 |
 

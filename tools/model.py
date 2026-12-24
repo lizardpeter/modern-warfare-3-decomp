@@ -4,7 +4,7 @@ Status ladder (see AGENTS.md):
     located -> named -> typed -> decompiled -> compiles -> matches -> integrated
 
 The first three come from analysis/ automatically, plus records/names.tsv for identifications made by hand in a build
-without symbols (e.g. a stripped retail build). The rest come only from records/functions.tsv.
+without symbols (e.g. a stripped retail build) and records/library.tsv for the open-source libraries' functions. The rest come only from records/functions.tsv.
 """
 import csv
 import tomllib
@@ -103,6 +103,12 @@ def load(build: str) -> dict[str, Fn]:
             f.name = r["name"]
             f.symbol = f.symbol or (r["symbol"] if r["symbol"].startswith("?") else "")
             f.source = f.source or r["source"]
+            if LADDER.index(f.status) < LADDER.index("named"):
+                f.status = "named"
+    for r in read_tsv(ROOT / "records" / "library.tsv"):  # functions of the open-source libraries in external/
+        if r["build"] == build:
+            f = get(r["va"])
+            f.name, f.source, f.lib = r["name"], f"external/{r['library']}/{r['file']}", r["library"]
             if LADDER.index(f.status) < LADDER.index("named"):
                 f.status = "named"
     for r in read_tsv(ROOT / "records" / "functions.tsv"):

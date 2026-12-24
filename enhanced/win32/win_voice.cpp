@@ -19,3 +19,42 @@ void Mixer_InitWaveInLineInfo()
 {
 	memset(s_waveInLineInfo, 0, sizeof(s_waveInLineInfo));
 }
+
+// -- Other players' voices (P0043; B0044) ------------------------------------------------------------------------------
+
+#include <stdio.h>
+
+#include "enhanced/voice.h"
+#include "groupvoice/dsound.h"
+#include "qcommon/dvar.h"
+
+unsigned int Sys_Milliseconds();
+extern dsound_sample_t *s_clientSamples[VOICE_MAX_CLIENTS];
+extern int s_clientTalkTime[VOICE_MAX_CLIENTS];  // when each was last heard: they show as talking for 300 ms
+
+// Store 14033E660
+// One packet of a talker's, for CL_VoicePacket (and CL_WriteVoicePacket, with winvoice_loopback): one Opus frame, decoded by the
+// talker's own decoder, with any lost before it made up for. The original cut a packet into Speex frames and decoded every
+// talker's with one decoder. Here a packet that can't be played doesn't show the player as talking.
+int Voice_IncomingVoiceData(void *, int talker, unsigned char *data, int packetDataSize)
+{
+	if (talker < 0 || talker >= VOICE_MAX_CLIENTS || !s_clientSamples[talker])
+		return 0;
+	short decoded[VOICE_FRAME_SAMPLES * (VOICE_MAX_CONCEALED + 1)];
+	const int now = Sys_Milliseconds();
+	const int samples = VoiceCodec_Decode(talker, data, packetDataSize, now - s_clientTalkTime[talker], decoded);
+	if (samples <= 0)
+		return packetDataSize;
+	s_clientTalkTime[talker] = now;
+	DSound_AddSamples(s_clientSamples[talker], decoded, samples * sizeof(short));
+	if (winvoice_save_voice->current.enabled)
+	{
+		FILE *file = fopen("voice.wav", "ab");
+		if (file)
+		{
+			fwrite(decoded, samples * sizeof(short), 1, file);
+			fclose(file);
+		}
+	}
+	return packetDataSize;
+}

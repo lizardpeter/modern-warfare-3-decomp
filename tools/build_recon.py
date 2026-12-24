@@ -119,6 +119,25 @@ def compile_unit(src, obj, arch, extra=()):
     run("clang", ARCH[arch]["triple"], "-c", asm, "-o", obj)
 
 
+def external_objects(build_dir, arch):
+    """The current library releases the enhanced build links (tools/external/libraries.py, ENHANCED), as C: [object].
+    Always -O2: upstream's code, not a reconstruction. Their globals are not exported or matched by name."""
+    sys.path.insert(0, str(ROOT / "tools" / "external"))
+    from libraries import ENHANCED
+    objs = []
+    for lib in ENHANCED:
+        src = ROOT / "external" / lib["dir"]
+        units = [f for u in lib["units"] for f in
+                 (sorted(p.relative_to(src).as_posix() for p in src.glob(u)) if "*" in u else [u])]
+        for unit in units:
+            obj = build_dir / "obj" / "external" / lib["dir"] / Path(unit.replace("../", "")).with_suffix(".obj")
+            obj.parent.mkdir(parents=True, exist_ok=True)
+            run("clang", "-std=c11", ARCH[arch]["triple"], *ARCH[arch]["cflags"], *COMMON, "-O2", "-w", "-ffunction-sections",
+                *lib["flags"], *[f"-I{ROOT / 'external' / i}" for i in lib["includes"]], "-c", src / unit, "-o", obj)
+            objs.append(obj)
+    return objs
+
+
 # a symbol in a line of assembly: quoted (C++ names), or bare (C names), which can't start with `$` (an immediate's
 # prefix: `movabsq $__imp_X` names __imp_X)
 _TOKEN = re.compile(r'"([^"]+)"|([A-Za-z_.?@][\w.?$@]*)')
@@ -167,6 +186,7 @@ def import_slots(pe):
 BY_ORDINAL = {(dll, ordinal): name for dll in ("xinput1_3.dll", "xinput1_4.dll")
               for ordinal, name in ((2, "XInputGetState"), (3, "XInputSetState"), (4, "XInputGetCapabilities"))}
 BY_ORDINAL["dsound.dll", 11] = "DirectSoundCreate8"
+BY_ORDINAL["dsound.dll", 6] = "DirectSoundCaptureCreate"
 
 
 def hybrid_entry(exe_base, enhanced=False):
@@ -237,12 +257,13 @@ def main():
         if enhanced:
             # enhanced/'s own headers; and one section per function, so the src/ copies an exe-first thunk replaces
             # are dropped from the DLL (/opt:ref), not left as unnamed code
-            flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections"]
+            flags += [f"-I{ROOT / 'enhanced' / 'include'}", "-ffunction-sections",
+                      f"-I{ROOT / 'external' / 'zlib-1.4'}"]  # for minizip's headers, which include "zlib.h"
         if ROOT / "enhanced" / "gfx_vk" in src.parents:
             # ours, on the render thread's path: nothing to compare it with. The exe calls it and it calls the exe, so a
             # Com_Error longjmp can unwind through it.
             flags += ["-O2", "-funwind-tables", f"-I{ROOT / 'enhanced' / 'gfx_vk'}"]
-        if src in hook_sources:
+        if src in hook_sources or ROOT / "enhanced" / "groupvoice" in src.parents or src == ROOT / "enhanced" / "win32" / "win_net.cpp":
             flags.append("-funwind-tables")  # the exe's code (a Com_Error longjmp included) can unwind through it
         compile_unit(src, obj, arch, flags)
         objs.append(obj)
@@ -261,6 +282,8 @@ def main():
     env_objs.append(BUILD / "fltused.obj")
     run("clang", triple, "-c", ROOT / "tools" / "recon" / "crt_x64.s", "-o", BUILD / "crt_x64.obj")
     env_objs.append(BUILD / "crt_x64.obj")
+    if call_hooks:
+        env_objs += external_objects(BUILD, arch)
 
     defined, exports, rows = set(), [], {}
     for obj in objs:  # enhanced/ first: an override is listed once, from enhanced/

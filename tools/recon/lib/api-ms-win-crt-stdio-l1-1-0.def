@@ -1,0 +1,6 @@
+; UCRT file functions the enhanced build uses that the Store exe doesn't import (see user32.def). The exe's own come from the
+; same UCRT, so a FILE of one is a FILE of the other.
+LIBRARY api-ms-win-crt-stdio-l1-1-0.dll
+EXPORTS
+_ftelli64
+ferror
