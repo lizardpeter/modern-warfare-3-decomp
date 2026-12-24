@@ -200,6 +200,7 @@ void R_SyncGpu(WorkCallback workCallback)
 //
 // With the Vulkan renderer there is no IDirect3D9 (dx.d3d9 stays null), and the modes come from Windows, where Direct3D gets
 // them: those of the monitor the window opens on (vid_xpos, vid_ypos: the original's choice of adapter, Store 1401DF000).
+// r_displayRefresh then defaults to the highest rate the monitor has at its own size.
 
 typedef unsigned int(__stdcall *GetAdapterModeCountFn)(IDirect3D9 *, unsigned int adapter, unsigned int format);
 typedef long(__stdcall *EnumAdapterModesFn)(IDirect3D9 *, unsigned int adapter, unsigned int format,
@@ -473,6 +474,17 @@ void R_EnumDisplayModes(unsigned int adapterIndex)
 		dx.refreshRateNameTable[names++] = name;
 	}
 	dx.refreshRateNameTable[names] = nullptr;
+	// With Vulkan full screen works (the Store's Direct3D build turns it off, B0056), and the highest rate the monitor
+	// has at its own size is what a player who never chose one wants, not the lowest from 60 up.
+	for (unsigned int i = 0; !dx.d3d9 && i < dx.displayModeCount; ++i)
+	{
+		const D3DDISPLAYMODE *mode = &dx.displayModes[i];
+		if (!dx.adapterNativeIsValid || (int)mode->Width != dx.adapterNativeWidth || (int)mode->Height != dx.adapterNativeHeight)
+			continue;
+		for (int rate = defaultRate; rate < names; ++rate)
+			if (refreshRates[rate] == (int)mode->RefreshRate)
+				defaultRate = rate;
+	}
 	r_displayRefresh = Dvar_RegisterEnum("r_displayRefresh", dx.refreshRateNameTable, defaultRate, 0x4103,
 	                                     "Refresh rate");
 }

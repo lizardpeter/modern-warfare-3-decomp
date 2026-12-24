@@ -206,7 +206,6 @@ extern "C" void Vk_RB_SwapBuffers()
 	}
 	else
 	{
-		VkWindow_Frame();
 		VkFrame_Present();
 	}
 	dx.swapFence = data_144435AF8[(unsigned int)data_144435BF8];

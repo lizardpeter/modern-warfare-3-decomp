@@ -9,6 +9,7 @@
 #include "engine.h"
 #include "vk_platform.h"
 #include "window.h"
+#include "client_mp/client_mp.h"
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_draw_bsp.h"
 #include "gfx_d3d/r_draw_staticmodel.h"
@@ -65,11 +66,11 @@ extern "C" long Vk_R_CreateDeviceInternal(HWND hwnd, unsigned int behavior, D3DP
 	parms.fullscreen = !d3dpp->Windowed;
 	parms.vsync = d3dpp->PresentationInterval == 1;
 	const char *error;
+	u32 samples = d3dpp->MultiSampleType;
 	bool started = VkRenderer_Start(&parms, &error);
 	if (started)
 	{
 		// the count asked for, or the next lower one the GPU has
-		u32 samples = d3dpp->MultiSampleType;
 		while (samples > 1 && !VkRenderer_SampleCount(samples))
 			samples--;
 		dx.multiSampleType = d3dpp->MultiSampleType = parms.multiSampleType = samples > 1 ? samples : 0;
@@ -83,13 +84,21 @@ extern "C" long Vk_R_CreateDeviceInternal(HWND hwnd, unsigned int behavior, D3DP
 		return (long)0x8876086A;  // D3DERR_NOTAVAILABLE
 	}
 	dx.device = VkRenderer_Device();
-	if (!VkWindow_DesktopSize(hwnd, &dx.adapterFullscreenWidth, &dx.adapterFullscreenHeight))
+	// the monitor's mode while the game shows, for its pixels' shape: in full screen the game's own, as Direct3D had set it
+	// by now
+	if (parms.fullscreen || !VkWindow_DesktopSize(hwnd, &dx.adapterFullscreenWidth, &dx.adapterFullscreenHeight))
 	{
 		dx.adapterFullscreenWidth = d3dpp->BackBufferWidth;
 		dx.adapterFullscreenHeight = d3dpp->BackBufferHeight;
 	}
 	if (parms.fullscreen)
 		VkWindow_SetFullscreen(hwnd, parms.width, parms.height, d3dpp->FullScreen_RefreshRateInHz);
+	char text[384];
+	Com_sprintf(text, sizeof(text), "Vulkan: %s, %ux%u, %s, %u sample(s), %s\n", gfxVk.properties.deviceName, parms.width,
+		parms.height, parms.fullscreen ? "full screen" : "in a window", samples > 1 ? samples : 1,
+		gfxVk.swap.presentMode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "shown at once"
+		: gfxVk.swap.presentMode == VK_PRESENT_MODE_MAILBOX_KHR ? "shown at the next refresh, never waiting" : "V-Sync");
+	GfxVkPlatform_Log(text);
 	return 0;
 }
 
@@ -119,6 +128,14 @@ extern "C" void Vk_R_StoreDirect3DCaps(unsigned int adapterIndex)
 	data_14442F434 = 0x62;
 }
 
+// The window's place besides what the original gives it (window.h).
+static void SetWndParms(GfxWindowParms *wndParms)
+{
+	R_SetWndParms(wndParms);
+	if (wndParms->windowMode != 2)
+		VkWindow_Place(&wndParms->x, &wndParms->y);
+}
+
 // For R_InitGraphicsApi (Store 1401DF000).
 extern "C" void Vk_R_InitGraphicsApi()
 {
@@ -136,9 +153,12 @@ extern "C" void Vk_R_InitGraphicsApi()
 	GfxWindowParms wndParms;
 	for (;;)
 	{
-		R_SetWndParms(&wndParms);
+		SetWndParms(&wndParms);
 		if (R_InitHardware(&wndParms))
+		{
+			VkWindow_Made(wndParms.hwnd);
 			return;
+		}
 		if (r_aaSamples->current.integer > 1)
 		{
 			Dvar_SetInt(r_aaSamples, r_aaSamples->current.integer - 1);
@@ -156,20 +176,59 @@ extern "C" void Vk_R_InitGraphicsApi()
 			for (int mode = 0; mode < 3; ++mode)
 			{
 				Dvar_SetInt(r_displayMode, mode);
-				R_SetWndParms(&wndParms);
+				SetWndParms(&wndParms);
 				if (R_InitHardware(&wndParms))
+				{
+					VkWindow_Made(wndParms.hwnd);
 					return;
+				}
 			}
 			GfxVkPlatform_Fatal(s_whyNot);  // the original's box can only say that DirectX failed
 		}
 	}
 }
 
-// For R_CheckLostDevice (Store 1401DE2A0). Vulkan's device isn't lost to another program; the window's changes are the swap
-// chain's business (VkFrame_Present), and a GPU that stops working ends the game where that is found.
+// For R_CheckLostDevice (Store 1401DE2A0). Vulkan's device isn't lost to another program, and a GPU that stops working ends
+// the game where that is found. What is left of it is the switch into and out of full screen, on the main thread with the
+// render thread stopped as the original stopped it for a reset; false then too, until the next call.
 extern "C" bool Vk_R_CheckLostDevice()
 {
-	return dx.device != nullptr;
+	if (!dx.device)
+		return false;
+	if (!Sys_IsMainThread() || !dx.windowCount)
+		return true;
+	HWND window = dx.windows[0].hwnd;
+	VkWindow_KeepPlace(window);
+	if (!VkWindow_NeedsUpdate())
+		return true;
+	const int nesting = R_PopRemoteScreenUpdate();
+	sub_1401F5560();
+	VkWindow_Update();
+	RECT client;
+	if (GetClientRect(window, &client) && client.right > 0 && client.bottom > 0)
+	{
+		// the menus' cursor is read in the window's pixels: the monitor's, which may not have taken the game's mode
+		cls.windowWidth = client.right;
+		cls.windowHeight = client.bottom;
+	}
+	R_PushRemoteScreenUpdate(nesting);
+	return false;
+}
+
+// For sub_140288EE0, where the main thread waits for the render thread to stop: it answers its windows' messages meanwhile.
+extern "C" void Vk_sub_140288EE0()
+{
+	VkWindow_Wait(data_144B91408);
+	ResetEvent(data_144B91400);
+	SetEvent(data_144B91418);
+	VkWindow_Wait(data_144B913F0);
+}
+
+// For sub_1403014A0, with which an error on its way to a message box lets go of the screen. The original takes the window
+// off the screen only when it finds it by a title it doesn't have (bugs.tsv B0055), and resets the primary monitor alone.
+extern "C" void Vk_sub_1403014A0()
+{
+	VkWindow_GiveBack();
 }
 
 // For R_ReleaseForShutdownOrReset (Store 1401DF730).
@@ -286,6 +345,8 @@ extern "C" void Vk_R_Shutdown(int destroyWindow)
 		// the swap chain goes before the window it is on; textures and buffers still held lose their memory here, and
 		// releasing them later only frees what stands for them
 		VkWindow_SetFullscreen(nullptr, 0, 0, 0);
+		if (dx.windowCount)
+			VkWindow_Ends(dx.windows[0].hwnd);
 		if (dx.device)
 		{
 			VkRenderer_WaitIdle();
@@ -311,6 +372,7 @@ extern "C" void Vk_R_Shutdown(int destroyWindow)
 // For sub_1401E04D0. Any thread's.
 extern "C" void Vk_sub_1401E04D0()
 {
+	VkWindow_AnswerMessages();  // the main thread's loops wait here for the render thread
 	int frame = g_gpuSwapFrame;
 	while (frame != data_144435C9C)
 	{

@@ -13,9 +13,13 @@ void *GfxVkPlatform_OpenLoader()
 	return dlopen("libvulkan.so.1", RTLD_NOW);
 }
 
+// A test's own version of a function of the loader's (vkGetInstanceProcAddr is the only one asked for), or null.
+void *(*hostVulkanSymbol)(const char *name, void *real);
+
 void *GfxVkPlatform_Symbol(void *library, const char *name)
 {
-	return dlsym(library, name);
+	void *real = dlsym(library, name);
+	return hostVulkanSymbol ? hostVulkanSymbol(name, real) : real;
 }
 
 void GfxVkPlatform_Log(const char *text)

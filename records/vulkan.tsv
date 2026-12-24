@@ -154,3 +154,5 @@ va	name	replacement	note
 14021BF30	sub_14021BF30	Vk_sub_14021BF30	
 14021C3D0	sub_14021C3D0	Vk_sub_14021C3D0	
 14021C6D0	sub_14021C6D0	Vk_sub_14021C6D0	
+140288EE0	sub_140288EE0	Vk_sub_140288EE0	Not Direct3D's: the window's thread answers messages while it waits for the render thread
+1403014A0	sub_1403014A0	Vk_sub_1403014A0	Not Direct3D's: gives the monitor back before a message box

@@ -5,6 +5,7 @@
 #include <string.h>
 #include <windows.h>
 
+#include "engine/window.h"
 #include "vk_platform.h"
 
 void *GfxVkPlatform_OpenLoader()
@@ -26,7 +27,8 @@ void GfxVkPlatform_Fatal(const char *text)
 {
 	// not Com_Error: that shuts the renderer down, and would wait for a GPU that is gone
 	OutputDebugStringA(text);
-	MessageBoxA(nullptr, text, "Modern Warfare 3: Vulkan", MB_ICONERROR);
+	VkWindow_GiveBack();
+	MessageBoxA(nullptr, text, "Modern Warfare 3: Vulkan", MB_ICONERROR | 0x50000);  // MB_SETFOREGROUND, MB_TOPMOST
 	TerminateProcess(GetCurrentProcess(), 1);
 	__builtin_trap();
 }

@@ -4,6 +4,7 @@
 
 #include "vk_device.h"
 #include "vk_platform.h"
+#include "vk_present.h"
 
 GfxVkContext gfxVk;
 
@@ -374,12 +375,13 @@ static bool CreateInstance(const GfxVkInitParms *parms, const char *surfaceExten
 	const char *missing = GfxVk_LoadGlobalFunctions();
 	if (missing)
 		return Fail(missing);
-	const char *extensions[2];
+	const char *extensions[2 + GFXVK_PRESENT_EXTENSIONS];
 	u32 extensionCount = 0;
 	if (surfaceExtension)
 	{
 		extensions[extensionCount++] = "VK_KHR_surface";
 		extensions[extensionCount++] = surfaceExtension;
+		extensionCount += GfxVkPresent_InstanceExtensions(extensions + extensionCount);
 	}
 	const char *layers[1];
 	u32 layerCount = 0;
@@ -465,13 +467,14 @@ static bool CreateDevice(bool withSwapChain)
 	VkExtensionProperties available[512];
 	u32 availableCount = 512;
 	vk.EnumerateDeviceExtensionProperties(gfxVk.gpu, nullptr, &availableCount, available);
-	const char *extensions[4];
+	const char *extensions[4 + GFXVK_PRESENT_EXTENSIONS];
 	u32 extensionCount = 0;
 	if (withSwapChain)
 	{
 		if (!HasName("VK_KHR_swapchain", available, availableCount))
 			return Fail("the GPU has no VK_KHR_swapchain");
 		extensions[extensionCount++] = "VK_KHR_swapchain";
+		extensionCount += GfxVkPresent_DeviceExtensions(available, availableCount, extensions + extensionCount);
 	}
 	// Reflex needs the swap chain it paces
 	gfxVk.lowLatency2 = withSwapChain && HasName("VK_NV_low_latency2", available, availableCount);
@@ -558,6 +561,8 @@ static bool CreateDevice(bool withSwapChain)
 	const char *missing = GfxVk_LoadDeviceFunctions(gfxVk.device, withSwapChain);
 	if (missing)
 		return Fail(missing);
+	if (withSwapChain)
+		GfxVkPresent_LoadFunctions();
 	vk.GetDeviceQueue(gfxVk.device, gfxVk.queueFamily, 0, &gfxVk.queue);
 	vk.GetPhysicalDeviceMemoryProperties(gfxVk.gpu, &gfxVk.memory);
 	return true;
@@ -653,8 +658,7 @@ static VkPresentModeKHR PickPresentMode(bool vsync)
 	if (vsync)
 		return VK_PRESENT_MODE_FIFO_KHR;
 	VkPresentModeKHR modes[16];
-	u32 count = 16;
-	vk.GetPhysicalDeviceSurfacePresentModesKHR(gfxVk.gpu, gfxVk.swap.surface, &count, modes);
+	const u32 count = GfxVkPresent_Modes(modes, 16);
 	bool mailbox = false;
 	for (u32 i = 0; i < count; i++)
 	{
@@ -665,29 +669,44 @@ static VkPresentModeKHR PickPresentMode(bool vsync)
 	return mailbox ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
 }
 
-// Colours are given to the display as the game made them, sRGB already: a format that converted them once more on the way
-// would be wrong, so an sRGB one is no choice at all.
-static int FormatRank(const VkSurfaceFormatKHR *format)
-{
-	if (format->colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-		return 0;
-	switch (format->format)
-	{
-	case VK_FORMAT_B8G8R8A8_UNORM:  // the back buffer's own
-		return 3;
-	case VK_FORMAT_R8G8B8A8_UNORM:
-		return 2;
-	case VK_FORMAT_A2B10G10R10_UNORM_PACK32:
-	case VK_FORMAT_A2R10G10B10_UNORM_PACK32:
-		return 1;
-	default:
-		return 0;
-	}
-}
-
 static u32 Clamp(u32 value, u32 low, u32 high)
 {
 	return value < low ? low : value > high ? high : value;
+}
+
+// The surface is gone (VK_ERROR_SURFACE_LOST_KHR: a display driver that started again, a session switched): the swap chain
+// goes too, and the window gets a new one. False while it can't have one.
+static bool RemakeSurface()
+{
+	GfxVkSwapChain *swap = &gfxVk.swap;
+	GfxVk_WaitIdle();
+	GfxVkPresent_GiveMonitor();
+	DestroySwapChainViews();
+	if (swap->swapchain)
+		vk.DestroySwapchainKHR(gfxVk.device, swap->swapchain, nullptr);
+	swap->swapchain = VK_NULL_HANDLE;
+	if (swap->surface)
+		vk.DestroySurfaceKHR(gfxVk.instance, swap->surface, nullptr);
+	swap->surface = VK_NULL_HANDLE;
+	VkBool32 presents = VK_FALSE;
+	if (GfxVkPlatform_CreateSurface(gfxVk.instance, swap->window, &swap->surface) != VK_SUCCESS)
+		swap->surface = VK_NULL_HANDLE;
+	else
+		vk.GetPhysicalDeviceSurfaceSupportKHR(gfxVk.gpu, gfxVk.queueFamily, swap->surface, &presents);
+	swap->surfaceLost = !presents;
+	return presents;
+}
+
+// What a surface that is lost means for a call that found it so: a new one with the next swap chain. Frames aren't shown
+// until there is one, and the game goes on.
+static bool SurfaceLost(VkResult result)
+{
+	if (result != VK_ERROR_SURFACE_LOST_KHR)
+		return false;
+	if (!gfxVk.swap.surfaceLost)
+		GfxVkPlatform_Log("the window's surface was lost: making another");
+	gfxVk.swap.surfaceLost = gfxVk.swap.stale = true;
+	return true;
 }
 
 // Makes the swap chain for the surface as it is now. While the window has no area there can be none: it stays stale.
@@ -695,8 +714,12 @@ static bool RemakeSwapChain()
 {
 	GfxVkSwapChain *swap = &gfxVk.swap;
 	swap->stale = true;
+	if (swap->surfaceLost && !RemakeSurface())
+		return true;
 	VkSurfaceCapabilitiesKHR caps;
-	VkResult result = vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(gfxVk.gpu, swap->surface, &caps);
+	VkResult result = GfxVkPresent_Capabilities(&caps);
+	if (SurfaceLost(result))
+		return true;
 	if (result != VK_SUCCESS)
 		return Fail("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", result);
 	VkExtent2D extent = caps.currentExtent;
@@ -708,20 +731,13 @@ static bool RemakeSwapChain()
 	if (!extent.width || !extent.height || !caps.maxImageExtent.width || !caps.maxImageExtent.height)
 		return true;
 	GfxVk_WaitIdle();
+	GfxVkPresent_GiveMonitor();
 	VkSurfaceFormatKHR formats[64];
 	u32 formatCount = 64;
-	vk.GetPhysicalDeviceSurfaceFormatsKHR(gfxVk.gpu, swap->surface, &formatCount, formats);
-	int best = 0;
-	for (u32 i = 0; i < formatCount; i++)
-	{
-		const int rank = FormatRank(&formats[i]);
-		if (rank > best)
-		{
-			best = rank;
-			swap->format = formats[i];
-		}
-	}
-	if (!best)
+	result = vk.GetPhysicalDeviceSurfaceFormatsKHR(gfxVk.gpu, swap->surface, &formatCount, formats);
+	if (SurfaceLost(result))
+		return true;
+	if (!GfxVkPresent_PickFormat(formats, formatCount, &swap->format))
 		return Fail("the window's surface has no format that shows colours as they are");
 	swap->presentMode = PickPresentMode(swap->vsync);
 	swap->extent = extent;
@@ -746,8 +762,24 @@ static bool RemakeSwapChain()
 	info.presentMode = swap->presentMode;
 	info.clipped = VK_TRUE;
 	info.oldSwapchain = swap->swapchain;
-	VkSwapchainKHR created;
+	info.pNext = GfxVkPresent_SwapChainNext();
+	VkSwapchainKHR created = VK_NULL_HANDLE;
 	result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
+	if (info.pNext && result != VK_SUCCESS && result != VK_ERROR_SURFACE_LOST_KHR && result != VK_ERROR_DEVICE_LOST)
+	{
+		// exclusive full screen is refused for this window: one like any other, which the caller sees (MadeExclusive)
+		GfxVkPresent_SetExclusive(nullptr);
+		info.pNext = nullptr;
+		info.presentMode = swap->presentMode = PickPresentMode(swap->vsync);
+		info.oldSwapchain = VK_NULL_HANDLE;  // retired by the call that failed
+		DestroySwapChainViews();
+		if (swap->swapchain)
+			vk.DestroySwapchainKHR(gfxVk.device, swap->swapchain, nullptr);
+		swap->swapchain = VK_NULL_HANDLE;
+		result = vk.CreateSwapchainKHR(gfxVk.device, &info, nullptr, &created);
+	}
+	if (SurfaceLost(result))
+		return true;
 	if (result != VK_SUCCESS)
 		return Fail("vkCreateSwapchainKHR", result);
 	DestroySwapChainViews();
@@ -786,6 +818,7 @@ static bool RemakeSwapChain()
 			return Fail("vkCreateSemaphore", result);
 	}
 	swap->stale = false;
+	GfxVkPresent_Made();
 	return true;
 }
 
@@ -807,13 +840,20 @@ bool GfxVk_AcquireBackBuffer(GfxVkImage **image)
 	// a window being dragged can change again between the new swap chain and its first image
 	for (u32 attempt = 0; attempt < 3 && !frame->presents; attempt++)
 	{
+		if (swap->stale && GfxVkPresent_MadeExclusive())
+			return true;  // the window's thread makes the next one (vk_present.h)
 		if (swap->stale && !RemakeSwapChain())
 			return false;
 		if (swap->stale)
-			return true;  // no area: nobody would see it
-		VkResult result = vk.AcquireNextImageKHR(gfxVk.device, swap->swapchain, ~0ull, swap->acquired[gfxVk.frame],
+			return true;  // no area, or no surface: nobody would see it
+		// at most a second: a driver that holds its images back while the monitor changes hands mustn't stop the game
+		VkResult result = vk.AcquireNextImageKHR(gfxVk.device, swap->swapchain, 1000000000ull, swap->acquired[gfxVk.frame],
 			VK_NULL_HANDLE, &swap->current);
-		if (result == VK_ERROR_OUT_OF_DATE_KHR)
+		if (result == VK_TIMEOUT || result == VK_NOT_READY)
+			return true;
+		if (result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT)
+			GfxVkPresent_MonitorLost();
+		if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT || SurfaceLost(result))
 			swap->stale = true;
 		else if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
 			frame->presents = true;
@@ -919,6 +959,7 @@ bool GfxVk_Init(const GfxVkInitParms *parms)
 		surfaceExtension = GfxVkPlatform_SurfaceExtension();
 	if (!CreateInstance(parms, surfaceExtension))
 		return false;
+	gfxVk.swap.window = parms->window;
 	if (surfaceExtension)
 	{
 		VkResult result = GfxVkPlatform_CreateSurface(gfxVk.instance, parms->window, &gfxVk.swap.surface);
@@ -968,6 +1009,7 @@ void GfxVk_Shutdown()
 		vk.DestroySemaphore(gfxVk.device, gfxVk.timeline, nullptr);
 		if (gfxVk.hasSwapChain)
 		{
+			GfxVkPresent_GiveMonitor();
 			DestroySwapChainViews();
 			vk.DestroySwapchainKHR(gfxVk.device, gfxVk.swap.swapchain, nullptr);
 		}
@@ -1129,7 +1171,10 @@ bool GfxVk_EndFrame()
 	Lock(&s_queueLock);
 	const VkResult result = vk.QueuePresentKHR(gfxVk.queue, &present);
 	Unlock(&s_queueLock);
-	if (result == VK_ERROR_OUT_OF_DATE_KHR || (result == VK_SUBOPTIMAL_KHR && SurfaceResized()))
+	if (result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT)
+		GfxVkPresent_MonitorLost();
+	if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_ERROR_FULL_SCREEN_EXCLUSIVE_MODE_LOST_EXT || SurfaceLost(result)
+		|| (result == VK_SUBOPTIMAL_KHR && SurfaceResized()))
 		swap->stale = true;  // this frame wasn't shown, or not at the window's size; the next one will be
 	else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
 		return Lost("vkQueuePresentKHR", result);

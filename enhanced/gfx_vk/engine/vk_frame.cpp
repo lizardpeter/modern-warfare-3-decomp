@@ -255,6 +255,12 @@ bool VkRenderer_Reset(const VkRendererParms *parms, const char **error)
 	return true;
 }
 
+bool VkRenderer_RemakeSwapChain()
+{
+	VkFrame_Submit();
+	return !gfxVk.hasSwapChain || GfxVk_ResizeSwapChain(gfxVk.swap.width, gfxVk.swap.height, gfxVk.swap.vsync);
+}
+
 void VkRenderer_WaitIdle()
 {
 	VkFrame_Submit();

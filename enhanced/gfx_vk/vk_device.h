@@ -146,7 +146,9 @@ struct GfxVkFrame
 
 struct GfxVkSwapChain
 {
+	void *window;                 // the surface is this one's
 	VkSurfaceKHR surface;
+	bool surfaceLost;             // VK_ERROR_SURFACE_LOST_KHR: the next swap chain gets a new one
 	VkSwapchainKHR swapchain;
 	VkSurfaceFormatKHR format;
 	VkPresentModeKHR presentMode;

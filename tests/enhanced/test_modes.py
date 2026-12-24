@@ -10,7 +10,8 @@ On the differential test's model adapters (tests/differential/test_r_modes.py):
 - 256 distinct rates: all offered, nothing written past the list;
 - names that don't fit in dx.modeText end the list there; nothing is written past it;
 - without an IDirect3D9 (the Vulkan renderer) the modes Windows gives for the monitor at vid_xpos, vid_ypos make the same
-  names and defaults as the same modes from Direct3D.
+  names and defaults as the same modes from Direct3D, but the highest rate the monitor has at its own size for
+  r_displayRefresh's default.
 """
 import random
 import struct
@@ -165,7 +166,10 @@ def check_windows_modes(ctx):
         r = ctx.m.call(ctx.enhanced("R_EnumDisplayModes"), [0], "void", setup, fakes, {})
         assert not isinstance(r[0], str), r[0]
         got = tuple((names, default) for _, names, default in REGISTERED)
-        assert got == want, (got, want)
+        (_, native_rate), native = want[1], [hz if hz > 1 else 60 for w, h, hz in modes if (w, h) == (3840, 2160)]
+        if native:
+            native_rate = max(native_rate, want[1][0].index(f"{max(native)} Hz"))
+        assert got == (want[0], (want[1][0], native_rate)), (got, want)
 
 
 CHECKS = [check_same_as_original_within_its_limits, check_monitors_own_mode_past_256,
