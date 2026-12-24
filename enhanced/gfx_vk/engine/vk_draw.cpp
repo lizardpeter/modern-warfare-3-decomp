@@ -541,6 +541,7 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 		GfxVkSm3Options options = {};
 		options.preserveInfNan = gfxVk.preserveInfNan;
 		options.flushDenormals = gfxVk.flushDenormals;
+		options.wideOutput = true;
 		GfxVkSm3Shader converted;
 		const char *why = nullptr;
 		ShaderEntry *made = nullptr;

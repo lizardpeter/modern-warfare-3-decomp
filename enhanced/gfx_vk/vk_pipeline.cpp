@@ -268,7 +268,11 @@ static VkResult BuildPipeline(GfxVkPipeline *entry)
 
 	VkPipelineColorBlendAttachmentState targets[GFXVK_MAX_COLOR_TARGETS];
 	for (u32 i = 0; i < key->colorCount; i++)
-		targets[i] = blend->targets[gfxVk.enabled.independentBlend ? i : 0];
+		targets[i] = blend->targets[gfxVk.enabled.independentBlend && !key->wideDraw ? i : 0];
+	if (key->wideDraw == GFXVK_WIDE_FIRST)
+		targets[1].colorWriteMask = 0;
+	else if (key->wideDraw == GFXVK_WIDE_SECOND)
+		targets[0].colorWriteMask = 0;
 	VkPipelineColorBlendStateCreateInfo colorBlend = {VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
 	colorBlend.attachmentCount = key->colorCount;
 	colorBlend.pAttachments = targets;
@@ -318,11 +322,18 @@ static VkResult BuildPipeline(GfxVkPipeline *entry)
 }
 
 void GfxVkPipeline_SetTargets(GfxVkPipelineKey *key, u32 colorCount, GfxVkImage *const *color, const GfxVkImage *depth,
-	bool srgbWrite)
+	bool srgbWrite, u32 wideDraw)
 {
 	key->colorCount = colorCount;
 	for (u32 i = 0; i < colorCount; i++)
 		key->colorFormats[i] = srgbWrite && color[i]->srgbTargetView ? color[i]->srgbTargetFormat : color[i]->format;
+	key->wideDraw = wideDraw;
+	key->pixelVariant.wide = !wideDraw ? 0 : srgbWrite ? 2 : 1;
+	if (wideDraw)
+	{
+		key->colorCount = 2;
+		key->colorFormats[1] = GFXVK_WIDE_FORMAT;
+	}
 	key->depthFormat = depth ? depth->format : VK_FORMAT_UNDEFINED;
 	key->samples = colorCount ? color[0]->samples : depth ? depth->samples : VK_SAMPLE_COUNT_1_BIT;
 }
@@ -339,10 +350,14 @@ void GfxVkPipeline_FinishKey(GfxVkPipelineKey *key, const GfxVkPipelineParts *pa
 	key->patchControlPoints = parts->shaders[GFXVK_HS] ? parts->shaders[GFXVK_HS]->patchControlPoints : 0;
 	// only what this pixel shader can tell apart: states it ignores must not build another pipeline
 	const GfxVkShader *ps = parts->shaders[GFXVK_PS];
+	const u32 wide = key->pixelVariant.wide;
 	memset(&key->pixelVariant, 0, sizeof(key->pixelVariant));
+	if (key->wideDraw && !(ps && ps->pixelVariants))
+		key->wideDraw = GFXVK_WIDE_FIRST;  // a pixel shader that isn't Direct3D's has nothing to say to the second image
 	if (ps && ps->pixelVariants)
 	{
 		key->pixelVariant = *variant;
+		key->pixelVariant.wide = wide && variant->srgbWrite ? 2 : wide;
 		key->pixelVariant.depthTextures &= ps->depthSamplers;
 	}
 	if (!ps || !ps->pixelVariants || variant->alphaFunc == VK_COMPARE_OP_ALWAYS)
@@ -554,9 +569,10 @@ const GfxVkPipeline *GfxVkPipeline_Get(const GfxVkPipelineKey *key, const GfxVkP
 		return nullptr;
 	if (__atomic_load_n(&entry->state, __ATOMIC_ACQUIRE) != GFXVK_PIPELINE_READY && !Finish(entry, added))
 		return nullptr;
-	if (!entry->drawn)
+	const u32 mode = gfxVk.wideTargets ? GFXVK_DRAWN_HDR : GFXVK_DRAWN_SDR;
+	if (!(entry->drawn & mode))
 	{
-		__atomic_store_n(&entry->drawn, 1, __ATOMIC_RELEASE);
+		__atomic_or_fetch(&entry->drawn, mode, __ATOMIC_RELEASE);
 		__atomic_add_fetch(&gfxVkPipelineStats.drawn, 1, __ATOMIC_RELEASE);
 	}
 	return entry;

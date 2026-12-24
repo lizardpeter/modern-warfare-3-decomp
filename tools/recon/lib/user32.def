@@ -9,3 +9,7 @@ GetMessageTime
 GetKeyState
 EnumDisplaySettingsA
 ChangeDisplaySettingsExA
+IsIconic
+ShowWindowAsync
+MsgWaitForMultipleObjects
+SetForegroundWindow

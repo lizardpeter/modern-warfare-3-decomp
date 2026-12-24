@@ -68,6 +68,8 @@ struct GfxVkPixelVariant
 	u32 depthTextures;         // bit n: the texture at s<n> has a depth format, so reading it compares (its sampler
 	                           // must have compareEnable, VK_COMPARE_OP_LESS_OR_EQUAL). The device sets this itself,
 	                           // from the textures bound.
+	u32 wide;                  // the target has a second image (gfx_wide.h), which gets the colour uncut: 1 as it is, 2 with
+	                           // the sRGB curve. The device sets this itself too.
 };
 
 struct GfxVkShader
@@ -129,6 +131,10 @@ const GfxVkDepthStencilState *GfxVkDepthStencilState_Create(const GfxVkDepthSten
 const GfxVkRasterizerState *GfxVkRasterizerState_Create(const GfxVkRasterizerState *description);
 const GfxVkVertexLayout *GfxVkVertexLayout_Create(const GfxVkVertexLayout *description);
 
+// Which of a target's two images a draw writes (gfx_wide.h).
+static const VkFormat GFXVK_WIDE_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;  // of the second one
+enum GfxVkWideDraw : u32 { GFXVK_WIDE_NONE, GFXVK_WIDE_BOTH, GFXVK_WIDE_FIRST, GFXVK_WIDE_SECOND };
+
 // What a pipeline is made for. The depth and stencil state, the culling and the depth bias aren't part of it: Vulkan 1.3
 // sets them between draws, and without them the game's materials need a third as many pipelines.
 struct GfxVkPipelineKey
@@ -142,6 +148,7 @@ struct GfxVkPipelineKey
 	u32 colorFormats[GFXVK_MAX_COLOR_TARGETS];
 	u32 depthFormat;
 	u32 samples;
+	u32 wideDraw;                  // GfxVkWideDraw; not NONE: colorFormats[1] is the target's second image's
 	GfxVkPixelVariant pixelVariant;
 };
 
@@ -161,6 +168,8 @@ enum GfxVkPipelineState : u32
 	GFXVK_PIPELINE_FAILED,
 };
 
+enum : u32 { GFXVK_DRAWN_SDR = 1, GFXVK_DRAWN_HDR = 2 };
+
 struct GfxVkPipeline
 {
 	GfxVkPipelineKey key;
@@ -168,7 +177,7 @@ struct GfxVkPipeline
 	VkPipelineLayout layout;
 	GfxVkPipelineParts parts;
 	u32 state;                     // GfxVkPipelineState
-	u32 drawn;                     // a draw has used it
+	u32 drawn;                     // GFXVK_DRAWN_..., where a draw has used it
 	// the rest is vk_pipeline.cpp's own
 	u32 urgency, maker;
 	GfxVkPipeline *next, *previous;
@@ -261,6 +270,10 @@ private:
 	bool FlushDraw();
 	void FlushStates();
 	void EndSegment();
+	GfxVkImage *Wide() const;
+	bool StartWide();
+	bool SecondWide(bool counted);
+	bool WideReads(bool *linear) const;
 
 	VkCommandBuffer cmd;
 	bool rendering;
@@ -279,6 +292,7 @@ private:
 	u32 depthTextures;             // the pixel shader's s0-s15 that have a depth format bound
 	bool wholePixelCenters;
 	bool srgbWrite;
+	u32 wideDraw;                  // GfxVkWideDraw of the next draw
 	VkPrimitiveTopology topology;
 	const GfxVkPipeline *pipeline;
 	VkPipeline boundPipeline;
@@ -308,9 +322,10 @@ private:
 // threads of their own (engine/vk_pipelines.h knows which); a draw only looks its pipeline up, without a lock.
 
 // A key with what doesn't tell two pipelines apart taken out of it (states this pixel shader ignores, features the GPU
-// lacks), so that every way to the same pipeline finds the same one. The ids are filled in from `parts`.
+// lacks), so that every way to the same pipeline finds the same one. The ids are filled in from `parts`. SetTargets comes
+// first; wideDraw is a GfxVkWideDraw, not NONE only with one colour target that has or will have a second image.
 void GfxVkPipeline_SetTargets(GfxVkPipelineKey *key, u32 colorCount, GfxVkImage *const *color, const GfxVkImage *depth,
-	bool srgbWrite);
+	bool srgbWrite, u32 wideDraw);
 void GfxVkPipeline_FinishKey(GfxVkPipelineKey *key, const GfxVkPipelineParts *parts, const GfxVkPixelVariant *variant);
 
 // For a draw: the pipeline, ready. One that nobody asked for before is made here and now; one still queued is taken from

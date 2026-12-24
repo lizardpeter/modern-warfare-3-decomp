@@ -201,6 +201,12 @@ void sub_14020AFB0();                          // waits for the render workers
 int R_PopRemoteScreenUpdate();                 // ends the remote screen updates and returns how many there were
 void R_PushRemoteScreenUpdate(int nesting);    // starts that many again
 void sub_1401F5560();                          // R_SyncRenderThread
+void sub_140288EE0();                          // has the render thread stop, and waits until it has
+extern HANDLE data_144B91400;                  // its events (names.tsv)
+extern HANDLE data_144B91408;
+extern HANDLE data_144B91418;
+extern HANDLE data_144B913F0;
+void sub_1403014A0();                          // lets go of the screen before an error's message box
 void sub_1401FBB30();
 void sub_1401FBB40();
 void sub_1401B00F0();

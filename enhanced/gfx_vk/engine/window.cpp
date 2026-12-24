@@ -1,13 +1,22 @@
 // The game's full screen without Direct3D (window.h).
 //
-// Direct3D 9 changed the monitor's mode for a full screen device, minimised the window when the player switched to another
-// one, and changed the mode again on the way back. Vulkan leaves all of that to the program. The mode is only changed when
-// it differs from the desktop's, so at the desktop's own resolution and rate there is no switch at all. The window has no
-// border and covers the monitor (R_InitHardware makes it so for this mode).
+// Direct3D 9 took the monitor for a full screen device, changed its mode, minimised the window when the player switched to
+// another one, and did it all again on the way back. Vulkan leaves this to the program. The mode is only changed when it
+// differs from the desktop's, so at the desktop's own resolution and rate there is no switch at all. The window has no
+// border and covers the monitor. Where the driver has VK_EXT_full_screen_exclusive the monitor is the game's alone
+// (vk_present.h); elsewhere the window merely covers it, and Windows shows it as it shows any window of that size.
+//
+// Everything here that a window's thread has to answer for is done on that thread, the game's main one, while the render
+// thread is idle (Vk_R_CheckLostDevice, where the original reset a lost device): neither can then wait for the other.
 
 #include "window.h"
 
 #include <string.h>
+
+#include "engine.h"
+#include "qcommon/dvar.h"
+#include "vk_platform.h"
+#include "vk_present.h"
 
 // Windows' own (wingdi.h, winuser.h), which the reconstruction doesn't have.
 struct MonitorInfoEx
@@ -30,28 +39,52 @@ struct DevMode
 	char unknown7C[156 - 0x7C];
 };
 static_assert(sizeof(DevMode) == 156 && __builtin_offsetof(DevMode, dmFields) == 40, "DEVMODEA");
-extern "C" __declspec(dllimport) HMONITOR __stdcall MonitorFromWindow(HWND hwnd, DWORD flags);
-extern "C" __declspec(dllimport) BOOL __stdcall EnumDisplaySettingsA(const char *device, DWORD mode, DevMode *out);
-extern "C" __declspec(dllimport) long __stdcall ChangeDisplaySettingsExA(const char *device, DevMode *mode, HWND hwnd,
+WINUSERAPI HMONITOR WINAPI MonitorFromWindow(HWND hwnd, DWORD flags);
+WINUSERAPI BOOL WINAPI EnumDisplaySettingsA(const char *device, DWORD mode, DevMode *out);
+WINUSERAPI long WINAPI ChangeDisplaySettingsExA(const char *device, DevMode *mode, HWND hwnd,
 	DWORD flags, void *param);
-extern "C" __declspec(dllimport) BOOL __stdcall SetWindowPos(HWND hwnd, HWND after, int x, int y, int width, int height,
+WINUSERAPI BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int width, int height,
 	UINT flags);
+WINUSERAPI BOOL WINAPI SetForegroundWindow(HWND hwnd);
+WINUSERAPI BOOL WINAPI IsIconic(HWND hwnd);
+WINUSERAPI BOOL WINAPI ShowWindowAsync(HWND hwnd, int command);
+WINUSERAPI DWORD WINAPI MsgWaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all,
+	DWORD milliseconds, DWORD wakeMask);
 
-enum Front { NEVER, YES, NO };  // whether the window is the one in front; NEVER: it hasn't been yet
+int Dvar_GetInt(const char *dvarName);
+void Dvar_SetInt(const dvar_t *dvar, int value);
+bool Sys_IsMainThread();
+int Com_sprintf(char *dest, int size, const char *format, ...);
+
+enum
+{
+	TAKE_TRIES = 20,        // the monitor may not be there for the taking right after the switch to the game:
+	TAKE_EVERY = 100,       // so often, milliseconds apart, before the window merely covers it
+	SENT_MESSAGES = 0x40,   // QS_SENDMESSAGE
+};
 
 static struct
 {
-	HWND hwnd;  // null: not full screen
+	HWND hwnd;               // null: not full screen
 	unsigned int width, height, hz;
-	Front front;
-	bool changed;  // the monitor shows our mode, not the desktop's
+	bool entered;            // the monitor is the game's, one way or the other
+	HMONITOR monitor;        // entered on
+	bool changed;            // `device` shows our mode, not the desktop's
 	char device[32];
+	int tries;               // still to be made to take the monitor for the game alone
+	DWORD tried;             // when the last was
+	bool toldExclusive, toldCovering;
 } s_fullscreen;
 
-static bool Monitor(HWND hwnd, MonitorInfoEx *info)
+static bool Monitor(HMONITOR monitor, MonitorInfoEx *info)
 {
 	info->info.cbSize = sizeof(*info);
-	return GetMonitorInfoA(MonitorFromWindow(hwnd, 2), &info->info) != 0;  // MONITOR_DEFAULTTONEAREST
+	return GetMonitorInfoA(monitor, &info->info) != 0;
+}
+
+static HMONITOR MonitorOf(HWND hwnd)
+{
+	return MonitorFromWindow(hwnd, 2);  // MONITOR_DEFAULTTONEAREST
 }
 
 static bool CurrentMode(const char *device, DevMode *mode)
@@ -65,18 +98,43 @@ bool VkWindow_DesktopSize(HWND hwnd, unsigned int *width, unsigned int *height)
 {
 	MonitorInfoEx info;
 	DevMode mode;
-	if (!Monitor(hwnd, &info) || !CurrentMode(info.device, &mode))
+	if (!Monitor(MonitorOf(hwnd), &info) || !CurrentMode(info.device, &mode))
 		return false;
 	*width = mode.dmPelsWidth;
 	*height = mode.dmPelsHeight;
 	return true;
 }
 
+void VkWindow_Place(int *x, int *y)
+{
+	const POINT point = {Dvar_GetInt("vid_xpos"), Dvar_GetInt("vid_ypos")};
+	MonitorInfoEx info;
+	if (!Monitor(MonitorFromPoint(point, MONITOR_DEFAULTTOPRIMARY), &info))
+		return;
+	*x = info.info.rcMonitor.left;
+	*y = info.info.rcMonitor.top;
+}
+
+static bool s_wasInFront;
+
+void VkWindow_Ends(HWND hwnd)
+{
+	s_wasInFront = GetForegroundWindow() == hwnd;
+}
+
+void VkWindow_Made(HWND hwnd)
+{
+	if (s_wasInFront)
+		SetForegroundWindow(hwnd);
+	s_wasInFront = false;
+}
+
+// The monitor in the game's mode and the window over all of it, whether or not it took the mode: presenting stretches.
 static void EnterMode()
 {
 	MonitorInfoEx info;
 	DevMode mode;
-	if (!Monitor(s_fullscreen.hwnd, &info))
+	if (!Monitor(s_fullscreen.monitor, &info))
 		return;
 	const bool size = !CurrentMode(info.device, &mode) || mode.dmPelsWidth != s_fullscreen.width
 		|| mode.dmPelsHeight != s_fullscreen.height;
@@ -94,13 +152,20 @@ static void EnterMode()
 			s_fullscreen.changed = true;
 			memcpy(s_fullscreen.device, info.device, sizeof(s_fullscreen.device));
 		}
-		Monitor(s_fullscreen.hwnd, &info);  // where it lies now
+		else
+		{
+			char text[128];
+			Com_sprintf(text, sizeof(text), "full screen: the monitor didn't take %ux%u at %u Hz", s_fullscreen.width,
+				s_fullscreen.height, s_fullscreen.hz);
+			GfxVkPlatform_Log(text);
+		}
+		Monitor(s_fullscreen.monitor, &info);  // where it lies now
 	}
-	// Over the whole monitor, whether or not it took the mode: presenting stretches. Not waiting for the window's thread,
-	// which may be waiting for this one: SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE. HWND_TOPMOST.
+	// In front of the others but not topmost, as the window is made: a foreground window that covers its monitor covers the
+	// taskbar too, and a message box must be able to cover the game.
 	const RECT *area = &info.info.rcMonitor;
-	SetWindowPos(s_fullscreen.hwnd, (HWND)-1, area->left, area->top, area->right - area->left, area->bottom - area->top,
-		0x4000 | 0x10);
+	SetWindowPos(s_fullscreen.hwnd, (HWND)-2, area->left, area->top, area->right - area->left, area->bottom - area->top,
+		0x10);  // HWND_NOTOPMOST, SWP_NOACTIVATE
 }
 
 static void LeaveMode()
@@ -110,34 +175,169 @@ static void LeaveMode()
 	s_fullscreen.changed = false;
 }
 
+static void Say(bool exclusive)
+{
+	bool *told = exclusive ? &s_fullscreen.toldExclusive : &s_fullscreen.toldCovering;
+	if (*told)
+		return;
+	*told = true;
+	GfxVkPlatform_Log(exclusive ? "full screen: exclusive, the monitor is the game's alone"
+		: GfxVkPresent_HasExclusive() ? "full screen: the driver refuses exclusive full screen; a window over the monitor"
+		: "full screen: the driver has no exclusive full screen; a window over the monitor");
+}
+
+// One try to have the monitor for the game alone. When none is left the window covers it.
+static void Take()
+{
+	s_fullscreen.tried = GetTickCount();
+	if (GfxVkPresent_TakeMonitor())
+	{
+		s_fullscreen.tries = 0;
+		Say(true);
+		return;
+	}
+	if (GfxVkPresent_MadeExclusive() && --s_fullscreen.tries > 0)
+		return;  // shown as any window meanwhile
+	s_fullscreen.tries = 0;
+	Say(false);
+	if (GfxVkPresent_MadeExclusive())
+	{
+		GfxVkPresent_SetExclusive(nullptr);
+		VkRenderer_RemakeSwapChain();
+	}
+}
+
+static void Enter()
+{
+	s_fullscreen.monitor = MonitorOf(s_fullscreen.hwnd);
+	EnterMode();
+	s_fullscreen.entered = true;
+	s_fullscreen.tries = TAKE_TRIES;
+	GfxVkPresent_SetExclusive(s_fullscreen.monitor);
+	VkRenderer_RemakeSwapChain();
+	Take();
+}
+
+static void Leave()
+{
+	GfxVkPresent_GiveMonitor();
+	GfxVkPresent_SetExclusive(nullptr);
+	LeaveMode();
+	s_fullscreen.entered = false;
+}
+
 void VkWindow_SetFullscreen(HWND hwnd, unsigned int width, unsigned int height, unsigned int hz)
 {
-	LeaveMode();
-	memset(&s_fullscreen, 0, sizeof(s_fullscreen));
-	if (!width)
-		return;
-	s_fullscreen.hwnd = hwnd;
+	if (s_fullscreen.hwnd)
+		Leave();
+	s_fullscreen.hwnd = width ? hwnd : nullptr;
 	s_fullscreen.width = width;
 	s_fullscreen.height = height;
 	s_fullscreen.hz = hz;
-	EnterMode();
 }
 
-void VkWindow_Frame()
+static bool InFront()
+{
+	return GetForegroundWindow() == s_fullscreen.hwnd && !IsIconic(s_fullscreen.hwnd);
+}
+
+// The swap chain is this thread's to make again: the driver took the monitor away, or it or the surface changed.
+static bool Lost()
+{
+	return GfxVkPresent_MadeExclusive() && (__atomic_load_n(&gfxVk.swap.stale, __ATOMIC_ACQUIRE)
+		|| (!s_fullscreen.tries && !GfxVkPresent_HoldsMonitor()));
+}
+
+// Something is to be tried, and not only just was.
+static bool Due()
+{
+	return (s_fullscreen.tries || Lost()) && GetTickCount() - s_fullscreen.tried >= TAKE_EVERY;
+}
+
+bool VkWindow_NeedsUpdate()
+{
+	if (!s_fullscreen.hwnd)
+		return false;
+	const bool front = InFront();
+	return front != s_fullscreen.entered
+		|| (front && (MonitorOf(s_fullscreen.hwnd) != s_fullscreen.monitor || Due()));
+}
+
+void VkWindow_Update()
 {
 	if (!s_fullscreen.hwnd)
 		return;
-	const Front front = GetForegroundWindow() == s_fullscreen.hwnd ? YES : s_fullscreen.front == NEVER ? NEVER : NO;
-	if (front == s_fullscreen.front)
+	const bool front = InFront();
+	if (front && s_fullscreen.entered && MonitorOf(s_fullscreen.hwnd) == s_fullscreen.monitor)
+	{
+		if (Due() && Lost())
+			Enter();
+		else if (Due())
+			Take();
+	}
+	else if (front)
+	{
+		if (s_fullscreen.entered)
+			Leave();  // moved to another monitor (Windows+Shift+arrow): the first gets its mode back
+		Enter();
+	}
+	else if (s_fullscreen.entered)
+	{
+		Leave();
+		if (!IsIconic(s_fullscreen.hwnd))
+			ShowWindow(s_fullscreen.hwnd, 7);  // SW_SHOWMINNOACTIVE: the window the player went to stays in front
+		gfxVk.swap.stale = true;  // nothing is shown until the way back
+	}
+}
+
+// Windows puts a minimised window at -32000, and the game keeps where its window is moved to for the next start
+// (bugs.tsv B0054): what it was before stays.
+void VkWindow_KeepPlace(HWND hwnd)
+{
+	static const dvar_t *x, *y;
+	static int keptX, keptY;
+	static bool kept;
+	if (!x || !y)
+	{
+		x = Dvar_FindMalleableVar("vid_xpos");
+		y = Dvar_FindMalleableVar("vid_ypos");
+		if (!x || !y)
+			return;
+	}
+	if (!IsIconic(hwnd))
+	{
+		keptX = x->current.integer;
+		keptY = y->current.integer;
+		kept = true;
+	}
+	else if (kept && (x->current.integer != keptX || y->current.integer != keptY))
+	{
+		Dvar_SetInt(x, keptX);
+		Dvar_SetInt(y, keptY);
+	}
+}
+
+void VkWindow_GiveBack()
+{
+	LeaveMode();
+	if (s_fullscreen.hwnd)
+		ShowWindowAsync(s_fullscreen.hwnd, 0);  // SW_HIDE; a driver that holds the monitor for the window gives it up
+}
+
+void VkWindow_AnswerMessages()
+{
+	MSG message;
+	if (Sys_IsMainThread())
+		PeekMessageA(&message, nullptr, 0, 0, SENT_MESSAGES << 16);  // PM_NOREMOVE | PM_QS_SENDMESSAGE: only calls the windows
+}
+
+void VkWindow_Wait(HANDLE event)
+{
+	if (!Sys_IsMainThread())
+	{
+		WaitForSingleObject(event, INFINITE);
 		return;
-	if (front == NO)
-	{
-		LeaveMode();
-		PostMessageA(s_fullscreen.hwnd, 0x0112, 0xF020, 0);  // WM_SYSCOMMAND, SC_MINIMIZE
 	}
-	else if (s_fullscreen.front == NO)
-	{
-		EnterMode();
-	}
-	s_fullscreen.front = front;
+	while (MsgWaitForMultipleObjects(1, &event, FALSE, INFINITE, SENT_MESSAGES) == 1)
+		VkWindow_AnswerMessages();
 }

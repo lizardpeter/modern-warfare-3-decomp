@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "vk_pipelines.h"
+#include "gfx_wide.h"
+#include "vk_hdr.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_state_vertex.h"
 #include "gfx_d3d/rb_tess.h"
@@ -27,6 +29,8 @@ static const dvar_t *r_vkPipelineThreads;
 static const dvar_t *r_vkPipelineWait;
 static bool s_started;
 static u32 s_samples;               // the back buffer's
+static u32 s_mode;                  // GFXVK_DRAWN_...: what pipelines are prepared for
+static GfxVkMutex s_materialsLock;  // one thread at a time goes through the materials
 
 void VkPipelines_RegisterDvars()
 {
@@ -89,7 +93,7 @@ bool VkPipelineRecord_From(const GfxVkPipeline *pipeline, VkPipelineRecord *reco
 		record->programs[i][1] = shader->identity[1];
 	}
 	const VkPipelineColorBlendAttachmentState *targets = parts->blend->targets;
-	for (u32 i = 1; i < key->colorCount; i++)
+	for (u32 i = 1; !key->wideDraw && i < key->colorCount; i++)
 		if (memcmp(&targets[i], &targets[0], sizeof(targets[0])))
 			return false;
 	if (!parts->shaders[GFXVK_VS] || parts->blend->alphaToCoverage || key->colorCount > 4)
@@ -102,6 +106,7 @@ bool VkPipelineRecord_From(const GfxVkPipeline *pipeline, VkPipelineRecord *reco
 	record->samples = key->samples;
 	record->colorCount = key->colorCount;
 	memcpy(record->colorFormats, key->colorFormats, sizeof(record->colorFormats));
+	record->wideDraw = key->wideDraw;
 	record->variant = key->pixelVariant;
 	const GfxVkVertexLayout *layout = parts->layout;
 	if (!layout)
@@ -144,7 +149,9 @@ static bool IsPossible(const VkPipelineRecord *record)
 		|| record->topologyClass == VK_PRIMITIVE_TOPOLOGY_LINE_STRIP || record->colorCount > 4
 		|| record->streamCount > GFXVK_VERTEX_STREAMS || record->attributeCount > GFXVK_VERTEX_ATTRIBUTES
 		|| record->variant.alphaFunc > VK_COMPARE_OP_ALWAYS || record->variant.alphaRef > 255 || record->variant.alphaMax > 255
-		|| record->variant.srgbWrite > 1 || (!record->colorCount && !record->depthFormat)
+		|| record->variant.srgbWrite > 1 || record->variant.wide > 2 || record->wideDraw > GFXVK_WIDE_SECOND
+		|| (record->wideDraw ? record->colorCount != 2 || record->colorFormats[1] != GFXVK_WIDE_FORMAT : record->variant.wide)
+		|| (!record->colorCount && !record->depthFormat)
 		|| !record->samples || record->samples & (record->samples - 1) || !(record->samples & samples))
 		return false;
 	const VkFormatFeatureFlags drawn = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
@@ -206,6 +213,8 @@ bool VkPipelineRecord_Resolve(const VkPipelineRecord *record, GfxVkPipelineKey *
 		key->colorFormats[i] = record->colorFormats[i];
 	key->depthFormat = record->depthFormat;
 	key->samples = record->samples;
+	key->wideDraw = record->wideDraw;
+	key->pixelVariant.wide = record->variant.wide;
 	GfxVkPipeline_FinishKey(key, parts, &record->variant);
 	return true;
 }
@@ -223,6 +232,8 @@ struct ListEntry
 {
 	VkPipelineRecord record;
 	u32 lastRun;                   // when it was last drawn with
+	u32 modes;                     // GFXVK_DRAWN_...: whether without HDR, with it or both
+	u32 zero;
 	u32 check;                     // of what is above: a damaged or cut-off file loses only the entries it lost
 };
 
@@ -232,7 +243,7 @@ struct Listed
 	int next[2];                   // of those with the same vertex program, and pixel program; -1: none
 };
 
-enum { LIST_VERSION = 1, CHAINS = 1024 };
+enum { LIST_VERSION = 2, CHAINS = 1024 };
 static const char s_listMagic[8] = {'I', 'W', '5', 'V', 'K', 'P', 'L', 0};
 static const char s_listName[] = "pipelines.bin";
 
@@ -309,6 +320,7 @@ static void NoteDrawn(const GfxVkPipeline *pipeline, void *)
 	if (!__atomic_load_n(&pipeline->drawn, __ATOMIC_ACQUIRE) || !VkPipelineRecord_From(pipeline, &record))
 		return;
 	Listed *listed = FindListed(&record);
+	const u32 modes = pipeline->drawn | (listed ? listed->entry.modes : 0);
 	if (!listed && s_listCount < MAX_RECORDS)
 	{
 		listed = &s_list[s_listCount];
@@ -330,6 +342,8 @@ static void NoteDrawn(const GfxVkPipeline *pipeline, void *)
 			LinkChains(i);
 	}
 	listed->entry.lastRun = s_run;
+	listed->entry.modes = modes;
+	listed->entry.zero = 0;
 }
 
 static void SaveList()
@@ -363,6 +377,19 @@ static void SaveList()
 	GfxVkPlatform_Free(data);
 }
 
+// With the lock held.
+static void QueueListed(const ListEntry *entry)
+{
+	const VkPipelineRecord *record = &entry->record;
+	GfxVkPipelineKey key;
+	GfxVkPipelineParts parts;
+	if (!(entry->modes & __atomic_load_n(&s_mode, __ATOMIC_ACQUIRE))
+		|| (record->samples != 1 && record->samples != s_samples))  // drawn with other settings
+		return;
+	if (VkPipelineRecord_Resolve(record, &key, &parts))
+		GfxVkPipeline_Queue(&key, &parts, URGENCY_DRAWN);
+}
+
 void VkPipelines_ShaderMade(const GfxVkShader *shader)
 {
 	if (!s_started || !s_list || shader->stage > GFXVK_PS)
@@ -371,14 +398,9 @@ void VkPipelines_ShaderMade(const GfxVkShader *shader)
 	GfxVkPlatform_Lock(&s_listLock);
 	for (int i = s_chains[stage][shader->identity[0] % CHAINS]; i >= 0; i = s_list[i].next[stage])
 	{
-		const VkPipelineRecord *record = &s_list[i].entry.record;
-		GfxVkPipelineKey key;
-		GfxVkPipelineParts parts;
-		if (record->programs[stage][0] != shader->identity[0] || record->programs[stage][1] != shader->identity[1]
-			|| (record->samples != 1 && record->samples != s_samples))  // drawn with another anti-aliasing setting
-			continue;
-		if (VkPipelineRecord_Resolve(record, &key, &parts))
-			GfxVkPipeline_Queue(&key, &parts, URGENCY_DRAWN);
+		const u64 *program = s_list[i].entry.record.programs[stage];
+		if (program[0] == shader->identity[0] && program[1] == shader->identity[1])
+			QueueListed(&s_list[i].entry);
 	}
 	GfxVkPlatform_Unlock(&s_listLock);
 }
@@ -519,7 +541,7 @@ static void Idle()
 		Save();
 }
 
-void VkPipelines_Start(u32 samples)
+void VkPipelines_Start(u32 samples, bool hdr)
 {
 	if (s_started)
 		return;
@@ -537,6 +559,7 @@ void VkPipelines_Start(u32 samples)
 	s_savedDrawn = s_savedMade = 0;
 	s_savedAt = start;
 	s_samples = samples;
+	s_mode = hdr ? GFXVK_DRAWN_HDR : GFXVK_DRAWN_SDR;
 	s_started = true;
 	GfxVkPipelines_Start(threads, cache, size, Idle);
 	GfxVkPlatform_Free(file);
@@ -592,6 +615,9 @@ enum
 	// code images (MaterialShaderArgument::u of a MTL_ARG_CODE_PIXEL_SAMPLER): the shadow maps, the only depth textures
 	CODE_IMAGE_SHADOWMAP_SUN = 6,
 	CODE_IMAGE_SHADOWMAP_SPOT = 7,
+	// and those that are render targets with a second image in HDR: feedback, after the sun, the scene resolved, both post
+	// effects', the picture in picture's scene
+	CODE_IMAGES_OF_THE_SCENE = 0x1F << 8 | 1 << 27,
 };
 
 extern "C" void Vk_R_ChangeState_0(GfxCmdBufState *state, unsigned int stateBits0);
@@ -670,13 +696,13 @@ static bool WasAsked(const MaterialPass *pass, u32 stateBits0, u32 targets, u32 
 }
 
 // The same steps a draw takes from the engine's state to a key (vk_draw.cpp, vk_frame.cpp), from the material's.
-static bool QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, const GfxRenderTarget *target,
+static u32 QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, const GfxRenderTarget *target,
 	const GfxVkVertexLayout *layout, u32 urgency)
 {
 	const VkTexture *color = VkTextureOf(target->color), *depth = VkTextureOf(target->depthStencil);
 	const bool drawsColor = color && color->image.image;
 	if (!drawsColor && !depth)
-		return false;
+		return 0;
 	const MaterialPixelShader *pixelShader = pass->pixelShader;
 	GfxCmdBufState state;
 	memset(&state, 0, sizeof(state));
@@ -689,12 +715,14 @@ static bool QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, c
 	GfxVkRasterizerState rasterizer;
 	GfxVkPixelVariant variant;
 	GfxVkD3d9_Describe(&asked, &blend, &depthStencil, &rasterizer, &variant);
+	bool readsScene = false;
 	for (u32 i = 0; i < (u32)pass->perPrimArgCount + pass->perObjArgCount + pass->stableArgCount; i++)
 	{
 		const MaterialShaderArgument *arg = &pass->args[i];
 		if (arg->type == MTL_ARG_CODE_PIXEL_SAMPLER && arg->dest < 16
 			&& (arg->u.nameHash == CODE_IMAGE_SHADOWMAP_SUN || arg->u.nameHash == CODE_IMAGE_SHADOWMAP_SPOT))
 			variant.depthTextures |= 1u << arg->dest;
+		readsScene |= arg->type == MTL_ARG_CODE_PIXEL_SAMPLER && arg->u.nameHash < 32 && CODE_IMAGES_OF_THE_SCENE >> arg->u.nameHash & 1;
 	}
 	GfxVkPipelineParts parts = {};
 	parts.shaders[GFXVK_VS] = VkShaderOf(pass->vertexShader->vs)->shader;
@@ -702,16 +730,26 @@ static bool QueuePass(const MaterialPass *pass, const GfxStateBits *stateBits, c
 	parts.layout = layout;
 	parts.blend = GfxVkD3d9_Blend(&blend);
 	if (!parts.blend)
-		return false;
+		return 0;
 	GfxVkPipelineKey key;
 	memset(&key, 0, sizeof(key));
 	key.polygonMode = rasterizer.polygonMode;
 	key.depthClip = rasterizer.depthClip;
 	key.topologyClass = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 	GfxVkImage *image = drawsColor ? (GfxVkImage *)&color->image : nullptr;
-	GfxVkPipeline_SetTargets(&key, drawsColor, &image, depth ? &depth->image : nullptr, throughTarget);
-	GfxVkPipeline_FinishKey(&key, &parts, &variant);
-	return GfxVkPipeline_Queue(&key, &parts, urgency);
+	// what GfxDevice::StartWide makes of it
+	const bool wide = drawsColor && s_mode == GFXVK_DRAWN_HDR && VkHdr_GetsSecond(color);
+	const bool twice = wide && readsScene && GfxVkWide_DrawsTwice(&depthStencil);
+	const u32 draws[2] = {!wide ? (u32)GFXVK_WIDE_NONE : twice ? (u32)GFXVK_WIDE_FIRST : (u32)GFXVK_WIDE_BOTH, GFXVK_WIDE_SECOND};
+	u32 queued = 0;
+	for (u32 i = 0; i < (twice ? 2u : 1u); i++)
+	{
+		GfxVkPipelineKey one = key;
+		GfxVkPipeline_SetTargets(&one, drawsColor, &image, depth ? &depth->image : nullptr, throughTarget, draws[i]);
+		GfxVkPipeline_FinishKey(&one, &parts, &variant);
+		queued += GfxVkPipeline_Queue(&one, &parts, urgency);
+	}
+	return queued;
 }
 
 u32 VkPipelines_QueueMaterial(const Material *material)
@@ -767,14 +805,11 @@ static u32 s_waits;
 static bool s_holding;
 static double s_heldSince;
 
-void VkPipelines_ZoneLoaded()
+static void QueueAllMaterials()
 {
-	if (!s_started)
-		return;
 	const double start = GfxVkPlatform_Milliseconds();
 	const u32 before = GfxVkPipelines_Count();
 	u32 ways = 0;
-	GfxVkPipelines_SetPace(GFXVK_PACE_LOADING);
 	if (!s_asked)
 		s_asked = (Asked *)GfxVkPlatform_Alloc(sizeof(Asked) * ASKED_TABLE);
 	s_round++;                         // an earlier zone's techniques may have lain where this one's do
@@ -786,6 +821,31 @@ void VkPipelines_ZoneLoaded()
 	line << "Vulkan pipelines: " << added << " new ones for the materials loaded (" << ways << " ways to draw them), "
 		<< GfxVkPipelines_Pending(GFXVK_URGENCIES) << " to make (found in " << GfxVkPlatform_Milliseconds() - start << " ms)";
 	Log(&line);
+}
+
+void VkPipelines_ZoneLoaded()
+{
+	if (!s_started)
+		return;
+	GfxVkPipelines_SetPace(GFXVK_PACE_LOADING);
+	GfxVkPlatform_Lock(&s_materialsLock);
+	QueueAllMaterials();
+	GfxVkPlatform_Unlock(&s_materialsLock);
+}
+
+void VkPipelines_SetHdr(bool hdr)
+{
+	const u32 mode = hdr ? GFXVK_DRAWN_HDR : GFXVK_DRAWN_SDR;
+	if (!s_started || s_mode == mode)
+		return;
+	GfxVkPlatform_Lock(&s_materialsLock);
+	__atomic_store_n(&s_mode, mode, __ATOMIC_RELEASE);
+	GfxVkPlatform_Lock(&s_listLock);
+	for (u32 i = 0; i < s_listCount; i++)
+		QueueListed(&s_list[i].entry);
+	GfxVkPlatform_Unlock(&s_listLock);
+	QueueAllMaterials();
+	GfxVkPlatform_Unlock(&s_materialsLock);
 }
 
 // ---- the end of the loading screen ----------------------------------------------------------------------------------

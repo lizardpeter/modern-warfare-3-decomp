@@ -3,7 +3,8 @@
 #include <string.h>
 
 #include "engine.h"
-#include "gfx_copy.h"
+#include "gfx_wide.h"
+#include "vk_hdr.h"
 
 static VkRect2D RectOf(const RECT *rect, const GfxVkImage *image)
 {
@@ -30,7 +31,10 @@ bool VkTexture_StretchRect(VkTexture *from, const RECT *fromRect, VkTexture *to,
 		return !fromRect && !toRect && device->ResolveDepthStencil(&from->image, &to->image);
 	// a surface without alpha gives one that has it 1, whatever its unused bits hold
 	const bool opaque = from->format.noAlpha && !to->format.noAlpha;
-	return GfxVkCopy_Rect(device, commands, &copy, opaque);
+	if (!gfxVk.wideTargets)
+		return GfxVkCopy_Rect(device, commands, &copy, opaque);
+	VkHdr_Target(to);  // some are only ever copied to
+	return GfxVkCopy_Rect(device, commands, &copy, opaque) && GfxVkWide_Copy(device, commands, &copy);
 }
 
 bool VkTexture_ReadBack(VkTexture *from, void *texels, u32 rowPitch)

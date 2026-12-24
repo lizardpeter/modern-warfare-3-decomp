@@ -49,6 +49,8 @@ def check_all_or_nothing(ctx):
             got = b"".join(bytes(code.get(va + i, b"\0")) for i in range(14))
             assert got[:6] == bytes.fromhex("ff2500000000") and struct.unpack("<Q", got[6:])[0] == target, f"{va:X}"
         # writes are reported as whole aligned eight-byte words: the bytes after a jump must be the exe's still
+        # and r_displayMode 0 stays: the jump over the call that makes it 1 is always taken (B0056)
+        assert code.pop(0x1401D724E) == b"\xEB" and ctx.m.mu.mem_read(0x1401D724E, 1) == b"\x75", "the display mode's test"
         rest = [a for a, b in code.items() if not any(va <= a < va + 14 for va in table) and b != ctx.m.mu.mem_read(a, 1)]
         assert not rest, f"other code written: {[hex(a) for a in rest[:8]]}"
 

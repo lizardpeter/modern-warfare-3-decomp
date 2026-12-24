@@ -126,6 +126,9 @@ bool VkRenderer_Start(const VkRendererParms *parms, const char **error);
 // In place of IDirect3DDevice9::Reset: another size, format, sample count, mode or V-Sync on the same window. Nothing made
 // is lost but the back buffer, its content and the targets set.
 bool VkRenderer_Reset(const VkRendererParms *parms, const char **error);
+// The swap chain made again for the window as it is now (vk_present.h: exclusive full screen or not), by the window's thread
+// while no other uses the renderer. False: not yet; the frames after try again.
+bool VkRenderer_RemakeSwapChain();
 // The engine's own textures, buffers, queries and shaders must have been released, after VkRenderer_WaitIdle.
 void VkRenderer_Stop();
 // Submits what is recorded and waits until the GPU has finished everything.
@@ -144,6 +147,7 @@ VkTexture *VkRenderer_BackBuffer();
 void VkFrame_Present();
 // IDirect3DDevice9::SetGammaRamp. Kept in windowed mode, where Direct3D 9 leaves the desktop's ramp alone.
 void VkRenderer_SetGammaRamp(const D3DGAMMARAMP *ramp);
+bool VkRenderer_ShowsGammaRamp();  // full screen
 
 // ---- render targets (vk_frame.cpp) -----------------------------------------------------------------------------
 // What Direct3D 9 keeps of them, from call to call and frame to frame.

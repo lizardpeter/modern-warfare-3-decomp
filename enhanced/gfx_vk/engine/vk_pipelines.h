@@ -21,6 +21,7 @@ struct VkPipelineRecord
 	u32 polygonMode, depthClip, topologyClass, depthFormat, samples;
 	u32 colorCount;
 	u32 colorFormats[4];
+	u32 wideDraw;                  // GfxVkWideDraw: for a target with HDR's second image, the second of the formats
 	GfxVkPixelVariant variant;
 	u16 streamCount, attributeCount;
 	struct
@@ -30,11 +31,14 @@ struct VkPipelineRecord
 		u32 format;
 	} attributes[GFXVK_VERTEX_ATTRIBUTES];
 };
-static_assert(sizeof(VkPipelineRecord) == 32 + 32 + 40 + 20 + 4 + 8 * GFXVK_VERTEX_ATTRIBUTES, "no padding");
+static_assert(sizeof(VkPipelineRecord) == 32 + 32 + 44 + 24 + 4 + 8 * GFXVK_VERTEX_ATTRIBUTES, "no padding");
 
 void VkPipelines_RegisterDvars();
-// After VkRenderer_Start: reads the files and starts the threads. samples: the back buffer's.
-void VkPipelines_Start(u32 samples);
+// After VkRenderer_Start: reads the files and starts the threads. samples: the back buffer's. hdr: the first frames will show HDR
+// (VkHdr_Expected), which draws the scene with other pipelines; only those of the one in force are made.
+void VkPipelines_Start(u32 samples, bool hdr);
+// The main thread's, every frame. When HDR goes on or off, asks for what is drawn with from now on.
+void VkPipelines_SetHdr(bool hdr);
 // Before anything the pipelines are made of is destroyed: ends the threads, and saves. The pipelines stay.
 void VkPipelines_Stop();
 // A program that wasn't there before was made (any thread's).

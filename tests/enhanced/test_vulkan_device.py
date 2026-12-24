@@ -53,7 +53,8 @@ def objects(layer):
     return {"VkGeometryBuffer_Release": release, "VkTexture_Release": release, "VkQuery_Release": release,
             "VkTexture_AddReference": quiet(on(1)), "VkQuery_Issue": quiet(on(6, "i")), "VkQuery_GetData": on(7, "a", "i", "i"),
             "VkTargets_Clear": clear, "VkFrame_Present": lambda mu: D.log_line(mu, "present"),
-            "VkWindow_Frame": lambda mu: None, "VkWindow_SetFullscreen": lambda mu: D.log_line(mu, "windowed"),
+            "VkWindow_AnswerMessages": lambda mu: None, "VkWindow_Ends": lambda mu: None,
+            "VkHdr_RegisterDvars": lambda mu: None, "VkWindow_SetFullscreen": lambda mu: D.log_line(mu, "windowed"),
             "VkRenderer_WaitIdle": lambda mu: D.log_line(mu, "idle"), "VkDraw_Shutdown": lambda mu: D.log_line(mu, "forget draws"),
             "VkRenderer_Stop": lambda mu: D.log_line(mu, "stop"),
             # Vulkan's own settings (P0041, P0043)

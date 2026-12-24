@@ -144,6 +144,7 @@ class Layer:
         void = {
             "VkTargets_SetColor": self.set_color, "VkTargets_SetViewport": self.set_viewport,
             "VkTargets_SetScissor": self.set_scissor, "VkRenderer_SetGammaRamp": self.gamma, "VkFrame_Submit": self.submit,
+            "VkHdr_EndScene": lambda mu: None,
             "VkTargets_SetDepthStencil": lambda mu: self.device(mu, "SetDepthStencilSurface", arg(mu, 0)),
             "VkTargets_SetScissorTest": lambda mu: self.device(mu, "SetRenderState", 174, arg(mu, 0) & 0xFF),
             "VkState_SetTexture": lambda mu: self.device(mu, "SetTexture", u32(arg(mu, 0)), arg(mu, 1)),

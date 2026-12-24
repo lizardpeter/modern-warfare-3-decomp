@@ -175,8 +175,82 @@ Tested by `tests/enhanced/test_vulkan_install.py` (which command lines ask, noth
      player's own view with a weapon, and effects, haven't been compared.
    **Pipelines** are made ahead of the draws (P0041): the section below.
 4. **Presentation:** a swapchain with `IMMEDIATE` present, `VK_EXT_full_screen_exclusive`, borderless hardware
-   flip, HDR (flip model was deferred to this, docs/roadmap.md). The low latency modes and the late latch are done: their
+   flip and HDR are written (P0044, P0045; to be tried on Windows), the low latency modes and the late latch are done: their
    sections below.
+
+## Presentation (P0044)
+
+`vk_device.cpp` makes the swap chain, `vk_present.cpp` says with what beyond plain Vulkan, `engine/window.cpp` decides when.
+
+- **How settings are applied.** The menus write `ui_r_*`, `options_graphics_set.cfg` copies them to `r_mode`, `r_displayMode`,
+  `r_displayRefresh`, `r_vsync`, `r_aaSamples` (all latched), and `vid_restart` (1400D00B0) runs `R_Shutdown(1)` and
+  `R_BeginRegistration` again: window, device and swap chain are all new. Nothing else applies them. The game only restarts them from the menus: in a match
+  `vid_restart` does nothing (14033A360), and what was chosen applies after it.
+- **`r_displayMode 0`.** The Store build turns it into 1 as it registers the setting (B0056); `install.cpp` changes that one
+  jump, with Vulkan only.
+- **One thread.** Drivers send the window messages while they take or give back a monitor and while a swap chain is made for
+  it, and wait for the answers. So all of it happens on the window's thread, the main one, with the render thread stopped:
+  in `Vk_R_CheckLostDevice`, where the original reset a lost device (in a match `R_SyncGpu` calls it, every frame). The render thread only notes that the monitor or the
+  surface was lost and shows nothing until then. Where the main thread waits for the render thread (`sub_140288EE0`,
+  `sub_1401E04D0`) it answers messages *sent* to its windows, never input.
+- **The states.** Window in front: mode set if it differs (`CDS_FULLSCREEN`, which Windows undoes when a process ends, however
+  it ends), window over the monitor, swap chain made with `VK_FULL_SCREEN_EXCLUSIVE_APPLICATION_CONTROLLED_EXT` and the
+  monitor's handle, monitor taken (20 tries, 100 ms apart, frames shown meanwhile). Another window in front: given back,
+  mode restored, minimised. Without the extension, or refused for this monitor or window: a plain swap chain on the same
+  window; the log says which, once.
+- **`VK_ERROR_SURFACE_LOST_KHR`** from any call: the surface and swap chain are made again, retried each frame until it works.
+- **V-Sync off** asks for `IMMEDIATE`, which tears; `MAILBOX` and then `FIFO` only where the driver doesn't list it. In
+  exclusive full screen the list is asked for with the monitor (`vkGetPhysicalDeviceSurfacePresentModes2EXT`).
+- **Borderless and the hardware flip.** Nothing in Vulkan asks for it. Windows shows a window's buffers without composing
+  (independent flip) when the swap chain is a flip-model one, the window covers the monitor, nothing is drawn over it, and the
+  buffer's size and format suit the display hardware. Whether a Vulkan swap chain is flip-model is the driver's choice:
+  on NVIDIA the control panel's "Vulkan/OpenGL present method", "Prefer layered on DXGI Swapchain". The renderer's part is a
+  window of exactly the monitor's size, never topmost, `OPAQUE` alpha, and no full screen request at all: "disallowed" would
+  forbid drivers what they do by themselves for such windows. PresentMon's `PresentMode` column tells what it came to
+  (Hardware: Independent Flip, Hardware: Legacy Flip, or Composed).
+- **DPI.** The exe's manifest declares PerMonitorV2, so sizes are the monitor's pixels; nothing is needed.
+
+`tests/vulkan/engine/test_window.cpp` runs it on a stand-in for Windows (two monitors, modes, focus, messages between threads)
+and for a driver with the extension over the real one's headless swap chains.
+
+## HDR (P0045)
+
+**What the game leaves to show.** Of the 2,368 pixel shaders in the default zones all but two write colours without a clamp. World
+and model shaders add up linear light with no upper bound; it is the 8-bit target that cuts it at white. Effects add in
+the target, which cuts the sum. The sky is a texture's square, so it never passes white. The scene is drawn straight into the back
+buffer; post effects (blur, film, depth of field) read a copy of it. Of the two shaders that do clamp, one draws a detail map and
+one reads the depth: neither touches the picture.
+
+**Why the targets aren't simply floats.** Blending happens in both spaces: mostly on the stored, sRGB-curved values, but
+38 of 127 state words blend with sRGB writes, decoded. Only an sRGB format does both, and there is none with more than 8 bits.
+Ten bits (A2R10G10B10) hold nothing above white.
+
+**So each target has two images** (`gfx_wide.h`): the 8 bits, written exactly as without HDR, and floats beside them, written by the
+same draws as a second attachment (the converted shaders' output at location 1, `GfxVkPixelVariant::wide`) with the curve
+continued past 1. Blending in the second differs from the first where a draw blends decoded or over a sum that was cut, so it is
+*settled* before anything uses it: where the 8 bits are below white it may differ by half a step (that is the
+precision 8 bits lose), where they are white it says how much more there was. Draws that read a target run twice, once per kind.
+After the scene (`VkHdr_EndScene`) the picture is brought to units of the interface's white; the interface is drawn on that.
+
+**Out.** `wide/show_pq.ps` or `show_scrgb.ps`: gamma ramp (full screen only, all 16 bits), sRGB curve off, times white in nits;
+above the brighter of the two whites the largest channel is bent towards the peak, `peak - start` wide, hue kept; then
+BT.709 to BT.2020 and ST 2084, or scRGB (1.0 = 80 nits). HDR10 is preferred: half scRGB's size.
+
+**When.** `r_hdr 1`, and DXGI says the monitor is in HDR mode (`IDXGIOutput6::GetDesc1`, asked again when a display changes): a driver
+offers the formats on monitors shown as SDR too. Otherwise SDR, and the log says why. It goes on and off between frames, without a
+restart. As it goes on, every target gets its second image at once (`VkHdr_Target`) and the renderer's own passes run on it
+(`GfxVkWide_Prepare`), so no image and none of their pipelines is left to be made in a match.
+
+**Rules for other code.** Anything that adds passes on the scene's targets has to go through `GfxDevice` or `VkTexture_StretchRect`; a
+copy made with raw commands misses the second image. What reads the back buffer for a picture (screenshots, video) reads
+the 8 bits, which are the SDR picture. The scene's pipelines are others with HDR on (`GfxVkPipelineKey::wideDraw`, a second
+format): "Pipelines" below says how they are known ahead.
+
+`tests/vulkan/engine/test_hdr.cpp`: the 8 bits are the same to the bit with HDR on and off, with 1 and 4 samples, with and without post
+effects; the output is within 0.75 of a 10-bit step of the formulas worked out in doubles (rounding alone is 0.5).
+A match on Seatown with the PQ picture taken from the screen and decoded: the median difference to the same view without HDR is
+0.8 of 255 (what moves between the two pictures is the rest), 0.5% of it is brighter than white (the sun, its glow, glints), up
+to 670 nits of a monitor's 1,000.
 
 ## Pipelines
 
@@ -195,7 +269,9 @@ Seatown made before are 190 this way, and the bias settings and the shadow maps'
 1. *The list of earlier runs*, `players2\vulkan\pipelines.bin`: every pipeline a draw used, said by content
    (`VkPipelineRecord`): the programs by the 128-bit hash `VkShader_Create` keeps them under, the layout, formats and states as
    Vulkan's numbers. When a program is made, the pipelines that name it and whose other program is there are queued. One for
-   another number of samples than the back buffer's stays in the list and isn't made.
+   another number of samples than the back buffer's stays in the list and isn't made; neither is one that was only drawn
+   with HDR on while it is off, or the other way round. When HDR goes on or off, the list and the materials are gone through
+   again for the new state (`VkPipelines_SetHdr`).
 2. *The materials loaded.* `VkPipelines_QueueMaterial` takes the way a draw takes, from a material's technique set (the one the
    detail settings remap it to), its state words and its passes. What the material doesn't say itself:
 
@@ -209,6 +285,10 @@ Seatown made before are 190 this way, and the bias settings and the shadow maps'
 
    The code images 6 and 7 (the sun's and the spot lights' shadow maps) are depth textures, the others aren't. Not made: the
    developers' views (45-50, 52, 53) and 3, coloured shadow maps.
+
+   With HDR on, a pipeline for a target that gets a second image (`VkHdr_GetsSecond`) is the one that writes both; or two, one
+   for each time through, when the pass reads a code image that is such a target (8 to 12 and 27: feedback, after the sun, the
+   resolved scene, the two post effects', the picture in picture's) and its depth state lets it go twice (`GfxVkWide_DrawsTwice`).
 3. *The rare part of the same*, last: directional fog, omnidirectional and dynamic lights, thermal sights. Not on a software
    driver (Mesa's keeps about a megabyte for each pipeline).
 
@@ -216,6 +296,10 @@ Seatown with the zones it needs gives 2,009 different pipelines, about 900 of th
 offline, about 100 fewer); a short match draws with about 190. No list comes with the build: the materials cover what one would hold. Of the 190 pipelines of the first Seatown match
 measured, 189 follow from the zones' own data by the rules as first written, and the other one gave the float Z rule for
 type 4.
+
+With HDR on (a build that takes the window's for an HDR one, Seatown, Wine): 4 pipelines were made by draws, all as the game
+starts (three of them the renderer's own passes), none in the match, with and without a list; the materials cover the rest.
+HDR switched off in the match queued the other 684 at once, and no draw had to make one that wasn't queued.
 
 **When.** `Material_OverrideTechniqueSets` (1401E7D60) remaps the technique sets after zones were loaded; its two calls are
 hooked, and when it had something to do every material there is goes through 2 and 3 (in passes shared by thousands of
@@ -238,8 +322,8 @@ make pipelines for whatever state is in force.
 trusts the rest.
 
 **The files** are written by the first of the threads, at most every 10 seconds when something changed, and at the end: to a
-temporary file that then replaces the old one. The list holds at most 8,192 pipelines (264 bytes each: the record, the run of
-the game it was last drawn in, a check), the ones not drawn for longest making room; a damaged or cut off file loses only the
+temporary file that then replaces the old one. The list holds at most 8,192 pipelines (280 bytes each: the record, the run of
+the game it was last drawn in, whether with HDR, without or both, a check), the ones not drawn for longest making room; a damaged or cut off file loses only the
 entries it lost, and what an entry says is checked against what the GPU can do before a driver sees it. Both files may be
 deleted at any time.
 
@@ -274,7 +358,7 @@ read where it was, so it is no older; the keys and the clock are read after the 
 | --- | --- | --- |
 | `R_LatencyFrameStart` | main | the frame's number; the waits, in the order below |
 | Com_EventLoop, twice | main | keys and mouse buttons |
-| `R_SyncGpu` (CL_SyncGpu) | main | nothing left to wait for (`r_frameSynced`); the sound, if it is due |
+| `R_SyncGpu` (CL_SyncGpu) | main | nothing left to wait for (`r_frameSynced`); the window's changes (`R_CheckLostDevice`); the sound, if it is due |
 | `R_LatencyInputRead` (IN_Frame) | main | the mouse |
 | `Vk_LatencyHandsOver`, `Vk_LatencyHandedOver` (sub_1401DF650) | main | the number goes with the frame, by `endSwapFrame` |
 | `Vk_LatencyTaken` (RB_BeginFrame) | render | `gfxVkLatency.drawn` |

@@ -154,7 +154,7 @@ enum
 	SpvImageBias = 1, SpvImageLod = 2, SpvImageGrad = 4,
 
 	GlslRoundEven = 2, GlslFAbs = 4, GlslFloor = 8, GlslSin = 13, GlslCos = 14, GlslPow = 26, GlslExp2 = 29,
-	GlslLog2 = 30, GlslInverseSqrt = 32, GlslNClamp = 81,
+	GlslLog2 = 30, GlslInverseSqrt = 32, GlslNMin = 79, GlslNMax = 80, GlslNClamp = 81,
 };
 
 enum
@@ -2356,6 +2356,34 @@ void Converter::FinishPixel()
 		Label(next);
 		const Id result = Value(SpvPhi, vector, color, before, withAlpha, write);
 		Store(Interface(SpvStorageOutput, vector, SpvDecorationLocation, i), result);
+	}
+	// GfxVkPixelVariant::wide: oC0 once more at location 1, not cut at 1, for a target's second image (gfx_wide.h). NaN is 0
+	// there as in 8 bits, and what is out of all proportion is held where sums of it stay finite.
+	if (out->colorOutputs == 1 && options.wideOutput)
+	{
+		const Id color = Load(vector, Private(&colors[0], vector));
+		const Id mode = SpecConstant(GFXVK_SM3_SPEC_WIDE, 0), asked = Value(SpvINotEqual, boolean, mode, noBits);
+		const Id wanted = NewId(), none = NewId();
+		const Id before = NewId();
+		Branch(before);
+		Label(before);
+		Emit(&code, SpvSelectionMerge, none, 0);
+		Emit(&code, SpvBranchConditional, asked, wanted, none);
+		Label(wanted);
+		const Id linear = Glsl(GlslNMin, vector, Glsl(GlslNMax, vector, color, Float(0.0f, 4)), Float(64.0f, 4));
+		const Id small = Value(SpvFMul, vector, linear, Float(12.92f, 4));
+		const Id curve = Glsl(GlslPow, vector, linear, Float(1.0f / 2.4f, 4));
+		const Id large = Value(SpvFSub, vector, Value(SpvFMul, vector, curve, Float(1.055f, 4)), Float(0.055f, 4));
+		const Id low = Value(SpvFOrdLessThanEqual, BoolType(4), linear, Float(0.0031308f, 4));
+		const Id encoded = Value(SpvSelect, vector, low, small, large);
+		const Id srgb = Value(SpvIEqual, boolean, mode, Uint(2));
+		const Id four = Value(SpvCompositeConstruct, BoolType(4), srgb, srgb, srgb, srgb);
+		const Id chosen = Value(SpvSelect, vector, four, encoded, linear);
+		const Id withAlpha = Value(SpvVectorShuffle, vector, chosen, Saturate(color, 4), 0, 1, 2, 7);
+		Branch(none);
+		Label(none);
+		Store(Interface(SpvStorageOutput, vector, SpvDecorationLocation, 1),
+			Value(SpvPhi, vector, color, before, withAlpha, wanted));
 	}
 	if (out->writesDepth)
 	{

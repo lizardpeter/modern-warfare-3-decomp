@@ -4,7 +4,7 @@
   frame (R_LatencyFrameStart) and then runs it.
 - Without Vulkan R_LatencyFrameStart and R_LatencyInputRead do nothing at all, and there is no line for cg_drawFPS.
 - After a frame that waited at its start, R_SyncGpu, called in the middle of it, waits for nothing: it takes the mark, leaves no
-  part of Com_Frame's wait behind and updates the sound where the original does.
+  part of Com_Frame's wait behind, and has R_CheckLostDevice called and the sound updated where the original does.
 - The render thread's and the front end's replacements tell which frame they are about: Vk_RB_BeginFrame only for a frame that
   will be shown, Vk_sub_1401DF650 around the engine's own count.
 The waits themselves are tests/vulkan/engine/test_latency_frame.cpp's, the vendors' drivers test_latency_driver.cpp's.
@@ -61,7 +61,7 @@ def check_latency_nothing_without_vulkan(ctx):
 
 def check_latency_sync_in_the_middle(ctx):
     synced = dll_static(SYNCED)
-    for sound in (0, 1):
+    for sound, shows in ((0, 1), (1, 1), (1, 0)):  # shows: R_CheckLostDevice's answer, false while the window changes
         calls = []
 
         def setup(w, sound=sound):
@@ -69,14 +69,16 @@ def check_latency_sync_in_the_middle(ctx):
             w.write(tr.G["g_sceneUpdateSound"], struct.pack("<i", sound))
             w.write(tr.G["g_maxFpsWaitTime"], struct.pack("<i", 3))
         unexpected = {n: (lambda n: lambda mu: calls.append(n))(n) for n in
-                      ("R_CheckLostDevice", "Sys_Milliseconds", "sub_1401E04D0", "Sys_IsRendererReady2", "R_ProcessWorkerCmdsWithTimeout",
+                      ("Sys_Milliseconds", "sub_1401E04D0", "Sys_IsRendererReady2", "R_ProcessWorkerCmdsWithTimeout",
                        "CL_UpdateSound")}
+        # the main thread's only one in a match: full screen, losing the focus and HDR are seen to there (P0044, P0045)
+        unexpected["R_CheckLostDevice"] = lambda mu, shows=shows: calls.append("R_CheckLostDevice") or shows
         got = ctx.m.call(ctx.enhanced("R_SyncGpu"), [0], "void", setup, ctx.hooks(unexpected), {})
         assert not isinstance(got[0], str), got[0]
-        assert calls == ["CL_UpdateSound"] * sound, calls
+        assert calls == ["R_CheckLostDevice"] + ["CL_UpdateSound"] * (sound and shows), calls
         value = lambda va: struct.unpack("<i", bytes(got[2].get(va + i, b"\x99")[0] for i in range(4)))[0]
         assert value(tr.G["g_maxFpsWaitTime"]) == 0 and got[2][synced][0] == 0, "the mark, or a wait, was left"
-        assert not sound or value(tr.G["g_sceneUpdateSound"]) == 0
+        assert not (sound and shows) or value(tr.G["g_sceneUpdateSound"]) == 0
 
 
 def check_latency_frames_named(ctx):

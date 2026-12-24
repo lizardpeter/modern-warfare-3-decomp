@@ -17,6 +17,7 @@
 #include "gfx_d3d/rb_backend.h"
 #include "qcommon/dvar.h"
 #include "universal/q_shared.h"
+#include "gfx_wide.h"
 #include "vk_latch.h"
 #include "vk_pipelines.h"
 #include "../sm3_asm.cpp"
@@ -84,7 +85,7 @@ enum { SIZE = 256 };
 static GfxDevice s_device;
 static VkCommandBuffer s_cmd;
 static VkTexture s_color, s_depth;
-static GfxVkBuffer s_readback;
+static GfxVkBuffer s_readback, s_wideReadback;  // with HDR, the target's second image too (gfx_wide.h)
 typedef std::vector<u32> Picture;
 static u32 s_meshUsed;
 
@@ -101,6 +102,8 @@ GfxDevice *VkRecording()
 		s_device.SetScissor(full);
 		const float black[4] = {};
 		s_device.ClearColor(&s_color.image, black);
+		if (s_color.image.wide)
+			s_device.ClearColor(&s_color.image.wide->color, black);
 		s_device.ClearDepthStencil(&s_depth.image, true, 1, true, 0);
 	}
 	return &s_device;
@@ -126,6 +129,8 @@ static void Flush()  // VkFrame_Flush
 static void EndFrame()  // VkFrame_Submit
 {
 	VkRecording()->CopyImageToBuffer(&s_color.image, &s_readback);
+	if (s_color.image.wide)
+		s_device.CopyImageToBuffer(&s_color.image.wide->color, &s_wideReadback);
 	s_device.End();
 	s_cmd = VK_NULL_HANDLE;
 	VkLatch_Submitting(true);
@@ -137,7 +142,16 @@ static Picture Pixels()
 	vk.DeviceWaitIdle(gfxVk.device);
 	s_meshUsed = 0;
 	const u32 *pixels = (const u32 *)s_readback.allocation.mapped;
-	return Picture(pixels, pixels + SIZE * SIZE);
+	Picture picture(pixels, pixels + SIZE * SIZE);
+	const _Float16 *wide = (const _Float16 *)s_wideReadback.allocation.mapped;
+	for (u32 i = 0; s_color.image.wide && i < SIZE * SIZE; i++)
+	{
+		u32 pixel = 0;
+		for (u32 c = 0; c < 4; c++)
+			pixel |= (u32)(fminf(fmaxf((float)wide[i * 4 + c], 0), 1) * 255 + 0.5f) << c * 8;
+		picture.push_back(pixel);
+	}
+	return picture;
 }
 
 static VkTexture MakeTarget(u32 d3dFormat, u32 usage)
@@ -686,7 +700,7 @@ static Picture DrawLatched(const View &view, u32 seed, CameraLatchMode mode, boo
 static void Compare(const Picture &a, const Picture &b, u32 *different, u32 *off)
 {
 	*different = *off = 0;
-	for (u32 i = 0; i < SIZE * SIZE; i++)
+	for (size_t i = 0; i < a.size(); i++)
 	{
 		int most = 0;
 		for (int c = 0; c < 32; c += 8)
@@ -932,6 +946,14 @@ int main()
 	MakeMesh();
 	TestScenes();
 	TestWhen();
+	printf("with HDR, the second image compared too:\n");
+	gfxVk.wideTargets = true;
+	CHECK(GfxVkBuffer_Create(&s_wideReadback, SIZE * SIZE * 8, VK_BUFFER_USAGE_TRANSFER_DST_BIT, true), "readback");
+	CHECK(GfxVkWide_Attach(VkRecording(), &s_color.image), "a second image: %s", gfxVk.error);
+	EndFrame();
+	CHECK(Pixels().size() == 2 * SIZE * SIZE, "no second image");
+	TestScenes();
+	TestWhen();
 	GfxVk_WaitIdle();
 	VkLatch_Stop();
 	CHECK(!VkLatch_Available() && !s_live, "the latch goes on");
@@ -940,6 +962,8 @@ int main()
 	GfxVkImage_Destroy(&s_color.image);
 	GfxVkImage_Destroy(&s_depth.image);
 	GfxVkBuffer_Destroy(&s_readback);
+	GfxVkBuffer_Destroy(&s_wideReadback);
+	GfxVkWide_Shutdown();
 	GfxVkBuffer_Destroy(&s_mesh.buffer);
 	GfxVkBuffer_Destroy(&s_indices.buffer);
 	return Finish("late latch");

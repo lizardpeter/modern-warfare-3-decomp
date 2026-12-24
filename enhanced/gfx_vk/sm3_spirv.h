@@ -42,6 +42,7 @@ enum GfxVkSm3SpecConstant
 	GFXVK_SM3_SPEC_ALPHA_MAX,
 	GFXVK_SM3_SPEC_SRGB_WRITE,
 	GFXVK_SM3_SPEC_DEPTH_TEXTURES,
+	GFXVK_SM3_SPEC_WIDE,
 	GFXVK_SM3_SPEC_COUNT,
 };
 
@@ -76,6 +77,8 @@ struct GfxVkSm3Options
 	// Asks for denormal floats to be flushed to zero, as Direct3D 9 hardware does (DenormFlushToZero). Only where
 	// shaderDenormFlushToZeroFloat32 is set: gfxVk.flushDenormals.
 	bool flushDenormals;
+	// oC0 goes to location 1 too, when GfxVkPixelVariant::wide asks for it.
+	bool wideOutput;
 	// bit n: s<n> never has a texture of a depth format, so the comparison Direct3D 9 makes with one is left out, and
 	// its descriptor.
 	u32 neverDepth;

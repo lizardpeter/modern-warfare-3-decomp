@@ -21,6 +21,7 @@
 #include "gfx_d3d/r_init.h"
 #include "qcommon/dvar.h"
 #include "universal/q_shared.h"
+#include "gfx_wide.h"
 #include "vk_pipelines.h"
 #include "vk_platform.h"
 #include "../sm3_asm.cpp"
@@ -92,7 +93,7 @@ static VkCommandBuffer s_cmd;
 static u32 s_target;                   // what the frame draws to
 static VkTexture s_color[5];           // back buffer (and scene), one sample, float z, none, shadow map's
 static VkTexture s_depth[3];           // the scene's, one sample's, the shadow map
-static VkTexture s_plain;
+static VkTexture s_plain, s_scene;     // textures: one like any other, the scene resolved
 static GfxCmdBufState *const s_state = &gfxCmdBufState;
 
 static void SetTargets()
@@ -162,6 +163,14 @@ static void ExpectNoError(const char *when)
 	s_error.clear();
 }
 
+static bool s_hdr;                     // the run shows HDR
+static void ShowHdr()
+{
+	gfxVk.wideTargets = true;
+	for (VkTexture *target : {&s_color[0], &s_color[1], &s_scene})
+		CHECK(GfxVkWide_Attach(VkRecording(), &target->image), "a second image: %s", gfxVk.error);
+}
+
 static bool Start(u32 samples = 1, u32 threads = 2)
 {
 	if (!StartVulkan())
@@ -181,6 +190,7 @@ static bool Start(u32 samples = 1, u32 threads = 2)
 	s_depth[1] = MakeTexture(0x4B, 1, depth);
 	s_depth[2] = MakeTexture(0x4B, 1, depth | VK_IMAGE_USAGE_SAMPLED_BIT);
 	s_plain = MakeTexture(0x15, 1, VK_IMAGE_USAGE_SAMPLED_BIT);
+	s_scene = MakeTexture(0x15, 1, drawn | VK_IMAGE_USAGE_SAMPLED_BIT);
 	memset(gfxRenderTargets, 0, sizeof(gfxRenderTargets));
 	SetTarget(1, &s_color[0], &s_depth[0]);
 	SetTarget(2, &s_color[0], &s_depth[0]);
@@ -190,7 +200,9 @@ static bool Start(u32 samples = 1, u32 threads = 2)
 	Vk_R_InitCmdBufState(s_state);
 	VkPipelines_RegisterDvars();
 	s_threads.current.integer = (int)threads;
-	VkPipelines_Start(samples);
+	VkPipelines_Start(samples, s_hdr);
+	if (s_hdr)
+		ShowHdr();
 	return true;
 }
 
@@ -206,6 +218,8 @@ static void Stop()
 	for (VkTexture &texture : s_depth)
 		GfxVkImage_Destroy(&texture.image);
 	GfxVkImage_Destroy(&s_plain.image);
+	GfxVkImage_Destroy(&s_scene.image);
+	GfxVkWide_Shutdown();
 	GfxVkD3d9_Shutdown();
 	GfxVk_Shutdown();
 }
@@ -311,7 +325,7 @@ static void WriteAll(const char *name, const std::vector<u8> &bytes)
 	CHECK(GfxVkPlatform_WriteFile(name, bytes.data(), bytes.size()), "writing %s", name);
 }
 
-enum { HEADER = 24, ENTRY = 264, RUN_AT = 256, CHECK_AT = 260 };  // the list's file (docs/vulkan.md)
+enum { HEADER = 24, ENTRY = 280, RUN_AT = 264, CHECK_AT = 276 };  // the list's file (docs/vulkan.md)
 
 static void DrawEveryWay()
 {
@@ -383,6 +397,56 @@ static void TestRuns()
 	CHECK(s_created == WAYS, "%u made with a list for two settings", s_created.load());
 	Stop();
 	printf("runs: %u pipelines, none made by a draw of the second run\n", (u32)WAYS);
+}
+
+// With HDR on, the draws on the scene's targets have pipelines of their own (gfx_wide.h). Each run makes those of the way it
+// shows, and the others when that changes.
+static void TestHdrRuns()
+{
+	enum { SHARED = 5 };               // float z's and the shadow map's
+	const auto start = [](bool hdr) {
+		s_hdr = hdr;
+		return Start();
+	};
+	unlink((s_folder + "/pipelines.bin").c_str());
+	if (!start(true))
+		return;
+	LoadPrograms(4);
+	DrawEveryWay();
+	const u32 ways = gfxVkPipelineStats.byDraws;
+	CHECK(ways >= WAYS && ways <= WAYS + 1, "%u made by draws", ways);
+	Stop();
+	const auto run = [&](bool hdr, u32 made, const char *what) {
+		if (!start(hdr))
+			return;
+		LoadPrograms(4);
+		CHECK(WaitUntilMade(), "they are never made");
+		CHECK(gfxVkPipelineStats.ahead == made, "%s: %u made ahead, expected %u", what, gfxVkPipelineStats.ahead, made);
+	};
+	run(true, WAYS, "a second run with HDR");
+	const u32 before = gfxVkPipelineStats.byDraws;
+	DrawEveryWay();
+	CHECK(gfxVkPipelineStats.byDraws == before, "%u made by draws of the second run", gfxVkPipelineStats.byDraws - before);
+	Stop();
+	run(false, 0, "without HDR, what was only drawn with it");
+	DrawEveryWay();
+	ExpectDraws(WAYS, 0, 0, "the first run without HDR");
+	Stop();
+	run(false, WAYS, "the second run without HDR");
+	VkPipelines_SetHdr(false);
+	CHECK(!GfxVkPipelines_Pending(GFXVK_URGENCIES), "asked again for nothing new");
+	VkPipelines_SetHdr(true);          // while it runs: float z's and the shadow map's are there already
+	CHECK(WaitUntilMade(), "they are never made");
+	CHECK(gfxVkPipelineStats.ahead == 2 * WAYS - SHARED, "HDR goes on: %u made ahead", gfxVkPipelineStats.ahead);
+	ShowHdr();
+	const u32 own = gfxVkPipelineStats.byDraws;
+	EndFrame();
+	DrawEveryWay();
+	CHECK(gfxVkPipelineStats.byDraws == own, "%u made by draws after HDR went on", gfxVkPipelineStats.byDraws - own);
+	Stop();
+	s_hdr = false;
+	ExpectNoError("HDR");
+	printf("HDR: %u pipelines of %u are others, made ahead as it goes on\n", (u32)(WAYS - SHARED), (u32)WAYS);
 }
 
 static u32 CheckSum(const u8 *data, u32 size)
@@ -545,7 +609,7 @@ static void TestDriverCache()
 			return (size_t)0;
 		s_createCache = vk.CreatePipelineCache;
 		vk.CreatePipelineCache = CreateCache;
-		VkPipelines_Start(1);
+		VkPipelines_Start(1, false);
 		VkDraw_Shutdown();
 		GfxVkPipelines_Shutdown();
 		GfxVk_Shutdown();
@@ -755,8 +819,9 @@ static void TestThreads()
 struct Draw { u32 type, vertexType, target; };
 struct Case { const char *name; bool layered; std::vector<Draw> draws; };
 
-static void TestMaterials(u32 samples)
+static void TestMaterials(u32 samples, bool hdr)
 {
+	s_hdr = hdr;
 	unlink((s_folder + "/pipelines.bin").c_str());
 	if (!Start(samples, 2))
 		return;
@@ -769,6 +834,7 @@ static void TestMaterials(u32 samples)
 		{"white", false, {{4, 0, 1}, {4, 0, 6}}},
 		{"shadowclear", false, {{4, 0, 5}}},
 	};
+	const auto readsScene = [](u32 type) { return type == 17 || type == 4 || type == 5; };
 	const u32 states[4][2] = {{PLAIN | SRGB, 0xD}, {PLAIN | SRGB | BLEND_ADD, 0xC}, {(PLAIN & ~0x800u) | ALPHA_GE_128 | SRGB, 0xD},
 		{0x18124812, 0x30 | 0xD}};
 	GfxStateBits table[4];
@@ -791,6 +857,8 @@ static void TestMaterials(u32 samples)
 	shadow.type = MTL_ARG_CODE_PIXEL_SAMPLER;
 	shadow.dest = 2;
 	shadow.u.nameHash = 6;             // the sun's shadow map
+	MaterialShaderArgument resolved = shadow;
+	resolved.u.nameHash = 10;          // the scene, resolved
 	MaterialTechnique techniques[2][54] = {};
 	MaterialTechniqueSet sets[3] = {}, remapped[3] = {};
 	static const char *const names[2] = {"a_technique", "build_floatz_clear"};
@@ -804,8 +872,8 @@ static void TestMaterials(u32 samples)
 			pass->vertexDecl = &declaration;
 			pass->vertexShader = &s_programs.vs;
 			pass->pixelShader = &pixels[type];
-			pass->stableArgCount = type == 13;
-			pass->args = &shadow;
+			pass->stableArgCount = type == 13 || readsScene(type);
+			pass->args = type == 13 ? &shadow : &resolved;
 		}
 	std::vector<Material> materials(cases.size() * 4);
 	MaterialTechnique layered[54];
@@ -850,7 +918,7 @@ static void TestMaterials(u32 samples)
 			for (const Draw &draw : cases[c].draws)
 			{
 				const u32 were = gfxVkPipelineStats.byDraws;
-				VkState_SetTexture(2, (IDirect3DBaseTexture9 *)(draw.type == 13 ? &s_depth[2] : &s_plain));
+				VkState_SetTexture(2, (IDirect3DBaseTexture9 *)(draw.type == 13 ? &s_depth[2] : readsScene(draw.type) ? &s_scene : &s_plain));
 				DrawWith(&s_programs.vs, &pixels[draw.type == 10 ? 2 : draw.type], VkLayoutOf(declaration.routing.decl[draw.vertexType]), draw.target,
 					states[k][0], states[k][1]);
 				CHECK(gfxVkPipelineStats.byDraws == were, "%s, state %u, technique %u, vertices %u, target %u wasn't made ahead",
@@ -858,6 +926,12 @@ static void TestMaterials(u32 samples)
 			}
 	VkState_SetTexture(2, nullptr);
 	ExpectNoError("materials");
+	u32 kinds[4] = {};
+	static u32 *s_kinds;
+	s_kinds = kinds;
+	GfxVkPipelines_Visit([](const GfxVkPipeline *pipeline, void *) { s_kinds[pipeline->key.wideDraw] += pipeline->drawn != 0; }, nullptr);
+	CHECK(hdr ? kinds[1] && kinds[2] && kinds[3] : !(kinds[1] | kinds[2] | kinds[3]), "HDR %d: drawn with %u, %u, %u, %u", hdr, kinds[0],
+		kinds[1], kinds[2], kinds[3]);
 	const u32 drawn = gfxVkPipelineStats.drawn;
 	// another zone, whose techniques lie where this one's did
 	techniques[0][51].passArray[0].pixelShader = &pixels[53];
@@ -865,7 +939,8 @@ static void TestMaterials(u32 samples)
 	CHECK(GfxVkPipelines_Count() > made, "nothing new for another zone's materials");
 	Stop();
 	s_materials.clear();
-	printf("materials, %u sample(s): %u pipelines made for %u drawn with\n", samples, made, drawn);
+	s_hdr = false;
+	printf("materials, %u sample(s)%s: %u pipelines made for %u drawn with\n", samples, hdr ? ", HDR" : "", made, drawn);
 }
 
 int main()
@@ -884,8 +959,12 @@ int main()
 		TestDriverCache();
 		TestQueue();
 		TestThreads();
-		TestMaterials(1);
-		TestMaterials(4);
+		TestHdrRuns();
+		for (u32 samples : {1u, 4u})
+		{
+			TestMaterials(samples, false);
+			TestMaterials(samples, true);
+		}
 	}
 	hostFolder = nullptr;
 	if (system(("rm -r " + s_folder).c_str()))
