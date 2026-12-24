@@ -11,7 +11,6 @@
 // Store 14026CCB0
 void Com_InitDvars()
 {
-	PlayerName_Init();
 	com_maxfps = Dvar_RegisterInt("com_maxfps", 333, 0, 1000, DVAR_ARCHIVE, "Cap frames per second");
 	sys_lockThreads = Dvar_RegisterEnum("sys_lockThreads", s_lockThreadsNames, 0, 0,
 	                                    "Prevents specified threads from changing CPUs; improves profiling and may fix "
@@ -59,4 +58,5 @@ void Com_InitDvars()
 	                                              "Whether to display the subscriber maps.");
 	ui_open_free_content_notice = Dvar_RegisterBool("ui_open_free_content_notice", false, 0,
 	                                                "flag to open the free content popup");
+	PlayerName_Init();
 }
