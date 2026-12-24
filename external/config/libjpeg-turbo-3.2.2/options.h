@@ -5,7 +5,9 @@
 #define NO_GETENV
 #define NO_PUTENV
 
-/* the default error handlers, which would print and end the game: iw5_jpeg.c replaces both */
+/* the default error handlers, which would print and end the game: iw5_jpeg.c replaces both. <stdio.h> comes first, so that its
+   declarations aren't taken for calls */
+#include <stdio.h>
 #define fprintf(...) ((void)0)
 #define stderr 0
 #define fread(...) 0  /* no source here is a file */
