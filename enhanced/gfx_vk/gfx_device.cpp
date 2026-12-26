@@ -902,7 +902,7 @@ void GfxDevice::FlushStates()
 	statesDirty = statesUnknown = false;
 }
 
-bool GfxDevice::FlushDraw()
+__attribute__((target("avx2"))) bool GfxDevice::FlushDraw()
 {
 	if (!shaders[GFXVK_VS] || !blend || !depthStencil || !rasterizer)
 	{
@@ -912,9 +912,9 @@ bool GfxDevice::FlushDraw()
 	if (pipelineDirty)
 	{
 		GfxVkPipelineKey key;
-		memset(&key, 0, sizeof(key));
+		__builtin_memset(&key, 0, sizeof(key));
 		GfxVkPipelineParts parts;
-		memcpy(parts.shaders, shaders, sizeof(parts.shaders));
+		__builtin_memcpy(parts.shaders, shaders, sizeof(parts.shaders));
 		parts.layout = vertexLayout;
 		parts.blend = blend;
 		key.polygonMode = rasterizer->polygonMode;

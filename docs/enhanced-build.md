@@ -293,10 +293,17 @@ The visibility code shared by the renderers now transposes up to eight clipping 
 of dynamic offset can rebind the current set without scanning unrelated descriptors. Image transitions and HDR
 reads walk the recorded image indices. The order of the descriptor writes stays the same.
 
+**P0062, Vulkan pipeline lookup.** When draw state changes or a worker queues a pipeline, the renderer uses
+four unaligned AVX2 loads to read the 116-byte key. The last load ends at the last byte of the key. Three words
+overlap and count only once when choosing a bucket. Collisions still require an exact comparison of the whole key.
+The new bucket order can change the order of saved warm-up records. Their format and the driver cache format
+stay the same.
+
 **CPU tests.** Run `python3 tests/speedups/run.py --standalone` on AVX2 Linux with clang++ and the repository's
 headers. The tests use a recording Vulkan dispatch table and local substitutes for the texture lock and voice codec.
 They need no GPU or game files. The default speedup test run also includes these checks. Add `--bench` to
-`--standalone` for median CPU timings of PCM gain, lighting fills and pitched copies against reference loops.
+`--standalone` for median CPU timings of PCM gain, lighting fills, pitched copies and pipeline lookups against
+reference loops. The pipeline benchmark shuffles 256 and 32,768 active keys in a half-full table.
 These timings exclude driver work, encoding and GPU execution.
 The skinning benchmark reports unit directions and random packed directions separately, using the same bone weights
 in each. Random bytes exercise out-of-range packing far more often than a unit vector does.

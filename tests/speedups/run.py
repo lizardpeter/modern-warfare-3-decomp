@@ -56,10 +56,12 @@ def standalone(bench):
              f"-I{ROOT / 'enhanced' / 'include'}", f"-I{vk}"]
     # Link only the functions exercised by the recording device and queue tests.
     sections = ["-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections"]
-    for name in ("avx2", "frame", "descriptors", "runtime_paths"):
+    for name in ("avx2", "frame", "pipeline", "descriptors", "runtime_paths"):
         extra = []
         if name == "frame":
             extra = ["-fno-builtin"]  # same memcpy behaviour as the game
+        elif name == "pipeline":
+            extra = [*sections, "-fno-builtin"]
         elif name == "descriptors":
             extra = [*sections, "-fno-builtin", "-fno-access-control", vk / "gfx_device.cpp", vk / "vk_pipeline.cpp"]
         elif name == "runtime_paths":
@@ -67,7 +69,7 @@ def standalone(bench):
                      f"-I{vk / 'engine'}", f"-I{ROOT / 'tests' / 'vulkan' / 'engine'}",
                      ROOT / "enhanced" / "groupvoice" / "record.cpp", vk / "engine" / "r_image.cpp"]
         subprocess.run([*flags, HERE / f"{name}.cpp", *extra, "-o", OUT / name], check=True)
-        subprocess.run([OUT / name, *(["bench"] if bench and name == "frame" else [])], check=True)
+        subprocess.run([OUT / name, *(["bench"] if bench and name in ("frame", "pipeline") else [])], check=True)
 
 
 def main():

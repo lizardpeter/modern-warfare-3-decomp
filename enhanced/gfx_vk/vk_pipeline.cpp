@@ -11,6 +11,7 @@
 
 #include <string.h>
 
+#include "../include/enhanced/cpu.h"
 #include "gfx_device.h"
 #include "sm3_spirv.h"
 #include "vk_platform.h"
@@ -226,18 +227,6 @@ const GfxVkVertexLayout *GfxVkVertexLayout_Create(const GfxVkVertexLayout *descr
 	return CreateState(description);
 }
 
-static u32 HashKey(const GfxVkPipelineKey *key)
-{
-	const u32 *words = (const u32 *)key;
-	u32 hash = 2166136261u;
-	for (u32 i = 0; i < sizeof(*key) / 4; i++)
-	{
-		hash = (hash ^ words[i]) * 16777619u;
-		hash ^= hash >> 15;
-	}
-	return hash;
-}
-
 static bool HasStencil(VkFormat format)
 {
 	return format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_D32_SFLOAT_S8_UINT
@@ -408,7 +397,7 @@ void GfxVkPipeline_FinishKey(GfxVkPipelineKey *key, const GfxVkPipelineParts *pa
 	// only what this pixel shader can tell apart: states it ignores must not build another pipeline
 	const GfxVkShader *ps = parts->shaders[GFXVK_PS];
 	const u32 wide = key->pixelVariant.wide;
-	memset(&key->pixelVariant, 0, sizeof(key->pixelVariant));
+	__builtin_memset(&key->pixelVariant, 0, sizeof(key->pixelVariant));
 	if (key->wideDraw && !(ps && ps->pixelVariants))
 		key->wideDraw = GFXVK_WIDE_FIRST;  // a pixel shader that isn't Direct3D's has nothing to say to the second image
 	if (ps && ps->pixelVariants)
@@ -489,13 +478,62 @@ static bool Make(GfxVkPipeline *entry, bool wasQueued)
 	return result == VK_SUCCESS;
 }
 
-static GfxVkPipeline *Find(const GfxVkPipelineKey *key, u32 *slot)
+// Only the in-memory probe order depends on this mix. Keep the four loads live
+// for the exact comparison, including when probing past a bucket collision.
+struct PipelineWords
+{
+	__m256i a, b, c, d;
+
+	__attribute__((target("avx2"))) explicit PipelineWords(const GfxVkPipelineKey *key)
+	{
+		static_assert(sizeof(*key) == 116, "update the pipeline word groups");
+		const unsigned char *p = (const unsigned char *)key;
+		a = _mm256_loadu_si256((const __m256i *)(p + 0));
+		b = _mm256_loadu_si256((const __m256i *)(p + 32));
+		c = _mm256_loadu_si256((const __m256i *)(p + 64));
+		d = _mm256_loadu_si256((const __m256i *)(p + 84));  // last 32 bytes, overlaps c
+	}
+
+	__attribute__((target("avx2"))) u32 Bucket() const
+	{
+		// Give each word a distinct odd multiplier. Ignore the three repeated
+		// words in d. Fold high bits down before reducing the eight lanes.
+		const __m256i x = _mm256_mullo_epi32(a, _mm256_setr_epi32(
+			0x9e3779b1, 0x85ebca77, 0xc2b2ae3d, 0x27d4eb2f, 0x165667b1, 0xd3a2646d, 0xfd7046c5, 0xb55a4f09));
+		const __m256i y = _mm256_mullo_epi32(b, _mm256_setr_epi32(
+			0x94d049bb, 0x369dea0f, 0x7feb352d, 0x846ca68b, 0x21f0aaad, 0x735a2d97, 0x2c1b3c6d, 0x297a2d39));
+		const __m256i z = _mm256_mullo_epi32(c, _mm256_setr_epi32(
+			0x632be5ab, 0x85157af5, 0x58f38ded, 0x91e10da5, 0xd1b54a35, 0xdb4f0b91, 0xbbe05633, 0xa0f2ec75));
+		const __m256i w = _mm256_mullo_epi32(d, _mm256_setr_epi32(
+			0, 0, 0, 0x89e18285, 0xc6bc2797, 0xca01f9dd, 0x4973f715, 0x6eed0e9d));
+		const __m256i sum = _mm256_add_epi32(_mm256_add_epi32(x, y), _mm256_add_epi32(z, w));
+		const __m256i lanes = _mm256_xor_si256(sum, _mm256_srli_epi32(sum, 16));
+		__m128i s = _mm_add_epi32(_mm256_castsi256_si128(lanes), _mm256_extracti128_si256(lanes, 1));
+		s = _mm_add_epi32(s, _mm_srli_si128(s, 8));
+		s = _mm_add_epi32(s, _mm_srli_si128(s, 4));
+		u32 h = (u32)_mm_cvtsi128_si32(s);
+		h *= 0x85ebca77u;
+		return (h ^ (h >> 16)) & (PIPELINE_TABLE - 1);
+	}
+
+	__attribute__((target("avx2"))) bool Matches(const GfxVkPipelineKey *key) const
+	{
+		const PipelineWords other(key);
+		const __m256i ab = _mm256_or_si256(_mm256_xor_si256(a, other.a), _mm256_xor_si256(b, other.b));
+		const __m256i cd = _mm256_or_si256(_mm256_xor_si256(c, other.c), _mm256_xor_si256(d, other.d));
+		const __m256i diff = _mm256_or_si256(ab, cd);
+		return _mm256_testz_si256(diff, diff);
+	}
+};
+
+__attribute__((target("avx2"))) static GfxVkPipeline *Find(const GfxVkPipelineKey *key, u32 *slot)
 {
 	const u32 mask = PIPELINE_TABLE - 1;
-	for (*slot = HashKey(key) & mask;; *slot = (*slot + 1) & mask)
+	const PipelineWords words(key);
+	for (*slot = words.Bucket();; *slot = (*slot + 1) & mask)
 	{
 		GfxVkPipeline *entry = __atomic_load_n(&s_pipelines[*slot], __ATOMIC_ACQUIRE);
-		if (!entry || !memcmp(&entry->key, key, sizeof(*key)))
+		if (!entry || words.Matches(&entry->key))
 			return entry;
 	}
 }
