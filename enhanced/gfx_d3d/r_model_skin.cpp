@@ -52,28 +52,16 @@ enum NormalMode
 #define AVX2 __attribute__((target("avx2")))
 #define INLINE static inline __attribute__((always_inline))
 
-// 1401F0600: eight 16-bit numbers to bytes, those over 255 (negative ones among them) as 255
-static unsigned long long R_PackBytes(unsigned long long low, unsigned long long high)
+// The original adds a sign-extended low component to its neighbour shifted left 32.
+// A negative low component borrows one, including wraparound at INT_MIN. Both byte
+// packing stages together clamp each resulting unsigned dword to 255. In particular
+// negative components become 255, which signed saturating packs alone would lose.
+AVX2 INLINE unsigned long long R_PackNormals(__m256i components)
 {
-	unsigned long long out = 0;
-	for (int i = 0; i < 4; ++i)
-	{
-		unsigned long long a = (low >> (i * 16)) & 0xFFFF, b = (high >> (i * 16)) & 0xFFFF;
-		out |= (a > 0xFF ? 0xFF : a) << (i * 8);
-		out |= (b > 0xFF ? 0xFF : b) << (i * 8 + 32);
-	}
-	return out;
-}
-
-// A turned normal out of a byte's range (a scaled bone): what the Store's packing makes of it, a borrow of a negative
-// number from its neighbour included.
-static __attribute__((noinline)) unsigned long long R_PackNormalsOutOfRange(const int *n)
-{
-	unsigned long long packed[2];
-	for (int i = 0; i < 2; ++i, n += 4)
-		packed[i] = R_PackBytes(((unsigned long long)n[1] << 32) + (unsigned long long)(long long)n[0],
-		                        ((unsigned long long)n[3] << 32) + (unsigned long long)(long long)n[2]);
-	return R_PackBytes(packed[0], packed[1]);
+	__m256i borrow = _mm256_slli_epi64(_mm256_srai_epi32(components, 31), 32);
+	__m256i bytes = _mm256_min_epu32(_mm256_add_epi32(components, borrow), _mm256_set1_epi32(255));
+	__m128i words = _mm_packs_epi32(_mm256_castsi256_si128(bytes), _mm256_extracti128_si256(bytes, 1));
+	return (unsigned long long)_mm_cvtsi128_si64(_mm_packus_epi16(words, words));
 }
 
 INLINE __m128 R_Weight(unsigned short weight)
@@ -89,9 +77,9 @@ struct SkinAVX2
 		return _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_loadu_ps(a)), _mm_loadu_ps(b), 1);
 	}
 
-	AVX2 INLINE __m256 Positions(const float *a, const float *b, __m128 v)
+	// Either two bone transforms of the same vertex or two vertices of a rigid run.
+	AVX2 INLINE __m256 Positions(const float *a, const float *b, __m256 vv)
 	{
-		__m256 vv = _mm256_set_m128(v, v);
 		__m256 x = _mm256_mul_ps(_mm256_permute_ps(vv, 0x00), Rows(a, b));
 		__m256 y = _mm256_mul_ps(_mm256_permute_ps(vv, 0x55), Rows(a + 4, b + 4));
 		__m256 z = _mm256_mul_ps(_mm256_permute_ps(vv, 0xAA), Rows(a + 8, b + 8));
@@ -118,14 +106,7 @@ struct SkinAVX2
 		__m256 z = _mm256_mul_ps(_mm256_permute_ps(n, 0xAA), _mm256_broadcast_ps((const __m128 *)(m + 8)));
 		n = _mm256_blend_ps(_mm256_add_ps(_mm256_add_ps(y, x), z), _mm256_broadcast_ps((const __m128 *)(m + 12)), 0x88);
 		__m256i i = _mm256_cvttps_epi32(_mm256_add_ps(_mm256_mul_ps(n, scale), offset));
-		if (__builtin_expect(!_mm256_testz_si256(i, _mm256_set1_epi32(~0xFF)), 0))
-		{
-			int out[8];
-			_mm256_storeu_si256((__m256i *)out, i);
-			return R_PackNormalsOutOfRange(out);
-		}
-		__m128i w = _mm_packs_epi32(_mm256_castsi256_si128(i), _mm256_extracti128_si256(i, 1));
-		return (unsigned long long)_mm_cvtsi128_si64(_mm_packus_epi16(w, w));
+		return R_PackNormals(i);
 	}
 
 	template <int BONES>
@@ -136,7 +117,7 @@ struct SkinAVX2
 			return Position(m0, v);
 		else
 		{
-			__m256 p01 = Positions(m0, (const float *)(bones + blend[1]), v);
+			__m256 p01 = Positions(m0, (const float *)(bones + blend[1]), _mm256_set_m128(v, v));
 			__m128 p0 = _mm256_castps256_ps128(p01), p1 = _mm256_extractf128_ps(p01, 1), w1 = R_Weight(blend[2]);
 			if constexpr (BONES == 2)
 				return _mm_add_ps(_mm_mul_ps(_mm_sub_ps(p1, p0), w1), p0);
@@ -147,7 +128,7 @@ struct SkinAVX2
 				sum = _mm_add_ps(_mm_mul_ps(Position((const float *)(bones + blend[3]), v), w2), sum);
 			if constexpr (BONES == 4)
 			{
-				__m256 p23 = Positions((const float *)(bones + blend[3]), (const float *)(bones + blend[5]), v);
+				__m256 p23 = Positions((const float *)(bones + blend[3]), (const float *)(bones + blend[5]), _mm256_set_m128(v, v));
 				__m128 w3 = R_Weight(blend[6]);
 				w0 = _mm_sub_ps(w0, w3);
 				sum = _mm_add_ps(_mm_mul_ps(_mm256_castps256_ps128(p23), w2), sum);
@@ -212,8 +193,33 @@ AVX2 static __attribute__((noinline)) void R_SkinSurface(const XSurfaceSkin *sur
 	}
 	const XRigidVertList *list = surf->vertList;
 	for (unsigned int i = 0; i < surf->vertListCount; ++i, ++list)
-		for (unsigned int vert = list->vertCount; vert; --vert)
+	{
+		unsigned int vert = list->vertCount;
+		if constexpr (MODE == NORMALS_KEPT)
+		{
+			// One matrix for the run, two vertices per iteration. The output
+			// buffer guarantees only 16-byte alignment, even for a pair.
+			for (; vert >= 2; vert -= 2)
+			{
+				const float *m = (const float *)(bones + list->boneOffset);
+				__m256 pos = SkinAVX2::Positions(m, m, SkinAVX2::Rows(arrays.in[0].xyz, arrays.in[1].xyz));
+				__m128i normals = _mm_loadu_si128((const __m128i *)arrays.normalsIn);
+				__m128i first = _mm_loadl_epi64((const __m128i *)&arrays.in[0].colorTexCoord);
+				__m128i second = _mm_loadl_epi64((const __m128i *)&arrays.in[1].colorTexCoord);
+				_mm_storeu_si128((__m128i *)arrays.normalsOut, normals);
+				_mm_stream_ps(arrays.out[0].xyz, _mm256_castps256_ps128(pos));
+				_mm_stream_si128((__m128i *)&arrays.out[0].colorTexCoord, _mm_unpacklo_epi64(first, normals));
+				_mm_stream_ps(arrays.out[1].xyz, _mm256_extractf128_ps(pos, 1));
+				_mm_stream_si128((__m128i *)&arrays.out[1].colorTexCoord, _mm_blend_epi32(second, normals, 12));
+				arrays.normalsIn += 2;
+				arrays.normalsOut += 2;
+				arrays.in += 2;
+				arrays.out += 2;
+			}
+		}
+		for (; vert; --vert)
 			R_SkinVertex<MODE, 1>(bones, &list->boneOffset, &arrays);
+	}
 }
 
 // Store 1401EF0B0  gfx_d3d/r_model_skin.cpp (R_SkinXSurfaceSkinned, r_model_skin.cpp:3479)

@@ -275,6 +275,19 @@ These timings predate the AVX2 requirement. Skinning, visibility and lighting no
 Lighting processes eight directions per iteration and packs 32 channels per store with an eight-channel tail.
 In-game frame rates have not been measured.
 
+Skinning packs all eight normal and tangent components in AVX2, including scaled bones whose components fall outside
+the byte range. A rigid run using cached normals moves two vertices at once. The four interior light-grid rows use
+byte shuffles to repeat boundary colours.
+
+**P0059, Vulkan CPU work.** Register updates compare groups of four float4 values bit for bit. A 256-bit mask
+tracks the registers that need uploading. L8 and A8L8 texture staging expands eight texels at once. Video capture
+splits two rows of 16 pixels at a time into Y, U and V planes, preserving the shader's chroma scaling.
+
+Run `python3 tests/speedups/run.py --standalone` on AVX2 Linux with clang++ to test packing, constant updates and
+pixel conversions without a GPU or game files. The default speedup test run also includes these checks.
+The skinning benchmark reports unit directions and random packed directions separately, using the same bone weights
+in each. Random bytes exercise out-of-range packing far more often than a unit vector does.
+
 **P0058, repeated models at once (Vulkan only).** With `+set r_vulkan 1`, copies of a map model that are seen together are drawn in
 one call. In two views of Seatown that made 1151 draws 985, and 1899 draws 1835. `r_vkModelInstancing 0` turns it off.
 

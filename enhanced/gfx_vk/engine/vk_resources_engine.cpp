@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_pixels.h"
 #include "vk_platform.h"
 
 enum
@@ -437,7 +438,7 @@ static VkDeviceSize StagedBytes(const VkTexture *texture, const VkTextureBox *bo
 }
 
 // A box's texels, tight, as the image takes them. Staging memory may be write-combined: it is only written, in order.
-static void Stage(const VkTexture *texture, const VkTextureBox *box, const u8 *texels, u64 rowPitch, u64 slicePitch,
+__attribute__((target("avx2"))) static void Stage(const VkTexture *texture, const VkTextureBox *box, const u8 *texels, u64 rowPitch, u64 slicePitch,
 	void *staged)
 {
 	const u32 rows = Blocks(texture, box->height);
@@ -454,13 +455,10 @@ static void Stage(const VkTexture *texture, const VkTextureBox *box, const u8 *t
 				continue;
 			}
 			// L8 (0x32) reads as (L, L, L, 1), A8L8 as (L, L, L, A), and the sRGB conversion is the colour's alone
-			const bool alpha = texture->d3dFormat == 0x33;
-			for (u32 x = 0; x < box->width; x++)
-			{
-				const u32 luminance = alpha ? row[2 * x] : row[x];
-				const u32 texel = luminance * 0x010101u | (alpha ? (u32)row[2 * x + 1] : 0xFFu) << 24;
-				memcpy(out + 4 * x, &texel, 4);
-			}
+			if (texture->d3dFormat == 0x33)
+				VkPixels::ExpandRow<true>(row, out, box->width);
+			else
+				VkPixels::ExpandRow<false>(row, out, box->width);
 		}
 	}
 }

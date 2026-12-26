@@ -40,11 +40,8 @@ AVX2 static void R_AddCornersAVX2(const GfxLightGridColors *colors, const unsign
                                   unsigned int corners, unsigned short *channels)
 {
 	enum { WHOLE = GRID_CHANNELS / 16 };
-	__m256i sum[WHOLE];
-	__m128i last = _mm_load_si128((const __m128i *)(channels + WHOLE * 16));
-#pragma clang loop unroll(full)
-	for (int i = 0; i < WHOLE; ++i)
-		sum[i] = _mm256_load_si256((const __m256i *)(channels + i * 16));
+	__m256i sum[WHOLE] = {};
+	__m128i last = _mm_setzero_si128();
 	for (; corners; --corners, ++corner, ++weight)
 	{
 		const unsigned char *in = colors[*corner].rgb[0];
@@ -82,11 +79,11 @@ AVX2 static void R_PackChannels(const unsigned short *channels, unsigned char *o
 }
 
 // Store 1401B3210  gfx_d3d/rb_light.cpp (R_FixedPointBlendLightGridColors)
-void R_FixedPointBlendLightGridColors(const GfxLightGrid *grid, const unsigned short *colorsIndex, const unsigned short *weight,
+AVX2 void R_FixedPointBlendLightGridColors(const GfxLightGrid *grid, const unsigned short *colorsIndex, const unsigned short *weight,
                                       unsigned int colorsCount, GfxLightGridColors *out, const float *origin, const float *a,
                                       const float *b)
 {
-	alignas(32) unsigned short channels[GRID_CHANNELS] = {};
+	alignas(32) unsigned short channels[GRID_CHANNELS];
 	if (colorsCount < 2)  // the original adds the second without a look at the count
 		colorsCount = 2;
 	R_AddCornersAVX2(grid->colors, colorsIndex, weight, colorsCount, channels);
@@ -100,12 +97,12 @@ void R_FixedPointBlendLightGridColors(const GfxLightGrid *grid, const unsigned s
 }
 
 // Store 1401B2A70  gfx_d3d/rb_light.cpp (R_SetLightGridColorsFromIndex's colours: one corner's, with the lights added)
-void sub_1401B2A70(const GfxLightGrid *grid, int colorsIndex, GfxLightGridColors *out, const GfxLightGridColors **colors,
+AVX2 void sub_1401B2A70(const GfxLightGrid *grid, int colorsIndex, GfxLightGridColors *out, const GfxLightGridColors **colors,
                    const float *origin, const float *a, const float *b)
 {
 	if (!data_14442ED08->current.enabled && !b)
 		return;
-	alignas(32) unsigned short channels[GRID_CHANNELS] = {};
+	alignas(32) unsigned short channels[GRID_CHANNELS];
 	const unsigned short corner = 0, weight = 0x100;
 	R_AddCornersAVX2(*colors, &corner, &weight, 1, channels);
 	if (colorsIndex != grid->colorCount - 1)
@@ -116,50 +113,43 @@ void sub_1401B2A70(const GfxLightGrid *grid, int colorsIndex, GfxLightGridColors
 	*colors = out;
 }
 
-// The colour of each texel of the box, row by row: the outside of the box is the 56 directions, and the 8 texels inside
-// repeat a corner's
-static constexpr unsigned char s_texelColor[16][4] = {
-    {0, 1, 2, 3},     {4, 5, 6, 7},     {8, 9, 10, 11},   {12, 13, 14, 15}, {16, 17, 18, 19}, {20, 0, 3, 21},
-    {22, 12, 15, 23}, {24, 25, 26, 27}, {28, 29, 30, 31}, {32, 40, 43, 33}, {34, 52, 55, 35}, {36, 37, 38, 39},
-    {40, 41, 42, 43}, {44, 45, 46, 47}, {48, 49, 50, 51}, {52, 53, 54, 55}};
+// Each interior row has two consecutive outside texels and repeats the first
+// and last colours of a boundary row in the middle. The other rows are contiguous.
+static constexpr unsigned char s_rowStart[16] = {0, 4, 8, 12, 16, 20, 22, 24, 28, 32, 34, 36, 40, 44, 48, 52};
+static constexpr signed char s_repeatRow[16] = {-1, -1, -1, -1, -1, 0, 12, -1, -1, 40, 52, -1, -1, -1, -1, -1};
 
-static inline unsigned int R_Texel(const unsigned char *rgb, unsigned int alpha)
+AVX2 static inline __m128i R_LoadRGBRow(const unsigned char *bytes, int first)
 {
-	return alpha | rgb[0] << 16 | rgb[1] << 8 | rgb[2];
+	// The final row ends at the last byte of the grid.
+	if (first == 52)
+		return _mm_srli_si128(_mm_loadu_si128((const __m128i *)(bytes + GRID_CHANNELS - 16)), 4);
+	return _mm_loadu_si128((const __m128i *)(bytes + first * 3));
 }
 
-AVX2 static void R_WriteTexelsAVX2(const GfxLightGridColors *colors, unsigned int alpha, unsigned char *texels)
+// Store 1401B4C00  gfx_d3d/rb_light.cpp (R_SetLightGridColors)
+AVX2 void R_SetLightGridColors(const GfxLightGridColors *colors, unsigned char primaryLightWeight, unsigned char *texels)
 {
 	const __m128i order = _mm_setr_epi8(2, 1, 0, -1, 5, 4, 3, -1, 8, 7, 6, -1, 11, 10, 9, -1);
-	const __m128i alphas = _mm_set1_epi32((int)alpha);
+	const __m128i outside = _mm_setr_epi8(2, 1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, 5, 4, 3, -1);
+	const __m128i inside = _mm_setr_epi8(-1, -1, -1, -1, 2, 1, 0, -1, 11, 10, 9, -1, -1, -1, -1, -1);
+	const __m128i alphas = _mm_set1_epi32((int)((unsigned int)primaryLightWeight << 24));
+	const unsigned char *bytes = (const unsigned char *)colors;
 	const int nextRow = data_1441904C8, nextSlice = data_1441904CC;
 #pragma clang loop unroll(full)
 	for (int row = 0; row < 16; ++row)
 	{
-		const unsigned char *c = s_texelColor[row];
+		__m128i source = R_LoadRGBRow(bytes, s_rowStart[row]);
 		__m128i four;
-		if (c[3] == c[0] + 3)
-			// the last row's 16 bytes would end past the colours: it is read from 4 bytes before them
-			four = c[0] < 52 ? _mm_loadu_si128((const __m128i *)colors->rgb[c[0]])
-			                 : _mm_srli_si128(_mm_loadu_si128((const __m128i *)(colors->rgb[52] - 4)), 4);
+		if (s_repeatRow[row] < 0)
+			four = _mm_shuffle_epi8(source, order);
 		else
 		{
-			alignas(16) unsigned int t[4];
-			for (int i = 0; i < 4; ++i)
-				t[i] = R_Texel(colors->rgb[c[i]], alpha);
-			_mm_storeu_si128((__m128i *)texels, _mm_load_si128((const __m128i *)t));
-			texels += nextRow;
-			continue;
+			__m128i corners = R_LoadRGBRow(bytes, s_repeatRow[row]);
+			four = _mm_or_si128(_mm_shuffle_epi8(source, outside), _mm_shuffle_epi8(corners, inside));
 		}
-		_mm_storeu_si128((__m128i *)texels, _mm_or_si128(_mm_shuffle_epi8(four, order), alphas));
+		_mm_storeu_si128((__m128i *)texels, _mm_or_si128(four, alphas));
 		texels += (row & 3) == 3 ? nextSlice : nextRow;
 	}
-}
-
-// Store 1401B4C00  gfx_d3d/rb_light.cpp (R_SetLightGridColors)
-void R_SetLightGridColors(const GfxLightGridColors *colors, unsigned char primaryLightWeight, unsigned char *texels)
-{
-	R_WriteTexelsAVX2(colors, (unsigned int)primaryLightWeight << 24, texels);
 }
 
 // Store 1401F0990  gfx_d3d/r_pointlights.cpp (GatherIncidentEnergyInSpaceForLightFromDir)

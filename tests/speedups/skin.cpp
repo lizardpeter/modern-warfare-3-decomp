@@ -23,8 +23,31 @@ static unsigned long long s_kept[MAX_VERTS], s_keep[2][MAX_VERTS + 2];
 static XRigidVertList s_lists[BONES];
 static Random s_random = {0x9E3779B97F4A7C15};
 
+// A unit direction uses 63 as its packed length. Use a separate generator to
+// keep the models and bone weights identical between the benchmark profiles.
+static unsigned int UnitDirection(Random &rng)
+{
+	float x = rng.Unit(), y = rng.Unit(), z = rng.Unit();
+	float length = sqrtf(x * x + y * y + z * z);
+	if (!length)
+		return 0x3F7F7FFE;
+	float scale = 127.0f / length;
+	return 0x3F000000u | (unsigned int)(x * scale + 127.5f) | ((unsigned int)(y * scale + 127.5f) << 8)
+	       | ((unsigned int)(z * scale + 127.5f) << 16);
+}
+
+static void UnitNormals(int count)
+{
+	Random rng = {0xA17D58B9C37E6D5Full};
+	for (int i = 0; i < count; ++i)
+	{
+		unsigned long long normal = UnitDirection(rng);
+		s_verts[i].normalTangent = normal | ((unsigned long long)UnitDirection(rng) << 32);
+	}
+}
+
 // scale 1: bones as the game has them; else also what turns normals out of a byte's range
-static void MakeModel(XSurfaceSkin *surf, int verts, bool deformed, float scale)
+static void MakeModel(XSurfaceSkin *surf, int verts, bool deformed, float scale, const int *counts = nullptr)
 {
 	for (auto &m : s_bones)
 	{
@@ -70,7 +93,7 @@ static void MakeModel(XSurfaceSkin *surf, int verts, bool deformed, float scale)
 		int left = verts;
 		for (int kind = 0; kind < 4; ++kind)
 		{
-			int count = kind == 3 ? left : (int)s_random.Below(left + 1);
+			int count = counts ? counts[kind] : kind == 3 ? left : (int)s_random.Below(left + 1);
 			surf->blendCount[kind] = (short)count;
 			left -= count;
 			for (; count; --count)
@@ -106,47 +129,52 @@ int main(int argc, char **argv)
 #endif
 	if (argc > 2 && !strcmp(argv[2], "bench"))
 	{
-		for (int deformed = 0; deformed < 2; ++deformed)
-			for (int mode = 0; mode < 3; ++mode)
-			{
-				XSurfaceSkin surf;
-				MakeModel(&surf, 2000, deformed, 1);
-				if (deformed)  // as models are: most vertices on one or two bones
+		const Random seed = s_random;
+		for (int profile = 0; profile < 2; ++profile)
+		{
+			printf("%s\n", profile ? "random packed directions (stress)" : "unit directions");
+			s_random = seed;
+			for (int deformed = 0; deformed < 2; ++deformed)
+				for (int mode = 0; mode < 3; ++mode)
 				{
-					surf.blendCount[0] = 900, surf.blendCount[1] = 700, surf.blendCount[2] = 300, surf.blendCount[3] = 100;
-					for (unsigned short &b : s_blend)
-						b &= (BONES - 1) * 0x40;
+					XSurfaceSkin surf;
+					const int counts[] = {900, 700, 300, 100};
+					MakeModel(&surf, 2000, deformed, 1, counts);
+					if (!profile)
+						UnitNormals(2000);
+					const void *in = mode == 2 ? s_kept : nullptr;
+					void *keep = mode ? s_keep[0] : nullptr;
+					double best[2] = {1e9, 1e9};
+					for (int round = 0; round < 60; ++round)
+						for (int which = 0; which < 2; ++which)
+						{
+							double t = Seconds();
+							for (int i = 0; i < 40; ++i)
+								if (which)
+									R_SkinXSurfaceSkinned((XSurface *)&surf, s_bones, (const unsigned long long *)in,
+									                      (unsigned long long *)keep, s_out[1]);
+								else
+									original(&surf, s_bones, in, keep, s_out[0]);
+							t = (Seconds() - t) / 40 / 2000 * 1e9;
+							if (t < best[which])
+								best[which] = t;
+						}
+					static const char *const modes[] = {"normals turned", "turned and kept", "kept from before"};
+					printf("%-9s %-17s original %5.1f ns a vertex, AVX2 %5.1f (%.1fx)\n", deformed ? "blended" : "rigid",
+					       modes[mode], best[0], best[1], best[0] / best[1]);
 				}
-				const void *in = mode == 2 ? s_kept : nullptr;
-				void *keep = mode ? s_keep[0] : nullptr;
-				double best[2] = {1e9, 1e9};
-				for (int round = 0; round < 60; ++round)
-					for (int which = 0; which < 2; ++which)
-					{
-						double t = Seconds();
-						for (int i = 0; i < 40; ++i)
-							if (which)
-								R_SkinXSurfaceSkinned((XSurface *)&surf, s_bones, (const unsigned long long *)in,
-								                      (unsigned long long *)keep, s_out[1]);
-							else
-								original(&surf, s_bones, in, keep, s_out[0]);
-						t = (Seconds() - t) / 40 / 2000 * 1e9;
-						if (t < best[which])
-							best[which] = t;
-					}
-				static const char *const modes[] = {"normals turned", "turned and kept", "kept from before"};
-				printf("%-9s %-17s original %5.1f ns a vertex, AVX2 %5.1f (%.1fx)\n", deformed ? "blended" : "rigid",
-				       modes[mode], best[0], best[1], best[0] / best[1]);
-			}
+		}
 		return 0;
 	}
 	int cases = 0;
-	for (int i = 0; i < 6000; ++i)
+	for (int i = 0; i < 8000; ++i)
 	{
 		XSurfaceSkin surf;
 		static const float scales[] = {1, 1, 1.02f, 3, 200, 1e8f};
 		int verts = i % 10 ? s_random.Below(200) : s_random.Below(MAX_VERTS);
-		MakeModel(&surf, verts, i & 1, scales[i % 6]);
+		MakeModel(&surf, verts, i & 1, i < 6000 ? scales[i % 6] : 1);
+		if (i >= 6000)
+			UnitNormals(verts);
 		int mode = (i / 2) % 4;  // the last: kept normals given, and nowhere to keep them
 		const void *in = mode >= 2 ? s_kept : nullptr;
 		for (int side = 0; side < 2; ++side)

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_constant_mask.h"
 #include "vk_pipelines.h"
 #include "vk_latch.h"
 #include "gfx_d3d/d3d9_vertex_element.h"
@@ -79,17 +80,9 @@ static void Fail(const char *what, const char *name)
 	Com_Error(ERR_FATAL, "\x15" "Vulkan: %s%s%s", what, name ? ": " : "", name ? name : "");
 }
 
-static void SetRegisters(StageConstants *constants, u32 firstRegister, const float *values, u32 count)
+static inline void SetRegisters(StageConstants *constants, u32 firstRegister, const float *values, u32 count)
 {
-	for (u32 i = 0; i < count && firstRegister + i < FLOAT_CONSTANTS; i++)
-	{
-		// a pass sets its literals each time it is drawn, nearly always to what they were
-		const u32 c = firstRegister + i;
-		if (!memcmp(constants->values[c], values + i * 4, 16))
-			continue;
-		memcpy(constants->values[c], values + i * 4, 16);
-		constants->copied[c / 32] &= ~(1u << c % 32);
-	}
+	VkConstantMask::Set(constants->values, constants->copied, firstRegister, values, count);
 }
 
 static void DropCameraRows(u32 first, u32 count);
@@ -274,22 +267,16 @@ static bool GiveStates(GfxDevice *device, const GfxCmdBufState *state, bool pixe
 	return true;
 }
 
-// The set of c0 to c<count - 1>.
-static void FirstConstants(u32 count, u32 bits[CONSTANT_WORDS])
-{
-	for (u32 i = 0; i < CONSTANT_WORDS; i++)
-		bits[i] = count >= i * 32 + 32 ? 0xFFFFFFFFu : count > i * 32 ? (1u << (count - i * 32)) - 1 : 0;
-}
+static_assert(CONSTANT_WORDS == 8);
 
+__attribute__((target("avx2")))
 static bool GiveConstants(GfxDevice *device, GfxVkStage stage, const VkEngineShader *shader)
 {
 	if (!shader->floatConstants)
 		return true;
 	StageConstants *constants = &s_constants[stage];
 	const u32 size = shader->floatConstants * 16;
-	u32 missing = 0;
-	for (u32 i = 0; i < CONSTANT_WORDS; i++)
-		missing |= shader->readConstants[i] & ~constants->copied[i];
+	const bool missing = VkConstantMask::Missing(shader->readConstants, constants->copied);
 	const bool still = stage == GFXVK_VS && vkLatch.still && s_cameraRowCount;
 	if (missing || still)
 	{
@@ -307,7 +294,7 @@ static bool GiveConstants(GfxDevice *device, GfxVkStage stage, const VkEngineSha
 		memcpy(upload.data, constants->values, count * 16);
 		constants->buffer = upload.buffer;
 		constants->offset = upload.offset;
-		FirstConstants(shader->floatConstants, constants->copied);
+		VkConstantMask::Prefix(shader->floatConstants, constants->copied);
 		for (u32 i = 0; i < cameraRowCount; i++)
 		{
 			const CameraRows *rows = &s_cameraRows[i];
@@ -679,7 +666,7 @@ VkEngineShader *VkShader_Create(GfxVkStage stage, const u32 *program, u32 tokens
 		made->shader.shader->identity[0] = hash[0];
 		made->shader.shader->identity[1] = hash[1];
 		made->shader.floatConstants = converted.floatConstantCount;
-		FirstConstants(converted.floatConstantCount, made->shader.readConstants);
+		VkConstantMask::Prefix(converted.floatConstantCount, made->shader.readConstants);
 		for (u32 i = 0; i < CONSTANT_WORDS && !converted.floatConstantsRelative; i++)
 			made->shader.readConstants[i] = converted.floatConstants[i];
 		made->shader.intConstants = converted.intConstants || converted.boolConstants;

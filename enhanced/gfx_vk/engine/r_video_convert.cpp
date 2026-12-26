@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "engine.h"
+#include "vk_pixels.h"
 #include "gfx_copy.h"
 #include "vk_platform.h"
 #include "gfx_d3d/r_init.h"
@@ -162,29 +163,6 @@ extern "C" void Vk_sub_14021BF30()
 	const int height = convert->height;
 	// the system memory texture's rows are width * 4 bytes apart, what the original took every driver's to be (B0035)
 	VkTexture_ReadBack(target, readback->shadow, (u32)width * 4);
-	const unsigned char *pixels = readback->shadow;
-	unsigned char *planeY = convert->planeY;
-	unsigned char *planeU = convert->planeU;
-	unsigned char *planeV = convert->planeV;
-	for (int y = 0; y < height; y += 2)
-	{
-		const unsigned char *upper = pixels + (long long)(y * width * 4);
-		const unsigned char *lower = pixels + (long long)(y * width * 4 + width * 4);
-		unsigned char *upperY = planeY + (long long)(y * width);
-		unsigned char *lowerY = planeY + (long long)(y * width + width);
-		for (int x = 0; x < width; x += 2)
-		{
-			upperY[0] = upper[2];
-			upperY[1] = upper[6];
-			lowerY[0] = lower[2];
-			lowerY[1] = lower[6];
-			*planeU++ = lower[5] + lower[1] + upper[5] + upper[1];
-			*planeV++ = upper[0] + lower[4] + lower[0] + upper[4];
-			upper += 8;
-			lower += 8;
-			upperY += 2;
-			lowerY += 2;
-		}
-	}
+	VkPixels::Split420(readback->shadow, width, height, convert->planeY, convert->planeU, convert->planeV);
 	R_InitCmdBufState(&gfxCmdBufState);
 }
