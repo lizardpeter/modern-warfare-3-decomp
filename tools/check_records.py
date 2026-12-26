@@ -21,7 +21,7 @@ KINDS = {"security", "crash", "hang", "logic", "ub", "robustness", "limit", "pre
 def main():
     builds = {b["id"]: b for b in config()["build"]}
     errors = []
-    inventories = {}
+    inventories, recorded = {}, {}
     harness = (ROOT / "tests" / "differential" / "run.py").is_file()
     for i, r in enumerate(read_tsv(ROOT / "records" / "functions.tsv"), 2):
         where = f"records/functions.tsv:{i}"
@@ -31,7 +31,13 @@ def main():
         if r["status"] not in LADDER:
             errors.append(f"{where}: unknown status {r['status']}")
             continue
-        inv = inventories.setdefault(r["build"], load(r["build"]))
+        key = (r["build"], r["va"])
+        if key in recorded:
+            errors.append(f"{where}: duplicate function {key[0]}:{key[1]} (first recorded at line {recorded[key]})")
+        recorded[key] = i
+        if r["build"] not in inventories:
+            inventories[r["build"]] = load(r["build"])
+        inv = inventories[r["build"]]
         if inv and r["va"] not in inv:
             errors.append(f"{where}: {r['va']} is not a known function of {r['build']}")
         level = LADDER.index(r["status"])

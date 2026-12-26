@@ -6,6 +6,7 @@
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/r_buffers.h"
 #include "qcommon/dvar.h"
+#include "qcommon/threads.h"
 #include "universal/q_shared.h"
 
 #include <string.h>
@@ -111,6 +112,22 @@ void RB_SetGammaRamp(const unsigned short *ramp)
 	device->lpVtbl->SetGammaRamp(device, dx.targetWindowIndex, 0, &gamma);  // D3DSGR_NO_CALIBRATION
 }
 
+// Store 1401A90B0  gfx_d3d/rb_backend.cpp:6706
+// The render thread acknowledges a remote screen update on both sides of the wait.
+void RB_CheckSkipRemoteScreenUpdate()
+{
+	if (data_14442F450)
+	{
+		data_14442F44C = 1;
+		data_14442F44A = true;
+		do
+			Sys_Sleep(1);
+		while (data_14442F450);
+		data_14442F44A = false;
+		data_14442F44C = 1;
+	}
+}
+
 // Store 1401AC5D0  gfx_d3d/rb_backend.cpp:6140
 // Whether the front end is done with the frame, or has given it up. While it isn't, a remote screen update (the main
 // thread drawing by itself) gets the device: the render thread says so and sleeps until the updates end.
@@ -118,16 +135,7 @@ int RB_IsFinishReady()
 {
 	if (data_14418F0F8->finishReady || data_14418F0F8->abortReady)
 		return 1;
-	if (data_14442F450)
-	{
-		data_14442F44C = 1;
-		data_14442F44A = true;
-		do
-			Sleep(1);
-		while (data_14442F450);
-		data_14442F44A = false;
-		data_14442F44C = 1;
-	}
+	RB_CheckSkipRemoteScreenUpdate();
 	return 0;
 }
 
@@ -155,9 +163,9 @@ void RB_Draw3D()
 	R_ProcessWorkerCmdsWithTimeout(RB_IsFinishReady, 1);
 }
 
-// Runs a list of render commands up to the one with id 0 (rb_backend.cpp:5933; inlined in the Store build): each
-// handler moves the list's position past its command. Then draws what the 2D batch still holds.
-static void RB_ExecuteRenderCommandsLoop(const void *cmds)
+// Store 1401ABE20  gfx_d3d/rb_backend.cpp:5933 (also inlined in RB_CallExecuteRenderCommands)
+// Each handler advances the list past its command. At the end marker, draw what the 2D batch still holds.
+void RB_ExecuteRenderCommandsLoop(const void *cmds)
 {
 	GfxRenderCommandExecState execState;
 	execState.cmd = (const GfxCmdHeader *)cmds;

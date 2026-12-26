@@ -843,6 +843,7 @@
 {"path": "WebM_atvi_opt/vpx/vpx_scale/generic/yv12config.c", "subsystem": "WebM_atvi_opt"}
 {"path": "WebM_atvi_opt/vpx/vpx_scale/generic/yv12extend.c", "subsystem": "WebM_atvi_opt"}
 {"path": "_external/crt", "subsystem": "_external"}
+{"path": "_external/crt/stdio.h", "subsystem": "_external"}
 {"path": "aim_assist/aim_assist.cpp", "subsystem": "aim_assist"}
 {"path": "aim_assist/aim_target_mp.cpp", "subsystem": "aim_assist"}
 {"path": "bgame/bg_animation_mp.cpp", "subsystem": "bgame"}

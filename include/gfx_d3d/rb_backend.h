@@ -3,6 +3,7 @@
 
 #include "gfx_d3d/r_init.h"  // g_frontEndSwapFrame, g_gpuSwapFrame, sub_1401E04D0
 #include "gfx_d3d/r_state.h"
+#include "gfx_d3d/rb_shadow.h"
 
 struct dvar_t;
 
@@ -38,6 +39,15 @@ struct GfxDrawList
 	char unknown0[0x110];
 };
 
+// The input that initializes a source state for this view.
+struct GfxCmdBufInput
+{
+	char unknown0[0x680];
+	const GfxBackEndData *data;
+	char unknown688[8];
+};
+static_assert(sizeof(GfxCmdBufInput) == 0x690, "GfxCmdBufInput (Store)");
+
 // One view of the frame (GfxViewInfo, as far as read).
 struct GfxViewInfo
 {
@@ -49,41 +59,65 @@ struct GfxViewInfo
 	int dynamicShadowType;        // 1: SHADOW_MAP
 	bool needsFloatZ;             // the scene's depth is drawn into R_RENDERTARGET_FLOAT_Z first
 	bool needsDistortionResolve;  // the emissive surfaces read the scene so far
-	char unknown1B6[0x340 - 0x1B6];
-	char input[0x9D0 - 0x340];    // GfxCmdBufInput
+	char unknown1B6[0x330 - 0x1B6];
+	const void *displayCmds;
+	char unknown338[8];
+	GfxCmdBufInput input;
 	int renderTargetId;
 	char unknown9D4[0x9DC - 0x9D4];
 	bool isPIPScene;
 	char unknown9DD[0x9E0 - 0x9DD];
 	int clientIndex;
-	char unknown9E4[0xA10 - 0x9E4];
+	int sunShadowmapSize;
+	int sunShadowRenderTargetId;
+	char unknown9EC[0x9FC - 0x9EC];
+	bool ssaoEnabled;      // r_ssao != 0 && r_ssaoStrength > 0
+	bool ssaoLowQuality;   // r_ssao == 1
+	bool ssaoDownsample;
+	char unknown9FF;
+	int ssaoDebug;         // 0 off, 1 FloatZ, 2 calculated, 3 blurred, 4 applied
+	float ssaoStrength;
+	float ssaoPower;
+	float ssaoBlurRadius;
 	int sceneResolveRenderTargetId;
 	char unknownA14[4];
-	GfxDrawList drawList[6];
-	char unknown1078[0x14C0 - 0x1078];
+	GfxDrawList drawList[10];  // sun partitions at 3, 4 and spot shadows from 6
+	char unknown14B8[8];
 };
 static_assert(__builtin_offsetof(GfxViewInfo, dynamicShadowType) == 0x1B0, "GfxViewInfo::dynamicShadowType (Store)");
 static_assert(__builtin_offsetof(GfxViewInfo, input) == 0x340, "GfxViewInfo::input (Store)");
 static_assert(__builtin_offsetof(GfxViewInfo, renderTargetId) == 0x9D0, "GfxViewInfo::renderTargetId (Store)");
 static_assert(__builtin_offsetof(GfxViewInfo, clientIndex) == 0x9E0, "GfxViewInfo::clientIndex (Store)");
+static_assert(__builtin_offsetof(GfxViewInfo, sunShadowmapSize) == 0x9E4, "sunShadowmapSize (Store)");
+static_assert(__builtin_offsetof(GfxViewInfo, ssaoEnabled) == 0x9FC, "ssaoEnabled (Store)");
+static_assert(__builtin_offsetof(GfxViewInfo, ssaoDebug) == 0xA00, "ssaoDebug (Store)");
+static_assert(__builtin_offsetof(GfxViewInfo, ssaoBlurRadius) == 0xA0C, "ssaoBlurRadius (Store)");
 static_assert(__builtin_offsetof(GfxViewInfo, sceneResolveRenderTargetId) == 0xA10, "sceneResolveRenderTargetId (Store)");
 static_assert(__builtin_offsetof(GfxViewInfo, drawList[5]) == 0xF68, "GfxViewInfo::drawList (Store)");
+static_assert(__builtin_offsetof(GfxViewInfo, drawList[6]) == 0x1078, "spot draw lists (Store)");
 static_assert(sizeof(GfxViewInfo) == 0x14C0, "GfxViewInfo (Store)");
 struct GfxBackEndData
 {
-	char unknown0[0x1640];
+	char unknown0[0x1100];
+	GfxViewParms viewParms[4];
 	GfxMeshData mesh[5];      // 4: the sparks'
 	char smodelVerts[0x2000][0x20];        // vertices for the static model cache, packed
 	unsigned short smodelCacheIndex[256];  // the cache entries they are for
 	unsigned int smodelCacheCount;
 	char unknown41934[4];
 	unsigned int modelLightingPatchCount;
-	char unknown4193C[0x419C0 - 0x4193C];
+	char unknown4193C[0x41974 - 0x4193C];
+	unsigned int sceneLightHasShadowMap[8];
+	char unknown41994[0x419C0 - 0x41994];
 	GfxDynamicBuffer *skinnedCacheVb;
 	IDirect3DQuery9 *endFence;  // the event query issued when its 3D views were drawn
-	char unknown419D0[0x419E0 - 0x419D0];
+	void *tempSkinBuf;
+	unsigned int tempSkinUsed;
+	char unknown419DC[4];
 	IDirect3DIndexBuffer9 *preTessIb;
-	char unknown419E8[0x41A30 - 0x419E8];
+	int viewParmCount;
+	char unknown419EC[0x41A28 - 0x419EC];
+	struct GfxCmdArray *commands;
 	unsigned int viewInfoIndex;
 	unsigned int viewInfoCount;
 	unsigned int pipInfoCount;
@@ -92,18 +126,36 @@ struct GfxBackEndData
 	const void *cmds;         // the 2D render commands, ended by one with id 0
 	char unknown41A50[0x41A68 - 0x41A50];
 	unsigned int frameFlags;  // drawType; bit 0: a frame to draw (not only commands), bit 1: 2D commands and a swap
-	char unknown41A6C[0x41A7C - 0x41A6C];
+	int renderFromBackEnd;
+	volatile int shadowReady;
+	volatile int opaqueReady;
+	volatile int emissiveReady;
 	volatile int finishReady;  // the front end is done with the frame
 	volatile int abortReady;   // ... or has given it up
 	int endSwapFrame;          // the swap frame it is (g_frontEndSwapFrame)
-	char unknown41A88[0x42200 - 0x41A88];
+	char unknown41A88[0x41F40 - 0x41A88];
+	GfxSunShadowPartition sunShadowPartitions[2];
 	unsigned int spotShadowCount;
-	char unknown42204[0x110800 - 0x42204];
+	char unknown42204[0x42210 - 0x42204];
+	GfxSpotShadow spotShadows[4];
+	char unknown429D0[0x110800 - 0x429D0];
 	FxSparkMeshData sparkData[64];
 	GfxParticleCloud cloudData[256];
 	char unknown115E00[0x13AD10 - 0x115E00];
 	char modelLightingPatchList[0x18AD80 - 0x13AD10];  // GfxModelLightingPatch
 };
+static_assert(__builtin_offsetof(GfxViewInfo, displayCmds) == 0x330, "displayCmds (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, sunShadowPartitions) == 0x41F40, "sunShadowPartitions (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, spotShadows) == 0x42210, "spotShadows (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, tempSkinBuf) == 0x419D0, "tempSkinBuf (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, renderFromBackEnd) == 0x41A6C, "renderFromBackEnd (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, shadowReady) == 0x41A70, "shadowReady (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, opaqueReady) == 0x41A74, "opaqueReady (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, emissiveReady) == 0x41A78, "emissiveReady (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, viewParms) == 0x1100, "viewParms (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, sceneLightHasShadowMap) == 0x41974, "sceneLightHasShadowMap (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, viewParmCount) == 0x419E8, "viewParmCount (Store)");
+static_assert(__builtin_offsetof(GfxBackEndData, commands) == 0x41A28, "commands (Store)");
 static_assert(__builtin_offsetof(GfxBackEndData, endSwapFrame) == 0x41A84, "GfxBackEndData::endSwapFrame (Store)");
 static_assert(__builtin_offsetof(GfxBackEndData, endFence) == 0x419C8, "GfxBackEndData::endFence (Store)");
 static_assert(__builtin_offsetof(GfxBackEndData, smodelCacheIndex) == 0x41730, "GfxBackEndData::smodelCacheIndex (Store)");
@@ -139,7 +191,7 @@ void sub_1401BC8F0();
 void sub_1401C2DB0(int arg);
 void RB_BeginFrame(const GfxBackEndData *data);
 
-extern const GfxBackEndData *data_144440B80;  // frontEndDataOut: the back end data the front end is filling
+extern GfxBackEndData *data_144440B80;  // frontEndDataOut: the back end data the front end is filling
 extern int data_144435C9C;                    // the frame whose GPU completion sub_1401E04D0 waits for
 void sub_1401F3630();
 void sub_1401F5560();
@@ -187,13 +239,15 @@ struct GfxDrawList;
 struct Material;
 extern int data_144190484;           // g_inRenderCommandFrame
 extern bool data_14442F44A;          // r_glob.isRenderingRemoteUpdate
-extern int data_14442F44C;           // r_glob.screenUpdateNotify
+extern volatile int data_14442F44C;  // r_glob.screenUpdateNotify
 extern volatile int data_14442F450;  // r_glob.remoteScreenUpdateNesting
 extern const dvar_t *r_gamma;
 extern const dvar_t *r_ignoreHwGamma;
 extern const dvar_t *r_blacklevel;
 typedef void (*RenderCommandHandler)(GfxRenderCommandExecState *execState);
 extern const RenderCommandHandler RB_RenderCommandTable[];
+void RB_ExecuteRenderCommandsLoop(const void *cmds);
+void RB_CheckSkipRemoteScreenUpdate();
 int RB_IsFinishReady();
 int RB_SwapTimeout();
 void RB_InitSceneViewport();

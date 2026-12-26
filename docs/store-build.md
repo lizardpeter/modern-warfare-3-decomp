@@ -81,3 +81,68 @@ the point black-ops-2-decomp's P0002 replaces (raw input on a thread of its own)
 
 Inventory every Store-only difference here as it is found: these are where `src/` follows the Store build rather
 than the Xbox 360 reference.
+
+## Projection and geometry math
+
+The Store's `FinitePerspectiveMatrix` (`1403081A0`) uses the row-vector convention with clip
+`w = z`. Its depth entries are `-zFar / (zNear - zFar)` and `zNear * zFar / (zNear - zFar)`,
+mapping near to 0 and far to 1. The Xenon reference (`825DC1D0`) maps near to 1 and far to 0.
+For an infinite far plane the Store (`140308290`) uses `2047/2048` (float bits `3F7FE000`) for
+both projection scales and for the limiting depth, with `-zNear * 2047/2048` as the translation.
+Xenon (`825DC318`) uses unscaled reciprocal tangents and depth `zNear / z`.
+
+`140026030` is a three-component in-place normalization returning the original length.
+`PerpendicularVector` tail-calls it at `140309E88`, where the Xenon function (`825D94B8`) inlines
+normalization. The call-graph pair with `Vec3Cross` has the wrong signature. `Vec3Normalize` is
+the descriptive name used for the Store helper.
+
+## Physics body and world layout
+
+The physics body IDs that the Xenon PDB declares as `int` hold pointers. In the Store build, for example,
+`Phys_ObjGetPosition` (14024C720) passes the entire first argument through to `dBodyGetPosition`, and
+`Phys_ObjGetSaveIndex` (14024C940) dereferences it at +0x20 for the world. The reconstruction uses
+`dxBody *` for those IDs. The five worlds in `physGlob` (1448E0B00) have a stride of 0x14D70 in
+`Phys_AddJitterRegion`. `Phys_GetWorldData` indexes the following array at 144948E30 with a stride of
+0x130, eight bytes larger than the x64 prediction from the Xenon PDB. The fields through the vehicle
+contact parameters still agree with the predicted offsets.
+
+## Dvar layout and registration
+
+The Store MP pool at `14895E330` contains 4096 entries of 0x60 bytes. Each stores a name, 32-bit flags,
+a type byte and a modified byte before the current, latched and reset unions at +0x10, +0x20 and +0x30.
+Its domain at +0x40 includes an aligned pointer at +0x48 for enums. The optional validation callback
+occupies +0x50 and the hash chain continues at +0x58. The 1024 buckets start at `1489BE330`.
+The description passed to registration has no slot in the Store entry.
+
+The typed registration functions update the full 32-bit flag mask at TLS +0x28. Loading a save
+still takes a 16-bit extra mask. The script-info loader supplies 0x10 and checks a bounded,
+lowercased name against the Store table at `14056B170` unless the existing entry already has that flag.
+The script loader and the regular loader share the reader at `140313820`.
+
+`Dvar_RegisterColor` adds 0.001 before rounding the scaled components. For type 9 (RGB vectors)
+`Dvar_ValueInDomain` uses the registered maximum, while `Dvar_ClampValueToDomain` clamps to [0, 1].
+Vector copies preserve inactive lanes. Scalar copies can occupy the entire union. Numeric parsing
+only defines its active lanes, so the re-registration tests supply deterministic parser output
+when comparing full-width copies.
+
+## Model layout and visible bounds
+
+The Store model utilities confirm the loader's XModel layout in `tools/assets/store_types.h`.
+`XModelGetLodInfo` (1403509E0) steps by 0x38 bytes, eight more per LOD than predicted from the Xenon
+PDB. After the four LODs the contents, bone info and bounds are at +0x154, +0x158 and +0x164.
+`DObjGetVisibleBounds` (140340B90) uses the bone info of the first model only and retains the empty
+half-size of -131072 on all three axes if no bone contributes.
+
+## Thread contexts and frame handoff
+
+The 11 names at `1405686F0` identify the Store thread indices. The first five are Main, Backend,
+Worker0, Worker1 and Server. The remaining six are Cinematic, Database, Stream, StreamPacket,
+StatsWrite and MJPEG Thread. Each has one entry pointer, thread ID and handle. At startup,
+`Sys_ThreadMain` installs four pointers per context through TLS +0x20. `Com_InitThreadData`
+initializes slots 1 through 3 with strides 0x804, 0x100 and 0x10.
+
+The Store creates the worker event (`144B91410`) in `Sys_InitCmdEvents` and the backend event
+(`144B91418`) in `Sys_SpawnRenderThread`. The first is manual reset and the second auto reset.
+`Sys_WakeRenderer` publishes the frame and signals both. `Sys_RendererSleep` atomically takes the
+pointer. The renderer signals the worker event before decrementing the pending count.
+The Vulkan entry for `Sys_FrontEndSleep` keeps its existing address-based name `sub_140288EE0`.

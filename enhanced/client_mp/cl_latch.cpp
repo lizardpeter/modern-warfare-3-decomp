@@ -62,7 +62,7 @@ static int TestMode()
 // and not another player's or a demo's (then the state isn't predicted to the newest command).
 static bool ViewTurnsFreely()
 {
-	const cg_predictedPlayerState *ps = &cgArray[0].predictedPlayerState;
+	const playerState_s *ps = &cgArray[0].predictedPlayerState;
 	clientActive_t *cl = CL_GetLocalClientGlobals(LOCAL_CLIENT_0);
 	const usercmd_s *newest = &cl->cmds[cl->cmdNumber & 0x7F];
 	return ps->commandTime == newest->serverTime && !(newest->buttons & 0x100000)
@@ -83,7 +83,7 @@ static bool NewestAngles(float angles[2], float *past)
 	// null too when the game draws with Direct3D, which nothing here is to change
 	if (!r_lateLatch || !ViewTurnsFreely())
 		return false;
-	const cg_predictedPlayerState *ps = &cgArray[0].predictedPlayerState;
+	const playerState_s *ps = &cgArray[0].predictedPlayerState;
 	const clientActive_t *cl = CL_GetLocalClientGlobals(LOCAL_CLIENT_0);
 	const bool test = TestMode() == 2;
 	const float pitch = WrapAngle(cl->clViewangles[0] + ps->delta_angles[0]) + (test ? r_lateLatchTestPitch->current.value : 0.0f);

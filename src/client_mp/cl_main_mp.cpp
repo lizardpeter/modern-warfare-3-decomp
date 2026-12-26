@@ -39,3 +39,21 @@ void CL_RunOncePerClientFrame(int msec, float frametime_base)
 		frame_msec = 200;
 	old_com_frameTime = com_frameTime;
 }
+
+// 823466B8  client_mp/cl_main_mp.cpp:6958  Store 1400CFF80
+void CL_SyncGpu(WorkCallback workCallback)
+{
+	cls.gpuSyncedPrevFrame = true;
+	R_SyncGpu(workCallback);
+}
+
+// 82342030  client_mp/cl_main_mp.cpp:1211  Store 1400CA9A0
+bool CL_AnyLocalClientsRunning()
+{
+	for (const clientUIActive_t &client : clientUIActives)
+	{
+		if (client.isRunning)
+			return true;
+	}
+	return false;
+}

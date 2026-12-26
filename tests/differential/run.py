@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Differential tests: every exported reconstructed function against the original, on the same inputs.
 
-    python3 tests/differential/run.py [--build <id>] [--enhanced] [--check-records] [-k <name>]
+    python3 tests/differential/run.py [--build <id>] [--enhanced] [--check-records] [-k <name>] [--jobs N]
 
 Builds the comparison for one build (default: the reference build, CoDMPServer_PC): its original exe and
 build/<build>/recon.dll (tools/build_recon.py), mapped into one emulator (harness.py). Cases live in
@@ -27,6 +27,8 @@ ones enhanced/ overrides, which tests/enhanced/ checks against their patches (re
 --check-records fails if records/functions.tsv claims `matches` (or `integrated`) for a function of this build that
 did not pass here or in the native replay tests (build/<build>/replay-results.tsv, tests/replay/run.py). Results go to build/<build>/test-results.tsv.
 """
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 import importlib.util
 import math
 import re
@@ -161,12 +163,11 @@ def first_diff(a, b):
     return next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
 
 
-def main():
-    build = sys.argv[sys.argv.index("--build") + 1] if "--build" in sys.argv else symbols.retail_builds()[0]
-    only = sys.argv[sys.argv.index("-k") + 1] if "-k" in sys.argv else None
+@lru_cache(maxsize=1)
+def context(build, enhanced):
+    """One emulator per process. Keep all symbols visible even when testing just one function."""
     global ASSERTS
     ASSERTS = bool(symbols.build_spec(build).get("asserts"))
-    enhanced = "--enhanced" in sys.argv
     out = ROOT / "build" / build / ("enhanced" if enhanced else "")
     recon = Image(out / "recon.dll")
     m = Machine(Image(original_exe(build)), recon)
@@ -186,75 +187,105 @@ def main():
     conventions = symbols.conventions(build)
     cases = load_cases()
 
-    results, failed = [], 0
+    return recon, m, referenced, canon, conventions, cases, export_name
+
+
+def compare(task):
+    build, enhanced, r = task
+    recon, m, referenced, canon, conventions, cases, export_name = context(build, enhanced)
+    name = symbols.scoped_name(r["symbol"])
+    if r["source"].startswith("enhanced/") and not cases.get(r["symbol"], cases.get(name, {})).get("faithful_enhanced", False):
+        result = "patched: tests/enhanced"
+        print(f"patched    {r['va']} {name}  ({r['source']}: tests/enhanced)")
+        return [build, r["va"], r["symbol"], 0, result], False
+    case = cases.get(r["symbol"]) or cases.get(name)  # a decorated case name tells overloads apart
+    if case and build in case.get("by_build", {}):
+        # per-build overrides: what a build inlined can't be faked or observed there
+        case = dict(case, **case["by_build"][build])
+    va, target = int(r["va"], 16), recon.exports.get(export_name(r["symbol"]))
+    if case is None or (case.get("builds") and build not in case["builds"]):
+        result = "untested: no case"
+        print(f"untested   {r['va']} {name}")
+        return [build, r["va"], r["symbol"], 0, result], False
+    missing = []
+    fakes = resolve_hooks(without_asserts(case.get("fakes")), build, m, recon, missing)
+    missing = [k for k in missing if symbols.scoped_name(k) in referenced or k in referenced]
+    observe = resolve_hooks(without_asserts(case.get("observe")), build, m, recon)
+    if missing:
+        # the case replaces a function this build doesn't identify yet: the original would run the real one
+        result = f"blocked: needs {', '.join(missing)} identified"
+        print(f"blocked    {r['va']} {name}  (fakes {', '.join(missing)}: not identified in {build} yet)")
+        return [build, r["va"], r["symbol"], 0, result], False
+    for name_, (fn, nargs) in (case.get("imports") or {}).items():
+        m.on_import(name_, (lambda f: lambda mu: f(m, mu))(fn), nargs)
+    verdict, used, faulted = "pass", 0, 0
+    for index, inp in enumerate(case["inputs"]):
+        if isinstance(inp, dict) and inp.get("builds") and build not in inp["builds"]:
+            continue  # an input one build can't be compared on (the input's comment says why)
+        args, setup = (inp["args"], inp.get("setup")) if isinstance(inp, dict) else (inp, None)
+        want = m.call(va, args, case["ret"], setup, fakes, observe, convention=conventions.get(va))
+        if isinstance(want[0], str) and want[0].startswith("fault"):
+            faulted += 1
+            continue  # the original itself crashes on this input: not a usable case
+        got = m.call(target, args, case["ret"], setup, fakes, observe,
+                     convention=recon_convention(r["symbol"], len(args)))
+        if isinstance(got[0], str) and "UC_ERR_INSN_INVALID" in got[0] and trap_at(got[0]):
+            verdict = "blocked: reaches a function not identified in this build yet (a trap)"
+            break
+        # the hooked function, and pointer-sized arguments (q), may be reconstructed code: map them back to the
+        # original's. Integers (i) are values, even when they happen to fall inside the DLL's address range.
+        got_calls = [c if not isinstance(c[0], int) else (canon.code(c[0]),) + tuple(canon.code(x) if k == "q" and isinstance(x, int) else x
+                                                for k, x in zip(observe.get(c[0], ""), c[1:])) for c in got[3]]
+        used += 1
+        ww, gw = canon.writes(want[2]), canon.writes(got[2])
+        if not (same(want[0], got[0]) and want[1] == got[1] and ww == gw and want[3] == got_calls):
+            diff = sorted(a for a in set(ww) | set(gw) if ww.get(a) != gw.get(a))[:int(__import__("os").environ.get("IW5_DIFF", "6"))]
+            verdict = (f"FAIL input {index} args={args!r}\n       original={want[0]!r} recon={got[0]!r} "
+                       f"buffers_equal={want[1] == got[1]} writes_equal={ww == gw} calls_equal={want[3] == got_calls}"
+                       + (f"\n       writes differ at {[(hex(a), ww.get(a), gw.get(a)) for a in diff]} "
+                          "(address, original, recon)" if diff else "")
+                       + "".join(f"\n       buffer {i}: original {a.hex()} recon {b.hex()}"
+                                 for i, (a, b) in enumerate(zip(want[1], got[1])) if a != b)
+                       + (f"\n       calls from #{first_diff(want[3], got_calls)}: original "
+                          f"{want[3][first_diff(want[3], got_calls):][:4]!r}\n              recon    "
+                          f"{got_calls[first_diff(want[3], got_calls):][:4]!r}" if want[3] != got_calls else ""))
+            break
+    if verdict == "pass" and not used:
+        verdict = f"untestable: the original faults on all {len(case['inputs'])} inputs"
+    failed = verdict != "pass" and not verdict.startswith("blocked")
+    tag = "ok  " if verdict == "pass" else ("UNTESTABLE" if verdict.startswith("untestable") else
+                                            "blocked   " if verdict.startswith("blocked") else "FAIL")
+    print(f"{tag} {r['va']} {name}  ({used} cases" + (f"; {faulted} skipped, the original faults" if faulted else "")
+          + ")" + ("" if verdict == "pass" else f"\n     {verdict}"))
+
+    return [build, r["va"], r["symbol"], used, verdict.split("\n")[0]], failed
+
+
+def main():
+    build = sys.argv[sys.argv.index("--build") + 1] if "--build" in sys.argv else symbols.retail_builds()[0]
+    only = sys.argv[sys.argv.index("-k") + 1] if "-k" in sys.argv else None
+    enhanced = "--enhanced" in sys.argv
+    out = ROOT / "build" / build / ("enhanced" if enhanced else "")
+    rows = symbols.read_tsv(out / "recon.symbols.tsv")
+    jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 1
+    if jobs < 1:
+        sys.exit("--jobs must be positive")
+    tasks = []
     for r in sorted(rows, key=lambda r: r["va"]):
         name = symbols.scoped_name(r["symbol"])
         if only and only not in name and only not in r["source"]:
             continue
-        if r["source"].startswith("enhanced/") and not cases.get(r["symbol"], cases.get(name, {})).get("faithful_enhanced", False):
-            results.append([build, r["va"], r["symbol"], 0, "patched: tests/enhanced"])
-            print(f"patched    {r['va']} {name}  ({r['source']}: tests/enhanced)")
-            continue
-        case = cases.get(r["symbol"]) or cases.get(name)  # a decorated case name tells overloads apart
-        if case and build in case.get("by_build", {}):
-            # per-build overrides: what a build inlined can't be faked or observed there
-            case = dict(case, **case["by_build"][build])
-        va, target = int(r["va"], 16), recon.exports.get(export_name(r["symbol"]))
-        if case is None or (case.get("builds") and build not in case["builds"]):
-            results.append([build, r["va"], r["symbol"], 0, "untested: no case"])
-            print(f"untested   {r['va']} {name}")
-            continue
-        missing = []
-        fakes = resolve_hooks(without_asserts(case.get("fakes")), build, m, recon, missing)
-        missing = [k for k in missing if symbols.scoped_name(k) in referenced or k in referenced]
-        observe = resolve_hooks(without_asserts(case.get("observe")), build, m, recon)
-        if missing:
-            # the case replaces a function this build doesn't identify yet: the original would run the real one
-            results.append([build, r["va"], r["symbol"], 0, f"blocked: needs {', '.join(missing)} identified"])
-            print(f"blocked    {r['va']} {name}  (fakes {', '.join(missing)}: not identified in {build} yet)")
-            continue
-        for name_, (fn, nargs) in (case.get("imports") or {}).items():
-            m.on_import(name_, (lambda f: lambda mu: f(m, mu))(fn), nargs)
-        verdict, used, faulted = "pass", 0, 0
-        for index, inp in enumerate(case["inputs"]):
-            if isinstance(inp, dict) and inp.get("builds") and build not in inp["builds"]:
-                continue  # an input one build can't be compared on (the input's comment says why)
-            args, setup = (inp["args"], inp.get("setup")) if isinstance(inp, dict) else (inp, None)
-            want = m.call(va, args, case["ret"], setup, fakes, observe, convention=conventions.get(va))
-            if isinstance(want[0], str) and want[0].startswith("fault"):
-                faulted += 1
-                continue  # the original itself crashes on this input: not a usable case
-            got = m.call(target, args, case["ret"], setup, fakes, observe,
-                         convention=recon_convention(r["symbol"], len(args)))
-            if isinstance(got[0], str) and "UC_ERR_INSN_INVALID" in got[0] and trap_at(got[0]):
-                verdict = "blocked: reaches a function not identified in this build yet (a trap)"
-                break
-            # the hooked function, and pointer-sized arguments (q), may be reconstructed code: map them back to the
-            # original's. Integers (i) are values, even when they happen to fall inside the DLL's address range.
-            got_calls = [c if not isinstance(c[0], int) else (canon.code(c[0]),) + tuple(canon.code(x) if k == "q" and isinstance(x, int) else x
-                                                    for k, x in zip(observe.get(c[0], ""), c[1:])) for c in got[3]]
-            used += 1
-            ww, gw = canon.writes(want[2]), canon.writes(got[2])
-            if not (same(want[0], got[0]) and want[1] == got[1] and ww == gw and want[3] == got_calls):
-                diff = sorted(a for a in set(ww) | set(gw) if ww.get(a) != gw.get(a))[:int(__import__("os").environ.get("IW5_DIFF", "6"))]
-                verdict = (f"FAIL input {index} args={args!r}\n       original={want[0]!r} recon={got[0]!r} "
-                           f"buffers_equal={want[1] == got[1]} writes_equal={ww == gw} calls_equal={want[3] == got_calls}"
-                           + (f"\n       writes differ at {[(hex(a), ww.get(a), gw.get(a)) for a in diff]} "
-                              "(address, original, recon)" if diff else "")
-                           + "".join(f"\n       buffer {i}: original {a.hex()} recon {b.hex()}"
-                                     for i, (a, b) in enumerate(zip(want[1], got[1])) if a != b)
-                           + (f"\n       calls from #{first_diff(want[3], got_calls)}: original "
-                              f"{want[3][first_diff(want[3], got_calls):][:4]!r}\n              recon    "
-                              f"{got_calls[first_diff(want[3], got_calls):][:4]!r}" if want[3] != got_calls else ""))
-                break
-        if verdict == "pass" and not used:
-            verdict = f"untestable: the original faults on all {len(case['inputs'])} inputs"
-        failed += verdict != "pass" and not verdict.startswith("blocked")
-        results.append([build, r["va"], r["symbol"], used, verdict.split("\n")[0]])
-        tag = "ok  " if verdict == "pass" else ("UNTESTABLE" if verdict.startswith("untestable") else
-                                                "blocked   " if verdict.startswith("blocked") else "FAIL")
-        print(f"{tag} {r['va']} {name}  ({used} cases" + (f"; {faulted} skipped, the original faults" if faulted else "")
-              + ")" + ("" if verdict == "pass" else f"\n     {verdict}"))
+        tasks.append((build, enhanced, r))
+
+    # Each worker imports its own cases, including their closures and import models.
+    # Only the parent writes results, in the same address order as a serial run.
+    if jobs > 1 and len(tasks) > 1:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(tasks))) as pool:
+            checked = list(pool.map(compare, tasks))
+    else:
+        checked = list(map(compare, tasks))
+    results = [row for row, _ in checked]
+    failed = sum(bad for _, bad in checked)
 
     (out / "test-results.tsv").write_text("build\tva\tsymbol\tcases\tresult\n" +
                                           "".join("\t".join(map(str, x)) + "\n" for x in results))
@@ -264,8 +295,8 @@ def main():
     if not enhanced and replay.exists():
         passed |= {r["va"] for r in symbols.read_tsv(replay) if r["result"] == "pass"}
     if "--check-records" in sys.argv:
+        ran = {x[1] for x in results} | passed  # with -k, only the functions that ran
         for rec in symbols.read_tsv(ROOT / "records" / "functions.tsv"):
-            ran = {x[1] for x in results} | passed  # with -k, only the functions that ran
             if rec["src"].startswith("external/"):
                 continue  # a library's function: tests/library/run.py
             if rec["build"] == build and rec["status"] in MATCHED and rec["va"] not in passed and \

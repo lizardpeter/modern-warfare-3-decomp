@@ -9,7 +9,7 @@ struct GfxDrawList;
 struct GfxSunShadowPartition
 {
 	GfxViewport viewport;
-	char unknown10[0x160 - 0x10];
+	GfxViewParms viewParms;
 };
 static_assert(sizeof(GfxSunShadowPartition) == 0x160, "GfxSunShadowPartition (Store)");
 
@@ -28,12 +28,17 @@ static_assert(__builtin_offsetof(GfxDrawSunShadowMapData, renderTargetId) == 0x1
 
 struct GfxSpotShadow
 {
-	char unknown0[0x1D0];
+	char unknown0[0x60];
+	GfxViewport viewport;
+	GfxViewParms viewParms;
+	char unknown1C0[0x10];
 	int renderTargetId;
 	char unknown1D4[0x1E4 - 0x1D4];
 	int clearScreen;               // the first shadow in its target clears it
 	const GfxMeshData *clearMesh;  // a quad over this shadow's part of the target
 };
+static_assert(__builtin_offsetof(GfxSpotShadow, viewport) == 0x60, "GfxSpotShadow::viewport (Store)");
+static_assert(__builtin_offsetof(GfxSpotShadow, viewParms) == 0x70, "GfxSpotShadow::viewParms (Store)");
 static_assert(__builtin_offsetof(GfxSpotShadow, renderTargetId) == 0x1D0, "GfxSpotShadow::renderTargetId (Store)");
 static_assert(__builtin_offsetof(GfxSpotShadow, clearScreen) == 0x1E4, "GfxSpotShadow::clearScreen (Store)");
 static_assert(__builtin_offsetof(GfxSpotShadow, clearMesh) == 0x1E8, "GfxSpotShadow::clearMesh (Store)");

@@ -16,8 +16,8 @@ SPECS = [
     ("sub_14011AE30", "i"), ("sub_140054890", ""), ("sub_1400D74F0", ""),
 ]
 ACTIONS = {
-    "sub_140315DE0": "qs", "sub_140114650": "b", "sub_14011C0A0": "i",
-    "sub_1402F2C50": "i", "sub_1402E4A30": "", "sub_140315310": "qi",
+    "Dvar_SetString": "qs", "sub_140114650": "b", "sub_14011C0A0": "i",
+    "sub_1402F2C50": "i", "sub_1402E4A30": "", "Dvar_SetBool": "qb",
     "sub_1400ED0F0": "q", "sub_14025E800": "is", "sub_1400E19D0": "q",
     "sub_140276C00": "ii", "sub_14027B680": "i", "sub_140274490": "i",
     "sub_14001DC20": "i", "sub_14020E3C0": "i", "sub_140113E00": "i",

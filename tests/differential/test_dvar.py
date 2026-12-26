@@ -58,3 +58,48 @@ CASES = [
 CASES += [{"name": "Dvar_ClearModified", "ret": "void", "builds": ["iw5mp_ship"],
            "inputs": [{"args": [DVAR], "setup": lambda w, b=b: w.write(DVAR, bytes(range(b, b + 0x20)))}
                       for b in (0, 1, 0x80)]}]
+
+
+# Preserve pre-existing bits in the TLS word, even for zero flags. Win64 leaves padding
+# and inactive bytes in DvarValue and DvarLimits unspecified.
+def registration(kind, signature, values):
+    from harness import TLS_BLOCK
+
+    def setup(w, exists, choices):
+        w.u8(FOUND, exists)
+        w.u32(TLS_BLOCK + 0x28, 0x83008000)
+        for i in range(choices):
+            w.ptr(ENUM + 8 * i, w.cstr(str(i)))
+        w.ptr(ENUM + 8 * choices, 0)
+
+    def enum_domain(mu, address):
+        # Do not compare the four padding bytes between the count and the pointer.
+        return struct.unpack("<i4xQ", mu.mem_read(address, 16))
+
+    inputs = []
+    for i, (args, choices) in enumerate(values):
+        for exists in (0, 1):
+            inputs.append({"args": [b"test_dvar\0", *args, FLAGS[i % len(FLAGS)], b"test description\0"],
+                           "setup": lambda w, e=exists, n=choices: setup(w, e, n)})
+    fields = ("d", enum_domain) if kind == "Enum" else tuple(signature)
+    args = (*"sbi", *fields, "s")
+    observe = dict(OBSERVE, Dvar_RegisterNew=args, Dvar_Reregister=("q", *args))
+    CASES.append({"name": "Dvar_Register" + kind, "ret": "uint64", "builds": ["iw5mp_ship"],
+                  "fakes": FAKES, "observe": observe, "inputs": inputs})
+
+
+ENUM = OBJECTS + 0x300
+registration("Enum", None, [([ENUM, index], n) for n in (0, 1, 4, 31) for index in (-1, 0, n - 1, n)])
+registration("String", "ev", [([s], 0) for s in (b"\0", b"value\0", b"long" * 128 + b"\0")])
+registration("Int", "de", [([v, lo, hi], 0) for lo, hi in ((-2**31, 2**31 - 1), (-5, 15), (0, 0))
+                           for v in (lo, hi, 0, -1, 1)])
+VECTORS = [(0., -0., 0.5, 1.), (0.1, 0.2, 0.3, 0.4), (-1., 1.5, 0.75, 100.),
+           (float("inf"), -float("inf"), float("nan"), -0.)]
+for kind, size, signature in (("Vec2", 2, "ee"), ("Vec3", 3, "te"), ("Vec4", 4, "ve"), ("Vec3Color", 3, "te")):
+    registration(kind, signature, [([("f", x) for x in vec[:size] + bounds], 0)
+                                   for vec in VECTORS
+                                   for bounds in (((1.,), (4.,), (0.,)) if kind == "Vec3Color" else
+                                                  ((-1., 1.), (0., 4.), (-0., 0.)))])
+# Include inputs on both sides of the Store's +0.001 before rounding.
+registration("Color", "dv", [([("f", x) for x in vec], 0) for vec in VECTORS +
+                             [tuple((i + d) / 255 for d in (.498, .499, .4995, .5)) for i in range(0, 255, 7)]])

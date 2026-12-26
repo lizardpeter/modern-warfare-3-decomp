@@ -138,8 +138,10 @@ static_assert(sizeof(menuDef_t) == 0xC8 && __builtin_offsetof(menuDef_t, items) 
 
 struct menuData_t
 {
-	unsigned char unknown00[0xA8];
+	int fullScreen;
+	unsigned char unknown04[0xA8 - 4];
 	int cursorItem;
 	unsigned char unknownAC[0x74];
 };
 static_assert(sizeof(menuData_t) == 0x120, "menuData_t");
+static_assert(__builtin_offsetof(menuDef_t, window.dynamicFlags) == 0x58, "menuDef_t::window.dynamicFlags");

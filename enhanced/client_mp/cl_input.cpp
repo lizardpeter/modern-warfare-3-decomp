@@ -143,7 +143,7 @@ void CL_MouseMove(LocalClientNum_t localClientNum, usercmd_s *cmd, float frameti
 	}
 	CL_TakeMouseMovement(cl, &countsX, &countsY);
 	sens = CL_MouseSensitivity();
-	if ((cl->ps.pm_flags & PMF_ON_LADDER_OR_FROZEN) && !CL_Demo_IsPlaying(localClientNum))
+	if ((cl->snap.ps.pm_flags & PMF_ON_LADDER_OR_FROZEN) && !CL_Demo_IsPlaying(localClientNum))
 	{
 		CameraLatch_MouseTurned(false, 0.0f, 0.0f, 0.0f);
 		return;
@@ -195,7 +195,7 @@ void CL_MouseMove(LocalClientNum_t localClientNum, usercmd_s *cmd, float frameti
 	cmd->meleeChargeDist = aimOutput.meleeChargeDist;
 	CL_WrapViewYaw(cl);  // after aim assist, which may turn the view too
 
-	if (CG_GetAirburstMarkDistance(localClientNum, &cl->ps, cmd->buttons, &markDistance))
+	if (CG_GetAirburstMarkDistance(localClientNum, &cl->snap.ps, cmd->buttons, &markDistance))
 	{
 		cmd->buttons |= 0x8000000;
 		cmd->airburstMarkDistance = (unsigned short)markDistance;
@@ -262,7 +262,7 @@ void CL_CreateNewCommands(LocalClientNum_t localClientNum)
 	if (migrationState != CMSTATE_INACTIVE && migrationState != CMSTATE_NEWHOSTCONNECT)
 	{
 		int cmdNumber = ++cl->cmdNumber;
-		MSG_SetDefaultUserCmd(&cl->ps, &cl->cmds[cmdNumber & 0x7F]);
+		MSG_SetDefaultUserCmd(&cl->snap.ps, &cl->cmds[cmdNumber & 0x7F]);
 		s_ticks.valid = false;
 		return;
 	}

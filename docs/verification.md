@@ -24,7 +24,7 @@ builds are linked: the Xbox 360 references aren't run.
 
 ## matches: differential tests
 
-`tests/differential/run.py [--build iw5mp_ship] [--check-records] [-k text]` maps the Store exe and `recon.dll`
+`tests/differential/run.py [--build iw5mp_ship] [--check-records] [-k text] [--jobs N]` maps the Store exe and `recon.dll`
 into one Unicorn machine (`harness.py`, from black-ops-2-decomp) and runs each exported function and its original
 on the same inputs. Cases live in `test_*.py` as `CASES`, keyed by plain name. A case passes when every input gives
 the same return value (floats bit for bit), the same bytes in every buffer passed by pointer, the same writes to
@@ -35,6 +35,11 @@ page at a time so a negative count turned `size_t` faults as the real one would.
 
 `--check-records` fails if `records/functions.tsv` claims `matches` for a function that didn't pass. CI
 (`.github/workflows/check.yml`, job `reconstruction`) builds the DLL and runs the tests with it on every push.
+
+The default is one process. With `--jobs N`, each worker owns an emulator and loads all test cases.
+The parent assigns individual functions to the workers, writes one results table in address order,
+then checks the combined results against the records. Use fewer workers when memory is limited.
+For example, `python3 tests/differential/run.py --jobs 3 --check-records` runs the full stock suite.
 
 First file: `src/universal/q_shared.cpp`, the string utilities (17 functions, `test_q_shared.py`, all passing).
 A deliberate change (`I_CleanChar` on 0x93, signed bytes in `I_strnicmp`) fails, so the comparison discriminates.

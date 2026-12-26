@@ -2,19 +2,12 @@
 #pragma once
 
 #include "gfx_d3d/r_state.h"
-
-struct Sys_TempPriority
-{
-	void *threadHandle;
-	int oldPriority;
-};
+#include "win32/win_threads.h"
 
 extern const dvar_t *r_rendererInUse;
 extern bool data_14442F438;                // gfxMetrics.canSampleVertexFloat: A32B32G32R32F vertex textures work
 extern unsigned long long data_1444361B0;  // time stamp ticks spent creating shaders since the last yield
 
-void Sys_TempPriorityAtLeastNormalBegin(Sys_TempPriority *state);
-void Sys_TempPriorityAtLeastNormalEnd(Sys_TempPriority *state);
 void Load_CreateMaterialPixelShader(const GfxShaderLoadDef *loadDef, MaterialPixelShader *pixelShader);
 void Load_CreateMaterialVertexShader(const GfxShaderLoadDef *loadDef, MaterialVertexShader *vertexShader);
 void sub_1401E6AC0(MaterialPixelShader *pixelShader);

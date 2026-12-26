@@ -4,19 +4,9 @@
 #include "gfx_d3d/r_model_lighting.h"
 #include "gfx_d3d/r_state.h"
 #include "gfx_d3d/r_xsurface.h"
+#include "xanim/xmodel.h"
 
 void sub_1401D6FE0(GfxCmdBufState *state, const XSurface *surf);
-
-struct Material;
-struct XModel  // as far as read (tools/assets/store_types.h has all of it)
-{
-	const char *name;
-	unsigned char numBones, numRootBones;
-	unsigned char numsurfs;                // of all levels of detail together
-	char unknownB[0x58 - 0xB];
-	const Material *const *materialHandles;  // one a surface
-};
-static_assert(__builtin_offsetof(XModel, materialHandles) == 0x58, "XModel::materialHandles (Store)");
 
 // A static model as the world places it (GfxStaticModelDrawInst, as far as read).
 struct GfxStaticModelDrawInst
@@ -75,7 +65,9 @@ static_assert(__builtin_offsetof(GfxStaticModelDrawStream, smodelList) == 0x38, 
 struct GfxSurface;
 struct GfxWorld
 {
-	char unknown0[0x118];
+	char unknown0[0x28];
+	unsigned int lastSunPrimaryLightIndex;
+	char unknown2C[0x118 - 0x2C];
 	const unsigned short *indices;                  // draw.indices
 	char unknown120[0x2B8 - 0x120];
 	unsigned int smodelCount;                       // dpvs.smodelCount
@@ -84,6 +76,7 @@ struct GfxWorld
 	char unknown338[0x340 - 0x338];
 	const GfxStaticModelDrawInst *smodelDrawInsts;  // dpvs.smodelDrawInsts
 };
+static_assert(__builtin_offsetof(GfxWorld, lastSunPrimaryLightIndex) == 0x28, "lastSunPrimaryLightIndex (Store)");
 static_assert(__builtin_offsetof(GfxWorld, indices) == 0x118, "GfxWorld::draw.indices (Store)");
 static_assert(__builtin_offsetof(GfxStaticModelDrawInst, cacheId) == 0x4C, "GfxStaticModelDrawInst::cacheId (Store)");
 static_assert(__builtin_offsetof(GfxWorld, smodelCount) == 0x2B8, "GfxWorld::dpvs.smodelCount (Store)");

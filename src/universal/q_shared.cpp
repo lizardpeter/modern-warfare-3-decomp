@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "universal/q_shared.h"
+#include "qcommon/threads.h"
 
 // 8260BB68  universal/q_shared.cpp:662  Store 14031AA40
 bool I_islower(int c)
@@ -315,4 +316,170 @@ void Info_NextPair(const char **head, char *key, char *value)
 	*o = 0;
 
 	*head = s;
+}
+
+extern unsigned char data_1489F4BA0[11][0x804];
+extern unsigned char data_1489FA3D0[11][0x100];
+extern unsigned char data_1489F4AF0[11][0x10];
+
+// 8260C738  universal/q_shared.cpp:1132  Store 14031A6A0
+void Com_InitThreadData(int context)
+{
+	Sys_SetValue(1, data_1489F4BA0[context]);
+	Sys_SetValue(2, data_1489FA3D0[context]);
+	Sys_SetValue(3, data_1489F4AF0[context]);
+}
+
+// 8260B398  universal/q_shared.cpp:129  Store 14031A420
+unsigned char ColorIndex(unsigned char c)
+{
+	unsigned char index = c - '0';
+	return index < 12 ? index : 7;
+}
+
+// 8260B5A8  universal/q_shared.cpp:268  Store 14031A630
+const char *Com_GetExtensionSubString(const char *path)
+{
+	const char *extension = nullptr;
+	for (; *path; ++path)
+	{
+		if (*path == '.')
+			extension = path;
+		else if (*path == '/' || *path == '\\')
+			extension = nullptr;
+	}
+	return extension ? extension : path;
+}
+
+// 8260B3B8  universal/q_shared.cpp:215  Store 14031A670
+const char *Com_GetFilenameSubString(const char *path)
+{
+	const char *name = path;
+	for (; *path; ++path)
+		if (*path == '/' || *path == '\\')
+			name = path + 1;
+	return name;
+}
+
+// 8260B650  universal/q_shared.cpp:294  Store 14031A700
+void Com_StripExtension(const char *path, char *dest)
+{
+	const char *end = Com_GetExtensionSubString(path);
+	while (path != end)
+		*dest++ = *path++;
+	*dest = 0;
+}
+
+// 8260E218  universal/q_shared.cpp:2085  Store 14031A8F0
+float GetLeanFraction(float lean)
+{
+	return (2.0f - __builtin_fabsf(lean)) * lean;
+}
+
+// 8260CD80  universal/q_shared.cpp:1425  Store 14031B3B0
+int Info_Validate(const char *info)
+{
+	return !strchr(info, '"') && !strchr(info, ';');
+}
+
+// 8260CC08  universal/q_shared.cpp:1364  Store 14031AE70
+void Info_RemoveKey_Big(char *info, const char *key)
+{
+	if (strlen(info) >= 8192)
+		Com_Error(ERR_DROP, "\x15Info_RemoveKey_Big: oversize infostring");
+	if (strchr(key, '\\'))
+		return;
+	do
+	{
+		char *start = info;
+		if (*info == '\\')
+			++info;
+		char name[8192];
+		char *out = name;
+		while (*info != '\\')
+		{
+			if (!*info)
+				return;
+			*out++ = *info++;
+		}
+		*out = 0;
+		++info;
+		while (*info && *info != '\\')
+			++info;
+		if (!strcmp(key, name))
+		{
+			strcpy(start, info);
+			return;
+		}
+	} while (*info);
+}
+
+extern int data_148A06F08;
+extern char data_1489FAED0[2][8192];
+extern char data_1489FEED0[2][8192];
+extern char data_148A02ED0[2][8192];
+
+// 8260C808  universal/q_shared.cpp:1179  Store 14031B3F0
+const char *Info_ValueForKey(const char *info, const char *key)
+{
+	if (!info || !key)
+		return "";
+	data_148A06F08 ^= 1;
+	if (*info == '\\')
+		++info;
+	for (;;)
+	{
+		char name[8192];
+		int length = 0;
+		while (*info != '\\')
+		{
+			if (!*info)
+				return "";
+			name[length++] = *info++;
+			if (length >= 8192)
+				Com_Error(ERR_DROP, "\x15Info_ValueForKey: oversize key %d", length);
+		}
+		name[length] = 0;
+		++info;
+		char *value = Sys_IsMainThread() ? data_1489FAED0[data_148A06F08] :
+		              Sys_IsServerThread() ? data_148A02ED0[data_148A06F08] : data_1489FEED0[data_148A06F08];
+		length = 0;
+		while (*info && *info != '\\')
+		{
+			value[length++] = *info++;
+			if (length >= 8192)
+				Com_Error(ERR_DROP, "\x15Info_ValueForKey: oversize key %d", length);
+		}
+		value[length] = 0;
+		if (!I_stricmp(name, key))
+			return value;
+		if (!*info)
+			return "";
+		++info;
+	}
+}
+
+// 8260EDB0  universal/q_shared.cpp:2300  Store 14031B640
+int IsParentClassname(const char *name, const char *parent)
+{
+	int size = (int)strlen(parent);
+	return !strncmp(name, parent, size) && (!name[size] || name[size] == '_');
+}
+
+// 8260EE38  universal/q_shared.cpp:2317  Store 14031B5B0
+int IsActorClassname(const char *name)
+{
+	return !strncmp(name, "actor_", 6);
+}
+
+// 8260EEE0  universal/q_shared.cpp:2334  Store 14031B5E0
+int IsDynClassname(const char *name)
+{
+	return !strncmp(name, "dyn_", 4);
+}
+
+// 8260EEA8  universal/q_shared.cpp:2328  Store 14031B610
+int IsNodeClassname(const char *name)
+{
+	return !strncmp(name, "node_", 5);
 }

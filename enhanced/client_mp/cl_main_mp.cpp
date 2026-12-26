@@ -93,11 +93,11 @@ double CL_RenderTime()
 	if (s_rt.valid && s_rt.frame == s_frame && s_rt.serverTime == cl->serverTime)
 		return s_rt.renderTime;
 
-	if (cl->snapServerTime != s_rt.snapTime)
+	if (cl->snap.serverTime != s_rt.snapTime)
 	{
-		int interval = cl->snapServerTime - s_rt.snapTime;
+		int interval = cl->snap.serverTime - s_rt.snapTime;
 		s_rt.snapInterval = interval >= 1 && interval <= 500 ? interval : 50;
-		s_rt.snapTime = cl->snapServerTime;
+		s_rt.snapTime = cl->snap.serverTime;
 	}
 	int offset = cl->serverTime - cls.realtime;
 	double fraction = (double)(s_realtimeUs - 1000LL * cls.realtime) / 1000.0;

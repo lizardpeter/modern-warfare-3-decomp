@@ -126,7 +126,7 @@ extern "C" void Vk_RB_StandardDrawCommands(GfxViewInfo *viewInfo)
 	if (developer->current.integer)  // RB_EndSceneDebug: the state its drawing needs; the drawing is compiled out
 	{
 		GfxCmdBufContext context = gfxCmdBufContext;
-		R_InitCmdBufSourceState(context.source, viewInfo->input, 0);
+		R_InitCmdBufSourceState(context.source, &viewInfo->input, 0);
 		memcpy(context.state, &gfxCmdBufState, sizeof(gfxCmdBufState));
 		memset(context.state->vertexShaderConstState, 0, sizeof(context.state->vertexShaderConstState));
 		memset(context.state->pixelShaderConstState, 0, sizeof(context.state->pixelShaderConstState));

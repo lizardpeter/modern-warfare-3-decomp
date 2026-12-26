@@ -13,7 +13,7 @@ extern Material *g_uiCursorMaterial;
 
 int Menu_Count(UiContext *dc);
 void Menu_PaintAll(UiContext *dc);
-void *Menu_GetFocused(UiContext *dc);
+menuDef_t *Menu_GetFocused(UiContext *dc);
 unsigned char sub_1400B4EF0();
 const ScreenPlacement *ScrPlace_GetActivePlacement(int localClientNum);
 void UI_DrawHandlePic(const ScreenPlacement *placement, float x, float y, float w, float h, int horzAlign,

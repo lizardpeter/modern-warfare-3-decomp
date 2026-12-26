@@ -22,7 +22,7 @@
 void CG_StepViewToRenderTime()
 {
 	cg_s *cgameGlob = &cgArray[0];
-	const cg_predictedPlayerState *ps = &cgameGlob->predictedPlayerState;
+	const playerState_s *ps = &cgameGlob->predictedPlayerState;
 	clientActive_t *cl = CL_GetLocalClientGlobals(LOCAL_CLIENT_0);
 	if (ps->commandTime != cl->cmds[cl->cmdNumber & 0x7F].serverTime)
 		return;  // not a prediction to the newest command

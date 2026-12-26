@@ -391,7 +391,7 @@ class Machine:
         self.imports_called = []
         self._ranges = [(img.base, img.base + img.size) for img in images]
         self._ranges += [(TLS_BLOCK, TLS_BLOCK + TLS_SIZE), (OBJECTS, OBJECTS + OBJECTS_SIZE)]
-        self._journal, self._setup_journal = {}, {}
+        self._journal, self._setup_journal = {}, []
         mu.hook_add(UC_HOOK_MEM_WRITE, self._on_write)
         self.tsc = 0
         self._hooked, self._fakes, self._observe, self._at, self.observed = set(), {}, {}, {}, []
@@ -452,8 +452,10 @@ class Machine:
         self._emulated_write(va, data)
 
     def _setup_write(self, va, data):
-        for i in range(len(data)):
-            self._setup_journal.setdefault(va + i, bytes(self.mu.mem_read(va + i, 1)))
+        # Keep whole fixture writes. Undoing them in reverse order restores the
+        # first snapshot even if subsequent setup writes overlap or nest.
+        if data:
+            self._setup_journal.append((va, bytes(self.mu.mem_read(va, len(data)))))
         self.mu.mem_write(va, data)
 
     def read_cstr(self, va, limit=512):
@@ -558,16 +560,20 @@ class Machine:
             # one letter per argument: b = bool/char (low byte), w = unsigned short (low 16 bits: an argument narrower
             # than its slot leaves the rest undefined), i = 32-bit integer, q = pointer-sized, f = float
             # (its 32-bit pattern), s = C string pointer, x = not compared (e.g. a pointer into the caller's stack),
-            # d / e = a pointer compared by the 4 / 8 bytes it points to (a value passed by address on the stack)
+            # d / e / t / v = compare 4 / 8 / 12 / 16 bytes of a value passed by address on the stack.
+            # Tuple signatures may supply a reader (mu, raw) for an argument with nested pointers or padding.
             got = []
             for i, kind in enumerate(spec):
                 raw = self._arg(mu, i, kind)
-                if kind == "x":
+                if callable(kind):
+                    got.append(kind(mu, raw))
+                elif kind == "x":
                     got.append(None)
                 elif kind == "s":
                     got.append(self.read_cstr(raw))
-                elif kind in "de":
-                    got.append(bytes(mu.mem_read(raw & (MASK64 if self.x64 else 0xFFFFFFFF), 4 if kind == "d" else 8)))
+                elif kind in "detv":
+                    width = {"d": 4, "e": 8, "t": 12, "v": 16}[kind]
+                    got.append(bytes(mu.mem_read(raw & (MASK64 if self.x64 else 0xFFFFFFFF), width)))
                 else:
                     got.append(raw & {"q": MASK64 if self.x64 else 0xFFFFFFFF, "b": 0xFF, "w": 0xFFFF}.get(kind, 0xFFFFFFFF))
             self.observed.append((address, *got))
@@ -608,7 +614,7 @@ class Machine:
         # previous call left
         mu.mem_write(STACK + STACK_SIZE - STACK_FILL, b"\xCC" * STACK_FILL)
         mu.mem_write(TLS_BLOCK, self._tls_template + b"\0" * (TLS_SIZE - len(self._tls_template)))
-        self._setup_journal, self.imports_called, self._stub_fault = {}, [], None
+        self._setup_journal, self.imports_called, self._stub_fault = [], [], None
         self._ended = False
         self.tsc = 0x100000000
         self._fakes, self._observe, self._at, self.observed = dict(fakes or {}), dict(observe or {}), dict(at or {}), []
@@ -701,14 +707,20 @@ class Machine:
                 print("trace:", " ".join(f"{a:X}" for a in trace), file=sys.stderr)
         # net changes only, as whole aligned qwords (run.py recognises stored pointers in them)
         changed = {a & ~7 for a in self._journal if bytes(mu.mem_read(a, 1)) != self._journal[a]}
-        writes = {a + i: bytes(mu.mem_read(a + i, 1)) for a in sorted(changed) for i in range(8)}
+        writes = {}
+        for a in sorted(changed):
+            word = bytes(mu.mem_read(a, 8))
+            for i in range(8):
+                writes[a + i] = word[i:i + 1]
         returned_str = None
         if ret == "cstr" and not fault:
             p = mu.reg_read(self._ax) & (MASK64 if self.x64 else 0xFFFFFFFF)
             returned_str = self.read_cstr(p) if p else None  # before rollback: it may point at a written global
-        for a, old in list(self._journal.items()) + list(self._setup_journal.items()):
+        for a, old in self._journal.items():
             mu.mem_write(a, old)
-        self._journal, self._setup_journal = {}, {}
+        for a, old in reversed(self._setup_journal):
+            mu.mem_write(a, old)
+        self._journal, self._setup_journal = {}, []
         observed, self._fakes, self._observe, self._at = self.observed, {}, {}, {}
         if fault:
             return fault, [], writes, observed

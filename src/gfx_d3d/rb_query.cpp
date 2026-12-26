@@ -133,3 +133,37 @@ void RB_FreeOcclusionQueries()
 	}
 	Sys_LeaveCriticalSection(0x26);
 }
+
+// 827A9AE0  gfx_d3d/rb_query.cpp:598  Store 1401B76C0
+void RB_FreeOcclusionQuery(unsigned short handle)
+{
+	Sys_EnterCriticalSection(0x26);
+	occlusionQueryArray[handle].enabled = false;
+	Sys_LeaveCriticalSection(0x26);
+}
+
+// 827A9D28  gfx_d3d/rb_query.cpp:643  Store 1401B7A70
+void RB_SetOcclusionQueryPosition(unsigned short handle, const float *position)
+{
+	OcclusionQuery *query = &occlusionQueryArray[handle];
+	query->position[0] = position[0];
+	query->position[1] = position[1];
+	query->position[2] = position[2];
+	query->isValidPos = true;
+}
+
+// 827A9DD0  gfx_d3d/rb_query.cpp:664  Store 1401B7700
+float RB_GetOcclusionQueryVisibility(unsigned short handle)
+{
+	return occlusionQueryArray[handle].lastVisibility;
+}
+
+// Store 1401B8A40  gfx_d3d/rb_sky.cpp
+void RB_FreeSunSpriteQueries()
+{
+	for (unsigned int i = 0; i < data_14442F468; ++i)
+	{
+		RB_FreeOcclusionQuery(data_144190968[i].occlusionQuery);
+		data_144190968[i].occlusionQuery = 0xFFFF;
+	}
+}

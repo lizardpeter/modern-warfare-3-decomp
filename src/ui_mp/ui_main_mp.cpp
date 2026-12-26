@@ -3,6 +3,8 @@
 // Each function: the reference VA (iw5mp_xenon) and original line from its PDB, then the Store VA (iw5mp_ship,
 // records/names.tsv). The Store build is the behaviour reproduced.
 #include "ui_mp/ui_main_mp.h"
+#include "ui/ui_shared.h"
+#include "client_mp/client_mp.h"
 
 extern UiContext g_uiDC;                    // uiInfo.uiDC
 extern int g_clientConnectionState;         // clientUIActives[0].connectionState (0: disconnected)
@@ -16,9 +18,7 @@ extern Font_s *g_uiBigFont, *g_uiSmallFont, *g_uiTextFont, *g_uiExtraBigFont;  /
 extern Material *g_uiCursorMaterial;
 extern const float g_buildNumberColor[4];
 
-int Menu_Count(UiContext *dc);
 void Menu_PaintAll(UiContext *dc);
-void *Menu_GetFocused(UiContext *dc);
 unsigned char sub_1400B4EF0();  // CL_AllLocalClientsDisconnected
 const ScreenPlacement *ScrPlace_GetActivePlacement(int localClientNum);
 float sub_1400B48F0();          // the HUD's splitscreen scale (cg_hudSplitscreenScale)
@@ -79,4 +79,17 @@ void UI_RefreshViewport(int localClientNum)
 	if (!Menu_GetFocused(&g_uiDC) && Key_IsCatcherActive(localClientNum, 0x10))
 		Key_RemoveCatcher(localClientNum, ~0x10);
 	sub_14001DC20(g_uiDC.localClientNum);
+}
+
+// 825AAA80  ui_mp/ui_main_mp.cpp:8155  Store 1402F9A30
+uiMenuCommand_t UI_GetActiveMenu(LocalClientNum_t)
+{
+	return (uiMenuCommand_t)g_uiActiveMenu;
+}
+
+// 825AB9B8  ui_mp/ui_main_mp.cpp:8628  Store 1402FAF20
+int UI_IsFullscreen(int localClientNum)
+{
+	(void)localClientNum;
+	return Menus_AnyFullScreenVisible(&g_uiDC);
 }

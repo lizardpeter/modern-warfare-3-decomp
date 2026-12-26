@@ -7,7 +7,7 @@
 extern unsigned int s_connectionState;
 extern int s_connectionReason;
 extern unsigned int s_connectionStartTime;
-extern void *s_connectionResetDvar;
+extern const dvar_t *s_connectionResetDvar;
 extern unsigned char s_connectionObjectA[];
 extern unsigned char s_connectionObjectB[];
 extern unsigned char s_connectionFlagA;
@@ -19,7 +19,6 @@ extern unsigned char sub_1400B4EF0();
 extern unsigned char sub_14026D800();
 extern int sub_1400D75F0();
 extern unsigned int Sys_Milliseconds();
-extern void sub_140315DE0(void *, const char *);
 extern void sub_140114650(unsigned char);
 extern void sub_14011C0A0(int);
 extern int sub_140338740(int);
@@ -28,7 +27,6 @@ extern void sub_1402F2C50(int);
 extern int dwGetLogOnStatus(int);
 extern int sub_14011B110(int);
 extern void sub_1402E4A30();
-extern void sub_140315310(void *, int);
 extern void sub_1400ED0F0(void *);
 extern unsigned char sub_1400D7440();
 extern int sub_140054890();
@@ -75,7 +73,7 @@ int sub_1402202B0()
     {
         s_connectionState = 2;
         s_connectionStartTime = Sys_Milliseconds();
-        sub_140315DE0((void *)com_errorResolveCommand, "");
+        Dvar_SetString(com_errorResolveCommand, "");
         sub_140114650(0);
         sub_14011C0A0(reason);
     }
@@ -105,7 +103,7 @@ int sub_1402202B0()
 
     sub_1402E4A30();
     sub_140114650(1);
-    sub_140315310(s_connectionResetDvar, 0);
+    Dvar_SetBool(s_connectionResetDvar, false);
     sub_1400ED0F0(s_connectionObjectA);
     bool migration = false;
     if (sub_1400D7440() && com_sv_running->current.enabled)

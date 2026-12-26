@@ -57,7 +57,10 @@ struct MaterialTechniqueSet;
 struct Material
 {
 	const char *name;  // info.name
-	char unknown8[0x20 - 8];
+	char unknown8[2];
+	unsigned char textureAtlasRowCount;
+	unsigned char textureAtlasColumnCount;
+	char unknownC[0x20 - 0xC];
 	unsigned char stateBitsEntry[54];       // per technique type, the first pass's index into stateBitsTable
 	char unknown56[0x59 - 0x56];
 	unsigned char stateFlags;               // 1: STATEFLAG_CULL_BACK, 0x40: STATEFLAG_CULL_BACK_SHADOW
@@ -68,6 +71,8 @@ struct Material
 	GfxStateBits *stateBitsTable;
 };
 static_assert(sizeof(Material) == 0x80, "Material (Store: the pool's stride)");
+static_assert(__builtin_offsetof(Material, textureAtlasRowCount) == 0xA, "Material::textureAtlasRowCount (Store)");
+static_assert(__builtin_offsetof(Material, textureAtlasColumnCount) == 0xB, "Material::textureAtlasColumnCount (Store)");
 static_assert(__builtin_offsetof(Material, stateFlags) == 0x59, "Material::stateFlags (Store)");
 static_assert(__builtin_offsetof(Material, techniqueSet) == 0x60, "Material::techniqueSet (Store)");
 static_assert(__builtin_offsetof(Material, textureTable) == 0x68, "Material::textureTable (Store)");

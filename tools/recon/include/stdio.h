@@ -19,6 +19,7 @@ typedef struct _iobuf FILE;
 #define SEEK_CUR 1
 #define SEEK_END 2
 
+int sscanf(const char *string, const char *format, ...);
 int _vsnprintf(char *buffer, size_t count, const char *format, va_list argptr);
 FILE *fopen(const char *filename, const char *mode);
 size_t fwrite(const void *buffer, size_t size, size_t count, FILE *stream);

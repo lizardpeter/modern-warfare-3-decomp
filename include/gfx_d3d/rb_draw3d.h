@@ -29,7 +29,8 @@ int RB_IsOpaqueReady();
 int RB_IsEmissiveReady();
 void R_InitContext(const GfxBackEndData *data, GfxCmdBuf *cmdBuf);
 void sub_1401B01D0(int renderTargetId, const GfxViewInfo *viewInfo, GfxCmdBuf *cmdBuf, bool arg3);  // the depth prepass
-void sub_140208E80(float *color, int clientIndex);                                             // r_clear's colour
+float R_GetFarPlaneDist();
+bool sub_140208E80(float *color, int clientIndex);  // R_GetClearColor
 void RB_PIP_ClearViewportZ(float depth, int clientIndex);
 void sub_1401D3D80(const GfxViewInfo *viewInfo, const GfxDrawList *drawList, GfxCmdBuf *cmdBuf);
 void sub_1401D3F40(const GfxViewInfo *viewInfo, const GfxDrawList *drawList, GfxCmdBuf *cmdBuf, int arg3);
@@ -45,3 +46,16 @@ void RB_DrawSunPostEffects(int localClientNum);
 void R_BeginView(GfxCmdBufSourceState *source, const void *sceneDef, const void *viewParms);
 void R_SetViewportStruct(GfxCmdBufSourceState *source, const GfxViewport *viewport);
 void RB_StandardDrawCommands(GfxViewInfo *viewInfo);
+void RB_DoResampleAndPostEffects(const GfxViewInfo *viewInfo, bool mainView);
+void RB_DoResampleAndPostEffectsWithCutBox(GfxViewInfo *viewInfo, GfxViewport **viewports, int count);
+void RB_ExecDisplayCmds(const GfxViewInfo *viewInfo);
+void RB_StandardDrawCommandsCommon();
+
+typedef void (*GfxDrawCallback)(const void *userData, GfxCmdBufContext context);
+void R_DrawCall(GfxDrawCallback callback, const void *userData, GfxCmdBufSourceState *source,
+	const void *sceneDef, const GfxViewParms *viewParms, GfxCmdBuf *cmdBuf);
+void R_SetViewportValues(GfxCmdBufSourceState *source, int x, int y, int width, int height);
+void R_DrawSunShadowMap(const GfxViewInfo *viewInfo, const GfxDrawList *drawList, unsigned int partitionIndex,
+	GfxCmdBuf *cmdBuf);
+void R_DrawSpotShadowMap(const GfxViewInfo *viewInfo, const GfxDrawList *drawList, unsigned int spotIndex,
+	GfxCmdBuf *cmdBuf);

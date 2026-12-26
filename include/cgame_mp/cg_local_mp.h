@@ -4,32 +4,7 @@
 // Store build's (its snapshots are larger than the Xbox 360's, so everything after them moves).
 #pragma once
 
-struct snapshot_s
-{
-	char unknown0[0x3314];
-	int serverTime;  // CG_SetFrameInterpolation (140092050) reads +0x3314 of both snapshots
-};
-
-// The start of predictedPlayerState: the playerState_s fields the reconstruction reads (CG_PredictPlayerState_Internal
-// 1400A1420 runs the user commands from commandTime; CG_InterpolatePlayerState 1400A1D40 blends origin at +0x1C and
-// velocity at +0x28 between the snapshots' states).
-struct cg_predictedPlayerState
-{
-	int commandTime;  // the newest user command's serverTime once predicted
-	int pm_type;      // 0 normal, 1 normal linked, 2 noclip, 3 ufo; 6 intermission (CalcViewValues 140074E60)
-	char unknown8[0xC - 0x8];
-	int pm_flags;     // PM_UpdateViewAngles (140034930) limits the view with 1 prone, 4 mantling, 8 on a ladder, 0x80000
-	char unknown10[0x1C - 0x10];
-	float origin[3];
-	float velocity[3];  // units per second
-	char unknown34[0x60 - 0x34];
-	float delta_angles[3];  // added to a command's angles (PM_UpdateViewAngles)
-	char unknown6C[0xF8 - 0x6C];
-	int linkFlags;  // 0x203800: the view rides a turret or vehicle (CalcViewValues takes it from there)
-	char unknownFC[0x158 - 0xFC];
-	float viewangles[3];  // the newest command's angles plus delta_angles, the pitch within 85 degrees
-	char unknown164[0x3370 - 0x164];
-};
+#include "client_mp/client_mp.h"
 
 // cg.refdef (1406282D8): the view the frame is drawn from.
 struct cg_refdef
@@ -42,7 +17,10 @@ struct cg_refdef
 
 struct cg_s
 {
-	cg_predictedPlayerState predictedPlayerState;  // and the fields up to the snapshots
+	playerState_s predictedPlayerState;
+	char unknown330C[0x335C - 0x330C];
+	int hiResShotMode;
+	char unknown3360[0x3370 - 0x3360];
 	snapshot_s *snap;
 	snapshot_s *nextSnap;
 	char unknown3380[0x6B1F8 - 0x3380];
@@ -58,7 +36,20 @@ struct cg_s
 	// CalcViewValues leaves refdef.vieworg in both; CG_DrawActiveFrame hands them with the view angles to 14001DFA0
 	float viewOrigin[3];
 	float viewOriginFinal[3];
+	char unknown70168[0x79D68 - 0x70168];
+	float compassMapWorldSize[2];
+	char unknown79D70[0x79DE0 - 0x79D70];
+	float selectedLocation[2];
+	float selectedLocationAngle;
+	float selectedLocationPrev[2];
+	char unknown79DF4[0x79E18 - 0x79DF4];
+	int inKillCam;
 };
+static_assert(__builtin_offsetof(cg_s, predictedPlayerState.locationSelectionInfo) == 0x208, "locationSelectionInfo");
+static_assert(__builtin_offsetof(cg_s, compassMapWorldSize) == 0x79D68, "cg_s::compassMapWorldSize");
+static_assert(__builtin_offsetof(cg_s, selectedLocation) == 0x79DE0, "cg_s::selectedLocation");
+static_assert(__builtin_offsetof(cg_s, hiResShotMode) == 0x335C, "hiResShotMode (Store 1405C040C)");
+static_assert(__builtin_offsetof(cg_s, inKillCam) == 0x79E18, "cg_s::inKillCam (Store 140636EC8)");
 static_assert(__builtin_offsetof(cg_s, snap) == 0x3370, "cg_s::snap (Store 1405C0420)");
 static_assert(__builtin_offsetof(cg_s, frameInterpolation) == 0x6B1F8, "cg_s::frameInterpolation (Store 1406282A8)");
 static_assert(__builtin_offsetof(cg_s, time) == 0x6B200, "cg_s::time (Store 1406282B0)");

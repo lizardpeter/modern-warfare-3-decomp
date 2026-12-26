@@ -22,13 +22,22 @@ struct UiContext
 	float cursorY;  // +0x14
 	unsigned char unknown18[0x04];
 	int cursorVisible;  // +0x1C
-	unsigned char unknown20[0x18];
+	int paintFull;
+	unsigned char unknown24[0x38 - 0x24];
 	menuDef_t *Menus[640];  // +0x38
 	int menuCount;          // +0x1438
+	menuDef_t *menuStack[16];
+	int openMenuCount;
+	unsigned char unknown14C4[4];
+	unsigned char localVars[1];  // start only, passed to the empty UILocalVar_Init stub
 };
 static_assert(__builtin_offsetof(UiContext, cursorX) == 0x10, "UiContext::cursorX");
 static_assert(__builtin_offsetof(UiContext, cursorVisible) == 0x1C, "UiContext::cursorVisible");
 static_assert(__builtin_offsetof(UiContext, menuCount) == 0x1438, "UiContext::menuCount");
+static_assert(__builtin_offsetof(UiContext, menuStack) == 0x1440, "UiContext::menuStack");
+static_assert(__builtin_offsetof(UiContext, openMenuCount) == 0x14C0, "UiContext::openMenuCount");
+static_assert(__builtin_offsetof(UiContext, localVars) == 0x14C8, "UiContext::localVars");
 
 void UI_RefreshViewport(int localClientNum);
 void UI_DrawBuildNumber(int localClientNum);
+int UI_IsFullscreen(int localClientNum);

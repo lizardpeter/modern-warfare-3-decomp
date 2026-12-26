@@ -43,3 +43,18 @@ inline bool I_IsColorString(const char *p)
 {
 	return p && *p == Q_COLOR_ESCAPE && p[1] && p[1] != Q_COLOR_ESCAPE && p[1] >= '0' && p[1] <= ';';
 }
+
+void Com_InitThreadData(int context);
+
+unsigned char ColorIndex(unsigned char c);
+const char *Com_GetExtensionSubString(const char *path);
+const char *Com_GetFilenameSubString(const char *path);
+void Com_StripExtension(const char *path, char *dest);
+float GetLeanFraction(float lean);
+int Info_Validate(const char *info);
+void Info_RemoveKey_Big(char *info, const char *key);
+const char *Info_ValueForKey(const char *info, const char *key);
+int IsParentClassname(const char *name, const char *parent);
+int IsActorClassname(const char *name);
+int IsDynClassname(const char *name);
+int IsNodeClassname(const char *name);

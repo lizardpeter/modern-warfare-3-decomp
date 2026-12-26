@@ -181,6 +181,7 @@ typedef struct _PROCESS_POWER_THROTTLING_STATE
 #define HID_USAGE_GENERIC_MOUSE ((USHORT)0x02)
 #define HWND_MESSAGE ((HWND)(__INTPTR_TYPE__)-3)
 #define INFINITE 0xFFFFFFFF
+#define CREATE_SUSPENDED 0x00000004
 #define THREAD_PRIORITY_HIGHEST 2
 #define WINBASEAPI extern "C" __declspec(dllimport)
 WINBASEAPI BOOL WINAPI VirtualFree(void *address, __SIZE_TYPE__ size, DWORD freeType);
@@ -269,11 +270,15 @@ WINBASEAPI DWORD WINAPI FormatMessageA(DWORD dwFlags, const void *lpSource, DWOR
 extern "C" void *_InterlockedExchangePointer(void *volatile *target, void *value);
 #define InterlockedExchangePointer _InterlockedExchangePointer
 WINBASEAPI DWORD WINAPI WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);
+WINBASEAPI DWORD WINAPI SuspendThread(HANDLE hThread);
+WINBASEAPI DWORD WINAPI ResumeThread(HANDLE hThread);
 WINBASEAPI DWORD WINAPI GetCurrentThreadId(void);
 // a real import of the enhanced DLL (tools/recon/lib/kernel32.def): the render thread's wait (P0008)
 WINBASEAPI DWORD WINAPI WaitForMultipleObjects(DWORD nCount, const HANDLE *lpHandles, BOOL bWaitAll,
                                                DWORD dwMilliseconds);
 WINBASEAPI BOOL WINAPI CloseHandle(HANDLE hObject);
+WINBASEAPI HANDLE WINAPI GetCurrentThread(void);
+WINBASEAPI int WINAPI GetThreadPriority(HANDLE hThread);
 WINBASEAPI BOOL WINAPI SetThreadPriority(HANDLE hThread, int nPriority);
 // key timing (enhanced/win32/win_keytime.cpp): GetMessageTime, GetTickCount and SetProcessInformation are real
 // imports of the enhanced DLL (tools/recon/lib/user32.def, kernel32.def)
