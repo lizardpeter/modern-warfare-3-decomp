@@ -38,7 +38,9 @@ void MatrixInverse44(const float in[4][4], float out[4][4]);
 void MatrixSet44(float out[4][4], const vec3_t origin, const vec3_t axis[3], float scale);
 
 vec_t Vec3Normalize(vec3_t v);
+#if defined(_WIN32)  // The POSIX host replay has a different random() in <stdlib.h>.
 float random();
+#endif
 float crandom();
 int RandWithSeed(int *seed);
 float LinearTrack(float target, float current, float rate, float deltaTime);

@@ -942,8 +942,16 @@ static void TestMaterials(u32 samples, bool hdr)
 	{
 		static dvar_t setting;
 		setting.current.enabled = true;
-		const Material *crate[3] = {&materials[8], nullptr, &materials[9]}, *smoke[1] = {&materials[16]};
-		const XModel models[2] = {{"crate", 1, 1, 3, {}, crate}, {"smoke", 1, 1, 1, {}, smoke}};
+		Material *crate[3] = {&materials[8], nullptr, &materials[9]}, *smoke[1] = {&materials[16]};
+		XModel models[2] = {};
+		models[0].name = "crate";
+		models[1].name = "smoke";
+		for (XModel &model : models)
+			model.numBones = model.numRootBones = 1;
+		models[0].numsurfs = 3;
+		models[1].numsurfs = 1;
+		models[0].materialHandles = crate;
+		models[1].materialHandles = smoke;
 		GfxStaticModelDrawInst places[4] = {};
 		places[0].model = places[2].model = &models[0];
 		places[1].model = &models[1];
