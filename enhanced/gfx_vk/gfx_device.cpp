@@ -524,10 +524,7 @@ void GfxDevice::SetIndexBuffer(VkBuffer buffer, VkDeviceSize offset, VkIndexType
 // The slot's offset is given as the set is bound, and isn't part of the set (GfxVkShader_CreateSm3).
 static bool HasDynamicConstants(const GfxVkShader *shader, u32 slot)
 {
-	for (u32 i = 0; shader && i < shader->bindingCount && shader->bindings[i].binding <= slot; i++)
-		if (shader->bindings[i].binding == slot)
-			return shader->bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-	return false;
+	return shader && (shader->index.dynamic & (1u << slot));
 }
 
 void GfxDevice::SetConstants(GfxVkStage stage, u32 slot, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range)
@@ -692,8 +689,9 @@ bool GfxDevice::PrepareImages(u32 firstStage, u32 stageCount)
 		const GfxVkShader *shader = shaders[stage];
 		if (!shader)
 			continue;
-		for (u32 i = 0; i < shader->bindingCount; i++)
+		for (u32 j = 0; j < shader->index.imageCount; j++)
 		{
+			const u32 i = shader->index.images[j];
 			const u32 binding = shader->bindings[i].binding;
 			const VkDescriptorType type = shader->bindings[i].type;
 			GfxVkImage *image = nullptr;
@@ -725,15 +723,12 @@ static void BindSet(VkCommandBuffer cmd, VkPipelineBindPoint bindPoint, VkPipeli
 	const GfxVkShader *shader, GfxVkStageBindings *b)
 {
 	u32 offsets[GFXVK_CONSTANT_SLOTS];
-	u32 count = 0;
-	for (u32 i = 0; i < shader->bindingCount; i++)  // in the order of their binding numbers, as the converter gives them
-		if (shader->bindings[i].type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
-			offsets[count++] = (u32)b->constantOffset[shader->bindings[i].binding];
+	const u32 count = shader->index.Offsets(b->constantOffset, offsets);
 	vk.CmdBindDescriptorSets(cmd, bindPoint, layout, index, 1, &b->set, count, offsets);
 	b->unbound = false;
 }
 
-bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint,
+__attribute__((target("avx2"))) bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPoint bindPoint,
 	VkPipelineLayout layout)
 {
 	const bool graphics = firstStage != GFXVK_CS;
@@ -773,7 +768,9 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			const u32 binding = shader->bindings[i].binding;
 			const VkDescriptorType type = shader->bindings[i].type;
 			VkWriteDescriptorSet *write = &writes[i];
-			memset(write, 0, sizeof(*write));
+			// This translation unit is built with -fno-builtin. Keep the
+			// fixed-size initialization inline instead of two CRT calls per binding.
+			__builtin_memset(write, 0, sizeof(*write));
 			write->sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 			write->dstSet = set;
 			write->dstBinding = binding;
@@ -781,7 +778,7 @@ bool GfxDevice::BindDescriptors(u32 firstStage, u32 stageCount, VkPipelineBindPo
 			write->descriptorType = type;
 			write->pImageInfo = &images[i];
 			write->pBufferInfo = &buffers[i];
-			memset(&images[i], 0, sizeof(images[i]));
+			__builtin_memset(&images[i], 0, sizeof(images[i]));
 			if (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER || type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC)
 			{
 				buffers[i].buffer = b->constantBuffer[binding];
@@ -993,8 +990,9 @@ bool GfxDevice::WideReads(bool *linear) const
 {
 	const GfxVkShader *shader = shaders[GFXVK_PS];
 	bool reads = false;
-	for (u32 i = 0; shader && i < shader->bindingCount; i++)
+	for (u32 j = 0; shader && j < shader->index.imageCount; j++)
 	{
+		const u32 i = shader->index.images[j];
 		if (shader->bindings[i].type != VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE)
 			continue;
 		const GfxVkView *view = SampledView(shader, &bindings[GFXVK_PS], &shader->bindings[i]);

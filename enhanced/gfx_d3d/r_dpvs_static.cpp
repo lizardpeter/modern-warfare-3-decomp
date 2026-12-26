@@ -132,30 +132,36 @@ __attribute__((target("avx2"))) static void R_AddTree8(const GfxAabbTree *tree, 
 	}
 }
 
+// Each plane pointer is independent. Combine planes 0 and 4, 1 and 5, etc.
+// so a lane-local transpose gives eight coefficients per axis. Never read
+// an unused pointer, including for a partial second group.
+__attribute__((target("avx2"))) static inline __m256 R_PlanePair(const float *const *planes, unsigned int n, unsigned int j)
+{
+	__m128 lo = j < n ? _mm_loadu_ps(planes[j]) : _mm_setzero_ps();
+	__m128 hi = j + 4 < n ? _mm_loadu_ps(planes[j + 4]) : _mm_setzero_ps();
+	return _mm256_set_m128(hi, lo);
+}
+
+__attribute__((target("avx2"))) static inline void R_PackPlanes(Planes8::Group *out, const float *const *planes, unsigned int n)
+{
+	__m256 a = R_PlanePair(planes, n, 0), b = R_PlanePair(planes, n, 1);
+	__m256 c = R_PlanePair(planes, n, 2), d = R_PlanePair(planes, n, 3);
+	__m256 ab = _mm256_unpacklo_ps(a, b), cd = _mm256_unpacklo_ps(c, d);
+	__m256 zw = _mm256_unpackhi_ps(a, b), st = _mm256_unpackhi_ps(c, d);
+	out->normal[0] = _mm256_shuffle_ps(ab, cd, 0x44);
+	out->normal[1] = _mm256_shuffle_ps(ab, cd, 0xEE);
+	out->normal[2] = _mm256_shuffle_ps(zw, st, 0x44);
+	out->dist = _mm256_shuffle_ps(zw, st, 0xEE);
+	for (int axis = 0; axis < 3; ++axis)
+		out->size[axis] = _mm256_andnot_ps(_mm256_set1_ps(-0.0f), out->normal[axis]);
+}
+
 __attribute__((target("avx2"))) static __attribute__((noinline)) void R_AddTrees8(const GfxAabbTree *tree, const DpvsClipPlanes *clip,
                                                                                   const CullView *view)
 {
-	alignas(32) float rows[7][MAX_VIEW_PLANES] = {};
-	for (unsigned int i = 0; i < clip->count; ++i)
-	{
-		const float *plane = clip->plane[i];
-		for (int axis = 0; axis < 3; ++axis)
-		{
-			rows[axis][i] = plane[axis];
-			rows[axis + 3][i] = __builtin_fabsf(plane[axis]);
-		}
-		rows[6][i] = plane[3];
-	}
 	Planes8 planes;
-	for (int g = 0; g < MAX_VIEW_PLANES / 8; ++g)
-	{
-		for (int axis = 0; axis < 3; ++axis)
-		{
-			planes.group[g].normal[axis] = *(const Lanes8 *)&rows[axis][g * 8];
-			planes.group[g].size[axis] = *(const Lanes8 *)&rows[axis + 3][g * 8];
-		}
-		planes.group[g].dist = *(const Lanes8 *)&rows[6][g * 8];
-	}
+	for (unsigned int i = 0; i < clip->count; i += 8)
+		R_PackPlanes(&planes.group[i / 8], clip->plane + i, clip->count - i);
 	R_AddTree8(tree, &planes, (1u << clip->count) - 1, view);
 }
 

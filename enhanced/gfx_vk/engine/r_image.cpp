@@ -2,6 +2,7 @@
 // textures (engine.h). What they leave in the engine's structures is what the originals leave.
 
 #include "engine.h"
+#include "vk_light_volume.h"
 #include "gfx_d3d/r_buffers.h"
 #include "gfx_d3d/r_image.h"
 #include "gfx_d3d/r_init.h"
@@ -271,7 +272,7 @@ extern "C" void Vk_Image_UploadData(const GfxImage *image, int format, int face,
 
 // For RB_PatchModelLighting (Store 1401E8E20). The original writes into the locked volume, and without
 // r_altModelLightingUpdate has Direct3D copy all of it again; here the boxes written are all that is copied either way.
-extern "C" void Vk_RB_PatchModelLighting(const GfxModelLightingPatch *patchList, unsigned int patchCount)
+extern "C" __attribute__((target("avx2"))) void Vk_RB_PatchModelLighting(const GfxModelLightingPatch *patchList, unsigned int patchCount)
 {
 	if (!patchCount)
 		return;
@@ -284,34 +285,27 @@ extern "C" void Vk_RB_PatchModelLighting(const GfxModelLightingPatch *patchList,
 	data_144440728.RowPitch = rowPitch;
 	data_144440728.SlicePitch = slicePitch;
 	data_144440728.pBits = bits;
-	int texel = 0;
-	for (int z = 0; z < 4; ++z)
-	{
-		for (int y = 0; y < 4; ++y)
-		{
-			for (int x = 0; x < 4; ++x)
-				data_144436490[texel++] = z * data_144440728.SlicePitch + y * data_144440728.RowPitch + x * 4;
-		}
-	}
+	VkLightVolume::Offsets(data_144436490, rowPitch, slicePitch);
+	VkLightVolume::Changed changed;
 	sub_1401B54D0(data_144440728.RowPitch, data_144440728.SlicePitch);
 	for (unsigned int i = 0; i < patchCount; ++i)
 	{
 		const GfxModelLightingPatch *patch = &patchList[i];
 		unsigned int left = (patch->modelLightingIndex & 0x3F) * 4;
 		unsigned int top = (patch->modelLightingIndex >> 6) * 4;
-		const VkTextureBox box = {0, 0, left, top, 0, 4, 4, 4};
-		VkTexture_AddDirtyBox(texture, &box);
-		unsigned char *texels = (unsigned char *)data_144440728.pBits + (data_144440728.RowPitch * top + left * 4);
+		changed.Mark(patch->modelLightingIndex);
+		unsigned char *texels = bits + rowPitch * top + left * 4;
 		if (patch->colorsCount)
-		{
 			sub_1401B2930(patch, texels);
-		}
 		else
-		{
-			for (int j = 0; j < 64; ++j)
-				*(unsigned int *)(texels + data_144436490[j]) = patch->groundLighting;
-		}
+			VkLightVolume::Fill(texels, rowPitch, slicePitch, patch->groundLighting);
 	}
+	// Keep all writes in patch order, including duplicates. Only the final
+	// dirty notifications can be reordered while the shadow remains locked.
+	changed.Runs([&](u32 x, u32 y, u32 width) {
+		const VkTextureBox box = {0, 0, x, y, 0, width, 4, 4};
+		VkTexture_AddDirtyBox(texture, &box);
+	});
 	VkTexture_Unlock(texture, 0, 0, false);
 	data_144440728.pBits = nullptr;
 	if (altUpdate)

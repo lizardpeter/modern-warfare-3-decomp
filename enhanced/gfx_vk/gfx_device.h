@@ -72,6 +72,37 @@ struct GfxVkPixelVariant
 	                           // the sRGB curve. The device sets this itself too.
 };
 
+// Immutable after shader creation. Dynamic offsets are bound in slot order.
+// Image indices preserve declaration order, including the extra SM3 depth views.
+struct GfxVkBindingIndex
+{
+	u32 dynamic;
+	u32 imageCount;
+	u8 images[GFXVK_BINDINGS];
+
+	void Build(const GfxVkShaderBinding *bindings, u32 count)
+	{
+		static_assert(GFXVK_BINDINGS <= 256 && GFXVK_CONSTANT_SLOTS <= 32);
+		dynamic = imageCount = 0;
+		for (u32 i = 0; i < count; ++i)
+		{
+			const GfxVkShaderBinding &b = bindings[i];
+			if (b.type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC && b.binding < GFXVK_CONSTANT_SLOTS)
+				dynamic |= 1u << b.binding;
+			if (b.type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE || b.type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE)
+				images[imageCount++] = (u8)i;
+		}
+	}
+
+	u32 Offsets(const VkDeviceSize *source, u32 *dest) const
+	{
+		u32 count = 0;
+		for (u32 slots = dynamic; slots; slots &= slots - 1)
+			dest[count++] = (u32)source[__builtin_ctz(slots)];
+		return count;
+	}
+};
+
 struct GfxVkShader
 {
 	u32 id;                        // unique for the life of the process: what pipeline keys hold
@@ -81,6 +112,7 @@ struct GfxVkShader
 	VkDescriptorSetLayout setLayout;
 	u32 bindingCount;
 	GfxVkShaderBinding bindings[GFXVK_BINDINGS];
+	GfxVkBindingIndex index;
 	u32 patchControlPoints;        // hull shaders
 	bool pixelVariants;            // takes GfxVkPixelVariant
 	u32 depthSamplers;             // and these samplers may have a depth texture (GFXVK_BINDING_DEPTH)

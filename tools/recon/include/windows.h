@@ -454,7 +454,7 @@ WINUSERAPI BOOL WINAPI DestroyWindow(HWND hWnd);
 
 typedef struct _GUID
 {
-	unsigned long Data1;
+	DWORD Data1;  // 32 bits on Windows and on IW5_REPLAY hosts
 	unsigned short Data2;
 	unsigned short Data3;
 	unsigned char Data4[8];

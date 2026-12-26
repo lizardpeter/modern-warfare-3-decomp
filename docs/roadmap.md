@@ -47,6 +47,8 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | Skinning, view tests and model lighting with AVX2 | P0055, P0056, P0057 | BO2 P0069-P0073 |
 | Copies of a map model in one draw (Vulkan) | P0058 | BO2 P0071 |
 | AVX2 shader constant updates, luminance expansion and video capture (Vulkan) | P0059 | new |
+| Model lighting updates, texture transfers and shader binding indices (Vulkan) | P0060, P0061 | new |
+| AVX2 microphone gain and level meter | P0043 | new |
 
 ## Input
 

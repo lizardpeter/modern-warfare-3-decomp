@@ -283,8 +283,21 @@ byte shuffles to repeat boundary colours.
 tracks the registers that need uploading. L8 and A8L8 texture staging expands eight texels at once. Video capture
 splits two rows of 16 pixels at a time into Y, U and V planes, preserving the shader's chroma scaling.
 
-Run `python3 tests/speedups/run.py --standalone` on AVX2 Linux with clang++ to test packing, constant updates and
-pixel conversions without a GPU or game files. The default speedup test run also includes these checks.
+**P0060, lighting and texture transfers.** Vulkan writes the lighting patches in their original order. While
+the texture is locked, each patch marks one bit in a 64-cell row. On unlock the renderer submits one dirty box
+per contiguous run. For example, 64 adjacent lights in the same row need one box. Overlapping writes keep the last
+value, and gaps never overwrite unrelated texels. Small transfers respect row and slice padding on both sides.
+The visibility code shared by the renderers now transposes up to eight clipping planes at a time.
+
+**P0061, Vulkan bindings.** Each shader records its dynamic uniform slots and image indices at creation. A change
+of dynamic offset can rebind the current set without scanning unrelated descriptors. Image transitions and HDR
+reads walk the recorded image indices. The order of the descriptor writes stays the same.
+
+**CPU tests.** Run `python3 tests/speedups/run.py --standalone` on AVX2 Linux with clang++ and the repository's
+headers. The tests use a recording Vulkan dispatch table and local substitutes for the texture lock and voice codec.
+They need no GPU or game files. The default speedup test run also includes these checks. Add `--bench` to
+`--standalone` for median CPU timings of PCM gain, lighting fills and pitched copies against reference loops.
+These timings exclude driver work, encoding and GPU execution.
 The skinning benchmark reports unit directions and random packed directions separately, using the same bone weights
 in each. Random bytes exercise out-of-range packing far more often than a unit vector does.
 
@@ -298,6 +311,10 @@ Under Wine in CI, PLAY → Private Match → Start Game reaches a running match 
 Windows run remains to be confirmed. Online matchmaking (Find Game) has no other players to find.
 
 ## Voice chat (P0043)
+
+Microphone gain processes 16 PCM16 samples together. The level meter sums absolute magnitudes exactly while
+they fit in the 24-bit precision of a float. For louder or longer blocks it adds the clipped magnitudes in their
+original order wherever rounding could change the result. The Opus frame size and packet timing stay the same.
 
 Voice chat is Opus 1.6.1 at 48 kHz and 64 kbit/s, where the original records 8192 samples a second for Speex at about 9 kbit/s.
 **Everyone in the match needs this build to hear each other.**

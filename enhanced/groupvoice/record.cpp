@@ -3,6 +3,7 @@
 
 #include "client_mp/cl_voice.h"
 #include "enhanced/voice.h"
+#include "voice_gain.h"
 #include "groupvoice/dsound.h"
 #include "groupvoice/groupvoice.h"
 #include "qcommon/dvar.h"
@@ -34,13 +35,7 @@ int Record_QueueAudioDataForEncoding(audioSample_t *sample)
 	voice_current_voicelevel = 0.0f;
 	if (sample->bytesPerSample != 2 || count <= 0)
 		return 0;
-	float level = 0.0f;
-	for (int i = 0; i < count; ++i)
-	{
-		const float scaled = static_cast<float>(samples[i]) * voice_current_scaler;
-		samples[i] = static_cast<short>(scaled > 32767.0f ? 32767.0f : scaled < -32768.0f ? -32768.0f : scaled);
-		level += static_cast<float>(samples[i] < 0 ? -samples[i] : samples[i]);
-	}
+	const float level = VoiceGain::Apply(samples, count, voice_current_scaler);
 	voice_current_voicelevel = level / static_cast<float>(count);
 
 	const bool muted = winvoice_mic_mute && winvoice_mic_mute->current.enabled;

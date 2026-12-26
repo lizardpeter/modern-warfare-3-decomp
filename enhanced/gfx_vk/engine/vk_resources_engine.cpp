@@ -22,6 +22,7 @@
 
 #include "engine.h"
 #include "vk_pixels.h"
+#include "vk_transfer.h"
 #include "vk_platform.h"
 
 enum
@@ -444,16 +445,13 @@ __attribute__((target("avx2"))) static void Stage(const VkTexture *texture, cons
 	const u32 rows = Blocks(texture, box->height);
 	const u32 rowBytes = StagedRowBytes(texture, box->width);
 	u8 *out = (u8 *)staged;
+	if (!texture->expandLuminance)
+		return VkTransfer::Copy(out, rowBytes, (u64)rowBytes * rows, texels, rowPitch, slicePitch, rowBytes, rows, box->depth);
 	for (u32 z = 0; z < box->depth; z++)
 	{
 		const u8 *row = texels + z * slicePitch;
 		for (u32 y = 0; y < rows; y++, row += rowPitch, out += rowBytes)
 		{
-			if (!texture->expandLuminance)
-			{
-				memcpy(out, row, rowBytes);
-				continue;
-			}
 			// L8 (0x32) reads as (L, L, L, 1), A8L8 as (L, L, L, A), and the sRGB conversion is the colour's alone
 			if (texture->d3dFormat == 0x33)
 				VkPixels::ExpandRow<true>(row, out, box->width);
@@ -864,10 +862,9 @@ static bool WriteShadow(VkTexture *texture, const VkTextureBox *box, const u8 *t
 	const u32 rowBytes = Blocks(texture, box->width) * texture->blockBytes;
 	const u32 rows = Blocks(texture, box->height);
 	u8 *to = ShadowBox(texture, box);
-	for (u32 z = 0; z < box->depth; z++)
-		for (u32 row = 0; row < rows; row++)
-			memcpy(to + (u64)z * SlicePitch(texture, box->level) + (u64)row * RowPitch(texture, box->level),
-				texels + z * slicePitch + row * rowPitch, rowBytes);
+	const u32 dstRow = RowPitch(texture, box->level);
+	const u32 dstSlice = SlicePitch(texture, box->level);
+	VkTransfer::Copy(to, dstRow, dstSlice, texels, rowPitch, slicePitch, rowBytes, rows, box->depth);
 	const bool ok = AddDirty(texture, box);
 	Wait(texture);
 	return ok;

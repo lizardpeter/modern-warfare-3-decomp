@@ -3,7 +3,7 @@
 byte they write must be the same, on made-up models, maps and lights. Each source is the one the game DLL is built from.
 
     python3 tests/speedups/run.py [--bench] [-k NAME]
-    python3 tests/speedups/run.py --standalone  # AVX2 kernel tests without the Store exe or a GPU
+    python3 tests/speedups/run.py --standalone [--bench]  # CPU tests without the Store exe or a GPU
 
 The exe comes from $IW5_ORIGINALS (default /tmp/originals), verified by hash. Needs clang++ and x86-64 Linux with AVX2.
 --bench compares the original with the enhanced AVX2 code.
@@ -50,6 +50,26 @@ def build(name, *defines):
     return exe
 
 
+def standalone(bench):
+    vk = ROOT / "enhanced" / "gfx_vk"
+    flags = ["clang++", "-std=c++17", "-O2", "-ffp-contract=off", f"-I{ROOT / 'include'}",
+             f"-I{ROOT / 'enhanced' / 'include'}", f"-I{vk}"]
+    # Link only the functions exercised by the recording device and queue tests.
+    sections = ["-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections"]
+    for name in ("avx2", "frame", "descriptors", "runtime_paths"):
+        extra = []
+        if name == "frame":
+            extra = ["-fno-builtin"]  # same memcpy behaviour as the game
+        elif name == "descriptors":
+            extra = [*sections, "-fno-builtin", "-fno-access-control", vk / "gfx_device.cpp", vk / "vk_pipeline.cpp"]
+        elif name == "runtime_paths":
+            extra = [*sections, "-fno-builtin", "-DIW5_REPLAY", "-fms-extensions", "-Wno-ignored-attributes",
+                     f"-I{vk / 'engine'}", f"-I{ROOT / 'tests' / 'vulkan' / 'engine'}",
+                     ROOT / "enhanced" / "groupvoice" / "record.cpp", vk / "engine" / "r_image.cpp"]
+        subprocess.run([*flags, HERE / f"{name}.cpp", *extra, "-o", OUT / name], check=True)
+        subprocess.run([OUT / name, *(["bench"] if bench and name == "frame" else [])], check=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--bench", action="store_true")
@@ -58,10 +78,7 @@ def main():
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if args.standalone or (not args.bench and not args.k):
-        kernels = OUT / "avx2"
-        subprocess.run(["clang++", "-std=c++17", "-O2", "-ffp-contract=off", f"-I{ROOT / 'include'}",
-                        f"-I{ROOT / 'enhanced' / 'include'}", HERE / "avx2.cpp", "-o", kernels], check=True)
-        subprocess.run([kernels], check=True)
+        standalone(args.bench)
         if args.standalone:
             return
     exe = image()

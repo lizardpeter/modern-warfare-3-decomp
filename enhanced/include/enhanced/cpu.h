@@ -1,4 +1,4 @@
-// Keep the loader baseline x64. Only the renderer needs the intrinsic headers.
+// Keep the loader baseline x64. Only the C++ kernels need the intrinsic headers.
 #pragma once
 
 #ifdef __cplusplus

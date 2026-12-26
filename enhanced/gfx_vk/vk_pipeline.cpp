@@ -63,6 +63,7 @@ GfxVkShader *GfxVkShader_Create(GfxVkStage stage, const u32 *spirv, u32 wordCoun
 	shader->stage = stage;
 	shader->patchControlPoints = patchControlPoints;
 	shader->bindingCount = bindingCount;
+	shader->index.Build(bindings, bindingCount);
 	VkDescriptorSetLayoutBinding layoutBindings[GFXVK_BINDINGS];
 	for (u32 i = 0; i < bindingCount; i++)
 	{
