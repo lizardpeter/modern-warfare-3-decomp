@@ -7,6 +7,9 @@ instead of BO2's `XINPUT1_4.dll`.
 
 ## Install
 
+Enhanced multiplayer requires AVX2 and OS support for saving XMM and YMM registers. Update both DLLs together.
+The loader checks once before loading the enhanced DLL and logs a startup error in `iw5_enhanced.log` on unsupported systems.
+
 1. Build, or download from a CI run of `Checks` (artifact `iw5mp_ship-enhanced`):
 
        python3 tools/build_runtime.py     # -> build/iw5mp_ship/runtime/X3DAudio1_7.dll, iw5_enhanced.dll
@@ -268,8 +271,9 @@ code on the same data (`python3 tests/speedups/run.py --bench`, on a server proc
 | Writing it to the texture | 28 ns | 12 ns |
 | Finding what of the map a view sees | 4 to 9 us | 3 to 8 us |
 
-They use AVX2 where the processor has it and SSE2 otherwise, and give exactly the same bytes. What this does to the frame rate
-hasn't been measured: it depends on whether the processor or the graphics card is what holds the frame up.
+These timings predate the AVX2 requirement. Skinning, visibility and lighting now call the AVX2 routines directly.
+Lighting processes eight directions per iteration and packs 32 channels per store with an eight-channel tail.
+In-game frame rates have not been measured.
 
 **P0058, repeated models at once (Vulkan only).** With `+set r_vulkan 1`, copies of a map model that are seen together are drawn in
 one call. In two views of Seatown that made 1151 draws 985, and 1899 draws 1835. `r_vkModelInstancing 0` turns it off.

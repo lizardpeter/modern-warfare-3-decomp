@@ -13,6 +13,8 @@
 // Nothing on disk is changed; deleting the two DLLs restores the game.
 //
 // What happened is written to iw5_enhanced.log next to the DLL.
+#include "../../enhanced/include/enhanced/cpu.h"
+
 typedef unsigned char BYTE;
 typedef unsigned short WORD;
 typedef unsigned int DWORD;
@@ -271,6 +273,8 @@ static BOOL Install(HMODULE self)
 	}
 	s_log = CreateFileW(path, GENERIC_WRITE, 1, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
 	Log(banner);
+	if (!Enhanced_CpuHasAVX2())
+		return Fail("IW5 loader: enhanced multiplayer requires AVX2 and OS support for XMM/YMM state.\r\n");
 
 	for (DWORD i = 0; ; ++i)
 	{

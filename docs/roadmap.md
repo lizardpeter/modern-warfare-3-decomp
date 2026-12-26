@@ -44,7 +44,7 @@ patches don't carry over as code: on D3D9 the equivalent needs `IDirect3D9Ex` (f
 | `unlockall`: everything that can be earned | P0052 | BO2 P0134 |
 | The player's name is a setting | P0053 | BO2 P0025, P0035 |
 | An options page for the enhanced settings, and LOOK's slider for `m_sens` | P0054 | BO2's menu work |
-| Skinning, view tests and model lighting with SSE2 and AVX2 | P0055, P0056, P0057 | BO2 P0069-P0073 |
+| Skinning, view tests and model lighting with AVX2 | P0055, P0056, P0057 | BO2 P0069-P0073 |
 | Copies of a map model in one draw (Vulkan) | P0058 | BO2 P0071 |
 
 ## Input

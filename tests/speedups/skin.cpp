@@ -95,6 +95,8 @@ static void MakeModel(XSurfaceSkin *surf, int verts, bool deformed, float scale)
 
 int main(int argc, char **argv)
 {
+	if (!Enhanced_CpuHasAVX2())
+		return fprintf(stderr, "Enhanced multiplayer requires AVX2.\n"), 1;
 	LoadExe(argv[1]);
 	Original *original = (Original *)0x1401EF0B0;
 #ifdef PLAIN_STORES
@@ -117,11 +119,10 @@ int main(int argc, char **argv)
 				}
 				const void *in = mode == 2 ? s_kept : nullptr;
 				void *keep = mode ? s_keep[0] : nullptr;
-				double best[3] = {1e9, 1e9, 1e9};
+				double best[2] = {1e9, 1e9};
 				for (int round = 0; round < 60; ++round)
-					for (int which = 0; which < 3; ++which)
+					for (int which = 0; which < 2; ++which)
 					{
-						s_hasAVX2 = which == 2;
 						double t = Seconds();
 						for (int i = 0; i < 40; ++i)
 							if (which)
@@ -134,38 +135,34 @@ int main(int argc, char **argv)
 							best[which] = t;
 					}
 				static const char *const modes[] = {"normals turned", "turned and kept", "kept from before"};
-				printf("%-9s %-17s original %5.1f ns a vertex, SSE2 %5.1f, AVX2 %5.1f (%.1fx)\n", deformed ? "blended" : "rigid",
-				       modes[mode], best[0], best[1], best[2], best[0] / best[2]);
+				printf("%-9s %-17s original %5.1f ns a vertex, AVX2 %5.1f (%.1fx)\n", deformed ? "blended" : "rigid",
+				       modes[mode], best[0], best[1], best[0] / best[1]);
 			}
 		return 0;
 	}
 	int cases = 0;
-	for (int paths = 0; paths < 1 + (int)Enhanced_CpuHasAVX2(); ++paths)
+	for (int i = 0; i < 6000; ++i)
 	{
-		s_hasAVX2 = paths;
-		for (int i = 0; i < 3000; ++i)
+		XSurfaceSkin surf;
+		static const float scales[] = {1, 1, 1.02f, 3, 200, 1e8f};
+		int verts = i % 10 ? s_random.Below(200) : s_random.Below(MAX_VERTS);
+		MakeModel(&surf, verts, i & 1, scales[i % 6]);
+		int mode = (i / 2) % 4;  // the last: kept normals given, and nowhere to keep them
+		const void *in = mode >= 2 ? s_kept : nullptr;
+		for (int side = 0; side < 2; ++side)
 		{
-			XSurfaceSkin surf;
-			static const float scales[] = {1, 1, 1.02f, 3, 200, 1e8f};
-			int verts = i % 10 ? s_random.Below(200) : s_random.Below(MAX_VERTS);
-			MakeModel(&surf, verts, i & 1, scales[i % 6]);
-			int mode = (i / 2) % 4;  // the last: kept normals given, and nowhere to keep them
-			const void *in = mode >= 2 ? s_kept : nullptr;
-			for (int side = 0; side < 2; ++side)
-			{
-				void *keep = mode == 1 || mode == 2 ? s_keep[side] : nullptr;
-				memset(s_out[side], 0xCD, sizeof(s_out[side]));
-				memset(s_keep[side], 0xCD, sizeof(s_keep[side]));
-				if (side)
-					R_SkinXSurfaceSkinned((XSurface *)&surf, s_bones, (const unsigned long long *)in,
-					                      (unsigned long long *)keep, s_out[1]);
-				else
-					original(&surf, s_bones, in, keep, s_out[0]);
-			}
-			if (memcmp(s_out[0], s_out[1], sizeof(s_out[0])) || memcmp(s_keep[0], s_keep[1], sizeof(s_keep[0])))
-				return printf("FAIL %s: case %d, %d vertices, mode %d\n", paths ? "AVX2" : "SSE2", i, verts, mode), 1;
-			++cases;
+			void *keep = mode == 1 || mode == 2 ? s_keep[side] : nullptr;
+			memset(s_out[side], 0xCD, sizeof(s_out[side]));
+			memset(s_keep[side], 0xCD, sizeof(s_keep[side]));
+			if (side)
+				R_SkinXSurfaceSkinned((XSurface *)&surf, s_bones, (const unsigned long long *)in,
+				                      (unsigned long long *)keep, s_out[1]);
+			else
+				original(&surf, s_bones, in, keep, s_out[0]);
 		}
+		if (memcmp(s_out[0], s_out[1], sizeof(s_out[0])) || memcmp(s_keep[0], s_keep[1], sizeof(s_keep[0])))
+			return printf("FAIL AVX2: case %d, %d vertices, mode %d\n", i, verts, mode), 1;
+		++cases;
 	}
 	printf("R_SkinXSurfaceSkinned: %d models the same as the original\n", cases);
 	return 0;

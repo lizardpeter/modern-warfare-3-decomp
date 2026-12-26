@@ -28,6 +28,8 @@ static void Vector(float *v, float scale)
 
 int main(int argc, char **argv)
 {
+	if (!Enhanced_CpuHasAVX2())
+		return fprintf(stderr, "Enhanced multiplayer requires AVX2.\n"), 1;
 	LoadExe(argv[1]);
 	Blend *blend = (Blend *)0x1401B3210;
 	One *one = (One *)0x1401B2A70;
@@ -79,15 +81,14 @@ int main(int argc, char **argv)
 		GfxLightGridColors out;
 		float color[3] = {0.5f, 0.4f, 0.3f}, dir[3] = {0.3f, 0.5f, 0.81f};
 		alignas(16) static float energy[56][3];
-		double best[3][3];
+		double best[3][2];
 		for (auto &b : best)
 			for (double &v : b)
 				v = 1e9;
 		for (int round = 0; round < 300; ++round)
-			for (int which = 0; which < 3; ++which)
+			for (int which = 0; which < 2; ++which)
 				for (int kind = 0; kind < 3; ++kind)
 				{
-					s_hasAVX2 = which == 2;
 					double t = Seconds();
 					for (int i = 0; i < 500; ++i)
 						if (kind == 0)
@@ -103,64 +104,61 @@ int main(int argc, char **argv)
 				}
 		const char *const names[] = {"eight corners mixed", "written to the texture", "a light added"};
 		for (int kind = 0; kind < 3; ++kind)
-			printf("%-23s original %6.1f ns a model, SSE2 %6.1f, AVX2 %6.1f (%.1fx)\n", names[kind], best[kind][0], best[kind][1],
-			       best[kind][2], best[kind][0] / best[kind][2]);
+			printf("%-23s original %6.1f ns a model, AVX2 %6.1f (%.1fx)\n", names[kind], best[kind][0], best[kind][1], best[kind][0] / best[kind][1]);
 		return 0;
 	}
 	int cases = 0;
-	for (int paths = 0; paths < 1 + (int)Enhanced_CpuHasAVX2(); ++paths)
-		for (int i = 0; i < 20000; ++i, ++cases)
+	for (int i = 0; i < 40000; ++i, ++cases)
+	{
+		for (dvar_t &d : s_dvars)
+			d.current.enabled = s_random.Below(2);
+		static dvar_t tweaks[2];  // the tweaks' intensity and contrast (1401B2720)
+		for (int k = 0; k < 2; ++k)
 		{
-			s_hasAVX2 = paths;
-			for (dvar_t &d : s_dvars)
-				d.current.enabled = s_random.Below(2);
-			static dvar_t tweaks[2];  // the tweaks' intensity and contrast (1401B2720)
-			for (int k = 0; k < 2; ++k)
-			{
-				tweaks[k].current.value = s_random.Unit() + 1;
-				*(dvar_t **)(0x14442ECF8 + k * 8) = &tweaks[k];
-			}
-			makeLights();
-			unsigned short index[8], weight[8];
-			int left = 256;
-			for (int k = 0; k < 8; ++k)
-			{
-				index[k] = (unsigned short)s_random.Below(64);
-				weight[k] = (unsigned short)(i % 5 == 4 ? s_random.Below(65536) : k == 7 ? left : s_random.Below(left + 1));
-				left -= weight[k];
-			}
-			float origin[3], a[3], b[3];
-			Vector(origin, 300), Vector(a, 1), Vector(b, 1);
-			const float *po = s_random.Below(2) ? origin : nullptr, *pa = s_random.Below(3) ? nullptr : a, *pb = s_random.Below(3) ? nullptr : b;
-			unsigned count = s_random.Below(9);
-			GfxLightGridColors out[2];
-			memset(out, 0xCD, sizeof(out));
-			blend(&grid, index, weight, count, &out[0], po, pa, pb);
-			R_FixedPointBlendLightGridColors(&grid, index, weight, count, &out[1], po, pa, pb);
-			if (memcmp(&out[0], &out[1], sizeof(out[0])))
-				return printf("FAIL R_FixedPointBlendLightGridColors, case %d\n", i), 1;
-			const void *from0 = &s_colors[index[0]];
-			const GfxLightGridColors *from1 = &s_colors[index[0]];
-			int colorsIndex = s_random.Below(4) ? index[0] : 63;
-			memset(out, 0xCD, sizeof(out));
-			one(&grid, colorsIndex, &out[0], &from0, po, pa, pb);
-			sub_1401B2A70(&grid, colorsIndex, &out[1], &from1, po, pa, pb);
-			if (memcmp(&out[0], &out[1], sizeof(out[0])) || (from0 == &out[0]) != (from1 == &out[1]))
-				return printf("FAIL sub_1401B2A70, case %d\n", i), 1;
-			memset(s_texels, 0xCD, sizeof(s_texels));
-			write(&s_colors[index[1]], (unsigned char)i, s_texels[0]);
-			R_SetLightGridColors(&s_colors[index[1]], (unsigned char)i, s_texels[1]);
-			if (memcmp(s_texels[0], s_texels[1], sizeof(s_texels[0])))
-				return printf("FAIL R_SetLightGridColors, case %d\n", i), 1;
-			static float energy[2][57][3];
-			for (auto &e : energy[0])
-				Vector(e, 2);
-			memcpy(energy[1], energy[0], sizeof(energy[0]));
-			gather(a, b, energy[0]);
-			GatherIncidentEnergyInSpaceForLightFromDir(a, b, energy[1]);
-			if (memcmp(energy[0], energy[1], sizeof(energy[0])))
-				return printf("FAIL GatherIncidentEnergyInSpaceForLightFromDir, case %d\n", i), 1;
+			tweaks[k].current.value = s_random.Unit() + 1;
+			*(dvar_t **)(0x14442ECF8 + k * 8) = &tweaks[k];
 		}
+		makeLights();
+		unsigned short index[8], weight[8];
+		int left = 256;
+		for (int k = 0; k < 8; ++k)
+		{
+			index[k] = (unsigned short)s_random.Below(64);
+			weight[k] = (unsigned short)(i % 5 == 4 ? s_random.Below(65536) : k == 7 ? left : s_random.Below(left + 1));
+			left -= weight[k];
+		}
+		float origin[3], a[3], b[3];
+		Vector(origin, 300), Vector(a, 1), Vector(b, 1);
+		const float *po = s_random.Below(2) ? origin : nullptr, *pa = s_random.Below(3) ? nullptr : a, *pb = s_random.Below(3) ? nullptr : b;
+		unsigned count = s_random.Below(9);
+		GfxLightGridColors out[2];
+		memset(out, 0xCD, sizeof(out));
+		blend(&grid, index, weight, count, &out[0], po, pa, pb);
+		R_FixedPointBlendLightGridColors(&grid, index, weight, count, &out[1], po, pa, pb);
+		if (memcmp(&out[0], &out[1], sizeof(out[0])))
+			return printf("FAIL R_FixedPointBlendLightGridColors, case %d\n", i), 1;
+		const void *from0 = &s_colors[index[0]];
+		const GfxLightGridColors *from1 = &s_colors[index[0]];
+		int colorsIndex = s_random.Below(4) ? index[0] : 63;
+		memset(out, 0xCD, sizeof(out));
+		one(&grid, colorsIndex, &out[0], &from0, po, pa, pb);
+		sub_1401B2A70(&grid, colorsIndex, &out[1], &from1, po, pa, pb);
+		if (memcmp(&out[0], &out[1], sizeof(out[0])) || (from0 == &out[0]) != (from1 == &out[1]))
+			return printf("FAIL sub_1401B2A70, case %d\n", i), 1;
+		memset(s_texels, 0xCD, sizeof(s_texels));
+		write(&s_colors[index[1]], (unsigned char)i, s_texels[0]);
+		R_SetLightGridColors(&s_colors[index[1]], (unsigned char)i, s_texels[1]);
+		if (memcmp(s_texels[0], s_texels[1], sizeof(s_texels[0])))
+			return printf("FAIL R_SetLightGridColors, case %d\n", i), 1;
+		static float energy[2][57][3];
+		for (auto &e : energy[0])
+			Vector(e, 2);
+		memcpy(energy[1], energy[0], sizeof(energy[0]));
+		gather(a, b, energy[0]);
+		GatherIncidentEnergyInSpaceForLightFromDir(a, b, energy[1]);
+		if (memcmp(energy[0], energy[1], sizeof(energy[0])))
+			return printf("FAIL GatherIncidentEnergyInSpaceForLightFromDir, case %d\n", i), 1;
+	}
 	printf("model lighting: %d cases of 4 functions the same as the original\n", cases);
 	return 0;
 }

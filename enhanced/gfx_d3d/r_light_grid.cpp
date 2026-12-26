@@ -2,8 +2,8 @@
 //
 // A model's light is 56 colours, one for each direction, mixed from the corners of the light grid around it, with the
 // map's lights that are for characters only added, and written to a 4 x 4 x 4 box of a volume texture. The Store does
-// it a byte at a time. Here the same whole-number arithmetic is done 16 colour channels at a time with AVX2 (8 with
-// SSE2), and the added lights, whose sums are the original's in its order, four directions at a time.
+// it a byte at a time. Here the same whole-number arithmetic is done 16 colour channels at a time with AVX2,
+// and the added lights, whose sums are the original's in its order, eight directions at a time.
 #include "enhanced/cpu.h"
 #include "qcommon/dvar.h"
 
@@ -35,34 +35,7 @@ void R_AddHeroOnlyLightsToGridColors(unsigned short *channels, const float *orig
 
 #define AVX2 __attribute__((target("avx2")))
 
-static int s_hasAVX2 = -1;  // set to the same value by whichever worker is first
-
-static inline bool R_LightHasAVX2()
-{
-	if (s_hasAVX2 < 0)
-		s_hasAVX2 = Enhanced_CpuHasAVX2();
-	return s_hasAVX2 != 0;
-}
-
-// Adds the colours of each corner times its weight; 16 bits, wrapping as the original's
-static void R_AddCornersSSE2(const GfxLightGridColors *colors, const unsigned short *corner, const unsigned short *weight,
-                             unsigned int corners, unsigned short *channels)
-{
-	__m128i zero = _mm_setzero_si128();
-	for (; corners; --corners, ++corner, ++weight)
-	{
-		const unsigned char *in = colors[*corner].rgb[0];
-		__m128i w = _mm_set1_epi16((short)*weight);
-#pragma clang loop unroll(full)
-		for (int c = 0; c < GRID_CHANNELS; c += 8)
-		{
-			__m128i *sum = (__m128i *)(channels + c);
-			__m128i bytes = _mm_unpacklo_epi8(_mm_loadl_epi64((const __m128i *)(in + c)), zero);
-			_mm_store_si128(sum, _mm_add_epi16(_mm_load_si128(sum), _mm_mullo_epi16(bytes, w)));
-		}
-	}
-}
-
+// Accumulate weighted colours with 16-bit wraparound.
 AVX2 static void R_AddCornersAVX2(const GfxLightGridColors *colors, const unsigned short *corner, const unsigned short *weight,
                                   unsigned int corners, unsigned short *channels)
 {
@@ -90,15 +63,22 @@ AVX2 static void R_AddCornersAVX2(const GfxLightGridColors *colors, const unsign
 }
 
 // Back to bytes: (channel + 0x7F) >> 8, its low byte
-static void R_PackChannels(const unsigned short *channels, unsigned char *out)
+AVX2 static void R_PackChannels(const unsigned short *channels, unsigned char *out)
 {
-	__m128i half = _mm_set1_epi16(0x7F);
+	static_assert(GRID_CHANNELS == 5 * 32 + 8);
+	const __m256i half = _mm256_set1_epi16(0x7F);
 #pragma clang loop unroll(full)
-	for (int c = 0; c < GRID_CHANNELS; c += 8)
+	for (int c = 0; c < 160; c += 32)
 	{
-		__m128i w = _mm_srli_epi16(_mm_add_epi16(_mm_loadu_si128((const __m128i *)(channels + c)), half), 8);
-		_mm_storel_epi64((__m128i *)(out + c), _mm_packus_epi16(w, w));
+		const __m256i *p = (const __m256i *)(channels + c);
+		__m256i a = _mm256_srli_epi16(_mm256_add_epi16(_mm256_load_si256(p), half), 8);
+		__m256i b = _mm256_srli_epi16(_mm256_add_epi16(_mm256_load_si256(p + 1), half), 8);
+		// Packing works within each 128-bit lane. Restore contiguous RGB order.
+		_mm256_storeu_si256((__m256i *)(out + c), _mm256_permute4x64_epi64(_mm256_packus_epi16(a, b), 0xD8));
 	}
+	__m128i tail = _mm_load_si128((const __m128i *)(channels + 160));
+	tail = _mm_srli_epi16(_mm_add_epi16(tail, _mm_set1_epi16(0x7F)), 8);
+	_mm_storel_epi64((__m128i *)(out + 160), _mm_packus_epi16(tail, tail));
 }
 
 // Store 1401B3210  gfx_d3d/rb_light.cpp (R_FixedPointBlendLightGridColors)
@@ -109,10 +89,7 @@ void R_FixedPointBlendLightGridColors(const GfxLightGrid *grid, const unsigned s
 	alignas(32) unsigned short channels[GRID_CHANNELS] = {};
 	if (colorsCount < 2)  // the original adds the second without a look at the count
 		colorsCount = 2;
-	if (R_LightHasAVX2())
-		R_AddCornersAVX2(grid->colors, colorsIndex, weight, colorsCount, channels);
-	else
-		R_AddCornersSSE2(grid->colors, colorsIndex, weight, colorsCount, channels);
+	R_AddCornersAVX2(grid->colors, colorsIndex, weight, colorsCount, channels);
 	if (origin || a || b)
 	{
 		R_AddHeroOnlyLightsToGridColors(channels, origin, a, b);
@@ -130,7 +107,7 @@ void sub_1401B2A70(const GfxLightGrid *grid, int colorsIndex, GfxLightGridColors
 		return;
 	alignas(32) unsigned short channels[GRID_CHANNELS] = {};
 	const unsigned short corner = 0, weight = 0x100;
-	R_AddCornersSSE2(*colors, &corner, &weight, 1, channels);
+	R_AddCornersAVX2(*colors, &corner, &weight, 1, channels);
 	if (colorsIndex != grid->colorCount - 1)
 		R_AddHeroOnlyLightsToGridColors(channels, origin, a, b);
 	if (data_14442ECE8->current.enabled && data_14442ECF0->current.enabled)
@@ -179,57 +156,44 @@ AVX2 static void R_WriteTexelsAVX2(const GfxLightGridColors *colors, unsigned in
 	}
 }
 
-static void R_WriteTexels(const GfxLightGridColors *colors, unsigned int alpha, unsigned char *texels)
-{
-	const int nextRow = data_1441904C8, nextSlice = data_1441904CC;
-#pragma clang loop unroll(full)
-	for (int row = 0; row < 16; ++row)
-	{
-#pragma clang loop unroll(full)
-		for (int i = 0; i < 4; ++i)
-			((unsigned int *)texels)[i] = R_Texel(colors->rgb[s_texelColor[row][i]], alpha);
-		texels += (row & 3) == 3 ? nextSlice : nextRow;
-	}
-}
-
 // Store 1401B4C00  gfx_d3d/rb_light.cpp (R_SetLightGridColors)
 void R_SetLightGridColors(const GfxLightGridColors *colors, unsigned char primaryLightWeight, unsigned char *texels)
 {
-	if (R_LightHasAVX2())
-		R_WriteTexelsAVX2(colors, (unsigned int)primaryLightWeight << 24, texels);
-	else
-		R_WriteTexels(colors, (unsigned int)primaryLightWeight << 24, texels);
+	R_WriteTexelsAVX2(colors, (unsigned int)primaryLightWeight << 24, texels);
 }
 
 // Store 1401F0990  gfx_d3d/r_pointlights.cpp (GatherIncidentEnergyInSpaceForLightFromDir)
 // Adds a light to the directions it comes from.
-void GatherIncidentEnergyInSpaceForLightFromDir(const float *color, const float *dir, float (*energy)[3])
+AVX2 void GatherIncidentEnergyInSpaceForLightFromDir(const float *color, const float *dir, float (*energy)[3])
 {
-	__m128 x = _mm_set1_ps(dir[0]), y = _mm_set1_ps(dir[1]), z = _mm_set1_ps(dir[2]);
-	__m128 rgbr = _mm_setr_ps(color[0], color[1], color[2], color[0]);
-	__m128 gbrg = _mm_shuffle_ps(rgbr, rgbr, _MM_SHUFFLE(1, 0, 2, 1)), brgb = _mm_shuffle_ps(rgbr, rgbr, _MM_SHUFFLE(2, 1, 0, 2));
-	for (int i = 0; i < 56; i += 4)
+	const __m256 x = _mm256_set1_ps(dir[0]), y = _mm256_set1_ps(dir[1]), z = _mm256_set1_ps(dir[2]);
+	const float r = color[0], g = color[1], b = color[2];
+	const __m256 light[] = {_mm256_setr_ps(r,g,b,r,g,b,r,g), _mm256_setr_ps(b,r,g,b,r,g,b,r), _mm256_setr_ps(g,b,r,g,b,r,g,b)};
+	const __m256i index[] = {_mm256_setr_epi32(0,0,0,1,1,1,2,2), _mm256_setr_epi32(2,3,3,3,4,4,4,5),
+	                         _mm256_setr_epi32(5,5,6,6,6,7,7,7)};
+	for (int i = 0; i < 56; i += 8)
 	{
+		// Each half holds four interleaved xyz triples across a, b and c.
 		const float *d = data_144440760[i];
-		__m128 a = _mm_loadu_ps(d), b = _mm_loadu_ps(d + 4), c = _mm_loadu_ps(d + 8);  // xyzx yzxy zxyz
-		__m128 bc = _mm_shuffle_ps(b, c, _MM_SHUFFLE(2, 1, 3, 2)), ab = _mm_shuffle_ps(a, b, _MM_SHUFFLE(1, 0, 2, 1));
-		__m128 dx = _mm_shuffle_ps(a, bc, _MM_SHUFFLE(2, 0, 3, 0));
-		__m128 dy = _mm_shuffle_ps(ab, bc, _MM_SHUFFLE(3, 1, 2, 0));
-		__m128 dz = _mm_shuffle_ps(ab, c, _MM_SHUFFLE(3, 0, 3, 1));
-		__m128 dot = _mm_add_ps(_mm_add_ps(_mm_mul_ps(dx, x), _mm_mul_ps(dy, y)), _mm_mul_ps(dz, z));
-		__m128 lit = _mm_cmpgt_ps(dot, _mm_setzero_ps());
-		if (!_mm_movemask_ps(lit))
+		__m256 a = _mm256_loadu2_m128(d + 12, d);
+		__m256 mid = _mm256_loadu2_m128(d + 16, d + 4);
+		__m256 c = _mm256_loadu2_m128(d + 20, d + 8);
+		__m256 bc = _mm256_shuffle_ps(mid, c, _MM_SHUFFLE(2, 1, 3, 2));
+		__m256 ab = _mm256_shuffle_ps(a, mid, _MM_SHUFFLE(1, 0, 2, 1));
+		__m256 dx = _mm256_shuffle_ps(a, bc, _MM_SHUFFLE(2, 0, 3, 0));
+		__m256 dy = _mm256_shuffle_ps(ab, bc, _MM_SHUFFLE(3, 1, 2, 0));
+		__m256 dz = _mm256_shuffle_ps(ab, c, _MM_SHUFFLE(3, 0, 3, 1));
+		__m256 dot = _mm256_add_ps(_mm256_add_ps(_mm256_mul_ps(dx, x), _mm256_mul_ps(dy, y)), _mm256_mul_ps(dz, z));
+		if (!_mm256_movemask_ps(_mm256_cmp_ps(dot, _mm256_setzero_ps(), _CMP_GT_OQ)))
 			continue;
 		float *out = energy[i];
-		const __m128 light[3] = {rgbr, gbrg, brgb};
-		const __m128 dots[3] = {_mm_shuffle_ps(dot, dot, _MM_SHUFFLE(1, 0, 0, 0)), _mm_shuffle_ps(dot, dot, _MM_SHUFFLE(2, 2, 1, 1)),
-		                        _mm_shuffle_ps(dot, dot, _MM_SHUFFLE(3, 3, 3, 2))};
-		const __m128 lits[3] = {_mm_shuffle_ps(lit, lit, _MM_SHUFFLE(1, 0, 0, 0)), _mm_shuffle_ps(lit, lit, _MM_SHUFFLE(2, 2, 1, 1)),
-		                        _mm_shuffle_ps(lit, lit, _MM_SHUFFLE(3, 3, 3, 2))};
-		for (int j = 0; j < 3; ++j, out += 4)
+#pragma clang loop unroll(full)
+		for (int j = 0; j < 3; ++j, out += 8)
 		{
-			__m128 was = _mm_loadu_ps(out), sum = _mm_add_ps(_mm_mul_ps(dots[j], light[j]), was);
-			_mm_storeu_ps(out, _mm_or_ps(_mm_and_ps(lits[j], sum), _mm_andnot_ps(lits[j], was)));
+			__m256 scale = _mm256_permutevar8x32_ps(dot, index[j]);
+			__m256 was = _mm256_loadu_ps(out);
+			__m256 sum = _mm256_add_ps(_mm256_mul_ps(scale, light[j]), was);
+			_mm256_storeu_ps(out, _mm256_blendv_ps(was, sum, _mm256_cmp_ps(scale, _mm256_setzero_ps(), _CMP_GT_OQ)));
 		}
 	}
 }

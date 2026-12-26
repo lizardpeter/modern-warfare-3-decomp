@@ -109,6 +109,8 @@ static void MakeView(DpvsClipPlanes *clip, int count)
 
 int main(int argc, char **argv)
 {
+	if (!Enhanced_CpuHasAVX2())
+		return fprintf(stderr, "Enhanced multiplayer requires AVX2.\n"), 1;
 	LoadExe(argv[1]);
 	static unsigned char *tls[4];
 	alignas(16) static unsigned char block[0x100];
@@ -148,11 +150,10 @@ int main(int argc, char **argv)
 				for (int i = 0; i < count; ++i)
 					views[v].plane[i] = planes[v][i];
 			}
-			double best[3] = {1e9, 1e9, 1e9};
+			double best[2] = {1e9, 1e9};
 			for (int round = 0; round < 40; ++round)
-				for (int which = 0; which < 3; ++which)
+				for (int which = 0; which < 2; ++which)
 				{
-					s_hasAVX2 = which == 2;
 					double total = 0;
 					for (const DpvsClipPlanes &view : views)
 					{
@@ -165,34 +166,32 @@ int main(int argc, char **argv)
 					if (total < best[which])
 						best[which] = total;
 				}
-			printf("%2d planes, %zu boxes: original %6.1f us a view, SSE2 %6.1f, AVX2 %6.1f (%.1fx)\n", count, s_trees.size(), best[0],
-			       best[1], best[2], best[0] / best[2]);
+			printf("%2d planes, %zu boxes: original %6.1f us a view, AVX2 %6.1f (%.1fx)\n", count, s_trees.size(), best[0],
+			       best[1], best[0] / best[1]);
 		}
 		return 0;
 	}
 	int cases = 0;
 	long marked = 0;
-	for (int paths = 0; paths < 1 + (int)Enhanced_CpuHasAVX2(); ++paths)
-		for (int i = 0; i < 6000; ++i)
-		{
-			s_hasAVX2 = paths;
-			if (i % 20 == 0)
-				MakeMap(i / 20 % 6);
-			DpvsClipPlanes clip;
-			MakeView(&clip, i % (MAX_VIEW_PLANES + 1));
-			data_14442EDB0->current.enabled = s_random.Below(2);
-			for (int k = 0; k < 2; ++k)  // some marked by an earlier walk
-				for (unsigned char &v : s_vis[0][k])
-					v = i % 3 == 0 && !s_random.Below(5);
-			memcpy(s_vis[1], s_vis[0], sizeof(s_vis[0]));
-			run(0, &clip);
-			run(1, &clip);
-			if (memcmp(s_vis[0], s_vis[1], sizeof(s_vis[0])))
-				return printf("FAIL %s: case %d, %u planes\n", paths ? "AVX2" : "SSE2", i, clip.count), 1;
-			for (unsigned char v : s_vis[0][0])
-				marked += v;
-			++cases;
-		}
+	for (int i = 0; i < 12000; ++i)
+	{
+		if (i % 20 == 0)
+			MakeMap(i / 20 % 6);
+		DpvsClipPlanes clip;
+		MakeView(&clip, i % (MAX_VIEW_PLANES + 1));
+		data_14442EDB0->current.enabled = s_random.Below(2);
+		for (int k = 0; k < 2; ++k)  // some marked by an earlier walk
+			for (unsigned char &v : s_vis[0][k])
+				v = i % 3 == 0 && !s_random.Below(5);
+		memcpy(s_vis[1], s_vis[0], sizeof(s_vis[0]));
+		run(0, &clip);
+		run(1, &clip);
+		if (memcmp(s_vis[0], s_vis[1], sizeof(s_vis[0])))
+			return printf("FAIL AVX2: case %d, %u planes\n", i, clip.count), 1;
+		for (unsigned char v : s_vis[0][0])
+			marked += v;
+		++cases;
+	}
 	printf("R_AddAabbTreeSurfacesInFrustum_r: %d views the same as the original (%ld models seen)\n", cases, marked);
 	return 0;
 }

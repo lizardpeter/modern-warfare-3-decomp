@@ -4,8 +4,8 @@ byte they write must be the same, on made-up models, maps and lights. Each sourc
 
     python3 tests/speedups/run.py [--bench] [-k NAME]
 
-The exe comes from $IW5_ORIGINALS (default /tmp/originals), verified by hash. Needs clang++ and x86-64 Linux. The AVX2
-paths are tested where the processor has it, the SSE2 ones always. --bench prints how long each takes instead.
+The exe comes from $IW5_ORIGINALS (default /tmp/originals), verified by hash. Needs clang++ and x86-64 Linux with AVX2.
+--bench compares the original with the enhanced AVX2 code.
 """
 import argparse
 import hashlib

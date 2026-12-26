@@ -5,7 +5,7 @@
 // from there. The Store's loops are SSE, but turn a normal through two helpers that move it a byte at a time through
 // the stack (1401F06B0, 1401F0600), and read each weight the same way. Here the whole function is replaced: the same
 // arithmetic in the same order, so every byte written is the same, without the trips through the stack, and with AVX2
-// where the processor has it (a normal and its tangent at once, two bones at once).
+// (a normal and its tangent at once, two bones at once).
 #include "enhanced/cpu.h"
 #include "gfx_d3d/r_xsurface.h"
 
@@ -76,89 +76,10 @@ static __attribute__((noinline)) unsigned long long R_PackNormalsOutOfRange(cons
 	return R_PackBytes(packed[0], packed[1]);
 }
 
-INLINE __m128 R_NormalScale() { return _mm_setr_ps(127.0f, 127.0f, 127.0f, 255.0f); }
-INLINE __m128 R_NormalOffset() { return _mm_setr_ps(127.0f, 127.0f, 127.0f, -192.0f); }
-
-// [a0 a1 a2 b3]
-INLINE __m128 R_KeepW(__m128 a, __m128 b)
-{
-	return _mm_shuffle_ps(a, _mm_unpackhi_ps(a, b), _MM_SHUFFLE(3, 0, 1, 0));
-}
-
 INLINE __m128 R_Weight(unsigned short weight)
 {
 	return _mm_set1_ps((float)weight * (1.0f / 65536.0f));
 }
-
-// ---- SSE2
-
-struct SkinSSE2
-{
-	INLINE __m128 Position(const float *m, __m128 v)
-	{
-		__m128 x = _mm_mul_ps(_mm_shuffle_ps(v, v, 0x00), _mm_loadu_ps(m));
-		__m128 y = _mm_mul_ps(_mm_shuffle_ps(v, v, 0x55), _mm_loadu_ps(m + 4));
-		__m128 z = _mm_mul_ps(_mm_shuffle_ps(v, v, 0xAA), _mm_loadu_ps(m + 8));
-		return R_KeepW(_mm_add_ps(_mm_add_ps(y, x), _mm_add_ps(z, _mm_loadu_ps(m + 12))), v);
-	}
-
-	INLINE __m128i Normal(__m128i bytes, const float *m)
-	{
-		__m128 n = _mm_div_ps(_mm_sub_ps(_mm_cvtepi32_ps(bytes), R_NormalOffset()), R_NormalScale());
-		n = _mm_mul_ps(_mm_shuffle_ps(n, n, 0xFF), n);
-		__m128 x = _mm_mul_ps(_mm_shuffle_ps(n, n, 0x00), _mm_loadu_ps(m));
-		__m128 y = _mm_mul_ps(_mm_shuffle_ps(n, n, 0x55), _mm_loadu_ps(m + 4));
-		__m128 z = _mm_mul_ps(_mm_shuffle_ps(n, n, 0xAA), _mm_loadu_ps(m + 8));
-		n = R_KeepW(_mm_add_ps(_mm_add_ps(y, x), z), _mm_loadu_ps(m + 12));
-		return _mm_cvttps_epi32(_mm_add_ps(_mm_mul_ps(n, R_NormalScale()), R_NormalOffset()));
-	}
-
-	INLINE unsigned long long Normals(unsigned long long packed, const float *m)
-	{
-		__m128i zero = _mm_setzero_si128();
-		__m128i words = _mm_unpacklo_epi8(_mm_cvtsi64_si128((long long)packed), zero);
-		__m128i normal = Normal(_mm_unpacklo_epi16(words, zero), m), tangent = Normal(_mm_unpackhi_epi16(words, zero), m);
-		__m128i over = _mm_andnot_si128(_mm_set1_epi32(0xFF), _mm_or_si128(normal, tangent));
-		if (__builtin_expect(_mm_movemask_epi8(_mm_cmpeq_epi8(over, zero)) != 0xFFFF, 0))
-		{
-			int n[8];
-			_mm_storeu_si128((__m128i *)n, normal);
-			_mm_storeu_si128((__m128i *)(n + 4), tangent);
-			return R_PackNormalsOutOfRange(n);
-		}
-		__m128i w = _mm_packs_epi32(normal, tangent);
-		return (unsigned long long)_mm_cvtsi128_si64(_mm_packus_epi16(w, w));
-	}
-
-	template <int BONES>
-	INLINE __m128 Blend(const char *bones, const unsigned short *blend, __m128 v)
-	{
-		__m128 p0 = Position((const float *)(bones + blend[0]), v);
-		if constexpr (BONES == 1)
-			return p0;
-		else if constexpr (BONES == 2)
-		{
-			__m128 p1 = Position((const float *)(bones + blend[1]), v);
-			return _mm_add_ps(_mm_mul_ps(_mm_sub_ps(p1, p0), R_Weight(blend[2])), p0);
-		}
-		else
-		{
-			__m128 w1 = R_Weight(blend[2]), w2 = R_Weight(blend[4]);
-			__m128 w0 = _mm_sub_ps(_mm_sub_ps(_mm_set1_ps(1.0f), w1), w2);
-			__m128 sum = _mm_add_ps(_mm_mul_ps(Position((const float *)(bones + blend[3]), v), w2),
-			                        _mm_mul_ps(Position((const float *)(bones + blend[1]), v), w1));
-			if constexpr (BONES == 4)
-			{
-				__m128 w3 = R_Weight(blend[6]);
-				w0 = _mm_sub_ps(w0, w3);
-				sum = _mm_add_ps(_mm_mul_ps(Position((const float *)(bones + blend[5]), v), w3), sum);
-			}
-			return _mm_add_ps(sum, _mm_mul_ps(p0, w0));
-		}
-	}
-};
-
-// ---- AVX2
 
 struct SkinAVX2
 {
@@ -247,59 +168,53 @@ struct SkinArrays
 	unsigned long long *normalsOut;
 };
 
-#define SKIN_LOOPS(PATH, TARGET)                                                                                        \
-	template <NormalMode MODE, int BONES>                                                                               \
-	TARGET INLINE void R_SkinVertex_##PATH(const char *bones, const unsigned short *blend, SkinArrays *a)               \
-	{                                                                                                                   \
-		__m128 position = PATH::Blend<BONES>(bones, blend, _mm_loadu_ps(a->in->xyz));                                   \
-		unsigned long long normals;                                                                                     \
-		if constexpr (MODE == NORMALS_KEPT)                                                                             \
-			normals = *a->normalsIn++;                                                                                  \
-		else                                                                                                            \
-			normals = PATH::Normals(a->in->normalTangent, (const float *)(bones + blend[0]));                           \
-		if constexpr (MODE != NORMALS_TURN)                                                                             \
-			*a->normalsOut++ = normals;                                                                                 \
-		_mm_stream_ps(a->out->xyz, position);                                                                           \
-		_mm_stream_si128((__m128i *)&a->out->colorTexCoord,                                                             \
-		                 _mm_set_epi64x((long long)normals, (long long)a->in->colorTexCoord));                          \
-		++a->in;                                                                                                        \
-		++a->out;                                                                                                       \
-	}                                                                                                                   \
-                                                                                                                        \
-	template <NormalMode MODE, int BONES>                                                                               \
-	TARGET INLINE const unsigned short *R_SkinRun_##PATH(const char *bones, const unsigned short *blend, int count,     \
-	                                                     SkinArrays *arrays)                                            \
-	{                                                                                                                   \
-		SkinArrays a = *arrays;                                                                                         \
-		for (; count > 0; --count, blend += BONES * 2 - 1)                                                              \
-			R_SkinVertex_##PATH<MODE, BONES>(bones, blend, &a);                                                         \
-		*arrays = a;                                                                                                    \
-		return blend;                                                                                                   \
-	}                                                                                                                   \
-                                                                                                                        \
-	template <NormalMode MODE>                                                                                          \
-	TARGET static __attribute__((noinline)) void R_SkinSurface_##PATH(const XSurfaceSkin *surf, const char *bones,      \
-	                                                                  SkinArrays arrays)                                \
-	{                                                                                                                   \
-		if (*(const unsigned char *)&surf->deformed & 0x40)                                                             \
-		{                                                                                                               \
-			const unsigned short *blend = surf->vertsBlend;                                                             \
-			blend = R_SkinRun_##PATH<MODE, 1>(bones, blend, surf->blendCount[0], &arrays);                              \
-			blend = R_SkinRun_##PATH<MODE, 2>(bones, blend, surf->blendCount[1], &arrays);                              \
-			blend = R_SkinRun_##PATH<MODE, 3>(bones, blend, surf->blendCount[2], &arrays);                              \
-			R_SkinRun_##PATH<MODE, 4>(bones, blend, surf->blendCount[3], &arrays);                                      \
-			return;                                                                                                     \
-		}                                                                                                               \
-		const XRigidVertList *list = surf->vertList;                                                                    \
-		for (unsigned int i = 0; i < surf->vertListCount; ++i, ++list)                                                  \
-			for (unsigned int vert = list->vertCount; vert; --vert)                                                     \
-				R_SkinVertex_##PATH<MODE, 1>(bones, &list->boneOffset, &arrays);                                        \
+template <NormalMode MODE, int BONES>
+AVX2 INLINE void R_SkinVertex(const char *bones, const unsigned short *blend, SkinArrays *a)
+{
+	__m128 position = SkinAVX2::Blend<BONES>(bones, blend, _mm_loadu_ps(a->in->xyz));
+	unsigned long long normals;
+	if constexpr (MODE == NORMALS_KEPT)
+		normals = *a->normalsIn++;
+	else
+		normals = SkinAVX2::Normals(a->in->normalTangent, (const float *)(bones + blend[0]));
+	if constexpr (MODE != NORMALS_TURN)
+		*a->normalsOut++ = normals;
+	_mm_stream_ps(a->out->xyz, position);
+	_mm_stream_si128((__m128i *)&a->out->colorTexCoord,
+	                 _mm_set_epi64x((long long)normals, (long long)a->in->colorTexCoord));
+	++a->in;
+	++a->out;
+}
+
+template <NormalMode MODE, int BONES>
+AVX2 INLINE const unsigned short *R_SkinRun(const char *bones, const unsigned short *blend, int count,
+                                            SkinArrays *arrays)
+{
+	SkinArrays a = *arrays;
+	for (; count > 0; --count, blend += BONES * 2 - 1)
+		R_SkinVertex<MODE, BONES>(bones, blend, &a);
+	*arrays = a;
+	return blend;
+}
+
+template <NormalMode MODE>
+AVX2 static __attribute__((noinline)) void R_SkinSurface(const XSurfaceSkin *surf, const char *bones,
+                                                         SkinArrays arrays)
+{
+	if (*(const unsigned char *)&surf->deformed & 0x40)
+	{
+		const unsigned short *blend = surf->vertsBlend;
+		blend = R_SkinRun<MODE, 1>(bones, blend, surf->blendCount[0], &arrays);
+		blend = R_SkinRun<MODE, 2>(bones, blend, surf->blendCount[1], &arrays);
+		blend = R_SkinRun<MODE, 3>(bones, blend, surf->blendCount[2], &arrays);
+		R_SkinRun<MODE, 4>(bones, blend, surf->blendCount[3], &arrays);
+		return;
 	}
-
-SKIN_LOOPS(SkinSSE2, )
-SKIN_LOOPS(SkinAVX2, AVX2)
-
-static int s_hasAVX2 = -1;  // set to the same value by whichever render worker is first
+	const XRigidVertList *list = surf->vertList;
+	for (unsigned int i = 0; i < surf->vertListCount; ++i, ++list)
+		for (unsigned int vert = list->vertCount; vert; --vert)
+			R_SkinVertex<MODE, 1>(bones, &list->boneOffset, &arrays);
+}
 
 // Store 1401EF0B0  gfx_d3d/r_model_skin.cpp (R_SkinXSurfaceSkinned, r_model_skin.cpp:3479)
 void R_SkinXSurfaceSkinned(const XSurface *xsurf, const void *boneMatrix, const unsigned long long *normalsIn,
@@ -308,21 +223,10 @@ void R_SkinXSurfaceSkinned(const XSurface *xsurf, const void *boneMatrix, const 
 	const XSurfaceSkin *surf = (const XSurfaceSkin *)xsurf;
 	SkinArrays a = {surf->verts0, (GfxPackedVertex *)vertsOut, normalsIn, normalsOut};
 	const char *bones = (const char *)boneMatrix;
-	if (s_hasAVX2 < 0)
-		s_hasAVX2 = Enhanced_CpuHasAVX2();
-	if (s_hasAVX2)
-	{
-		if (!normalsOut)
-			R_SkinSurface_SkinAVX2<NORMALS_TURN>(surf, bones, a);
-		else if (!normalsIn)
-			R_SkinSurface_SkinAVX2<NORMALS_KEEP>(surf, bones, a);
-		else
-			R_SkinSurface_SkinAVX2<NORMALS_KEPT>(surf, bones, a);
-	}
-	else if (!normalsOut)
-		R_SkinSurface_SkinSSE2<NORMALS_TURN>(surf, bones, a);
+	if (!normalsOut)
+		R_SkinSurface<NORMALS_TURN>(surf, bones, a);
 	else if (!normalsIn)
-		R_SkinSurface_SkinSSE2<NORMALS_KEEP>(surf, bones, a);
+		R_SkinSurface<NORMALS_KEEP>(surf, bones, a);
 	else
-		R_SkinSurface_SkinSSE2<NORMALS_KEPT>(surf, bones, a);
+		R_SkinSurface<NORMALS_KEPT>(surf, bones, a);
 }
